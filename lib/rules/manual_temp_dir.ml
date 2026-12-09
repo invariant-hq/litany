@@ -14,10 +14,13 @@ let meta =
 is its entire security contract. Removing the file and re-creating its
 name as a directory forfeits it: between the remove and the mkdir any
 other process can claim the now-predictable path in a shared temp
-directory (CWE-377), making the mkdir fail — or succeed inside an
+directory, making the mkdir fail — or succeed inside an
 attacker-provided symlinked parent where the temp directory is shared.
 `Filename.temp_dir` (stdlib since 5.1, always inside the support
-window) is the atomic, dedicated form.
+window) is the atomic, dedicated form; its contract
+(`filename.mli`, `temp_dir`): "The directory is guaranteed to be
+different from any other directory that existed when [temp_dir] was
+called."
 
     (* bad *)  let d = Filename.temp_file p "" in
                Sys.remove d; Sys.mkdir d 0o700; ...

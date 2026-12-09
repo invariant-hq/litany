@@ -7,7 +7,7 @@
 
     Reports the [Filename.temp_file] / remove / mkdir sequence: removing the
     exclusively-created file and re-creating its name as a directory forfeits
-    the exclusivity that is [temp_file]'s whole security contract (CWE-377).
+    the exclusivity that is [temp_file]'s whole security contract.
     [Filename.temp_dir] is the atomic form and the message's remedy — verified,
     OCaml 5.5.0 arm64 non-flambda: a racer wins the remove/mkdir window (the
     victim gets [File exists] and the surviving directory carries the racer's
