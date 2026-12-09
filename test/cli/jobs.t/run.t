@@ -108,3 +108,40 @@ itself.)
 
   $ env -u INSIDE_DUNE LITANY_TEST_LOSE_SHARD=1:kill litany check --no-build -j 2 2>&1 >/dev/null | head -1
   litany: worker lost (killed by SIGKILL); 1 unit of its shard skipped
+
+Worker count and cache state are unobservable over a unit that names a
+keyword operator. Path.name escapes a keyword (Stdlib.\#mod) only once
+the lexer's keyword table is filled, which used to happen at the
+process's first parse, so a -j 1 run and a -j 2 run could print
+different bytes, and a cache filled by one replayed its bytes to the
+other. litany fills the table once at start: four runs, cold and warm at
+-j 1 and -j 2, one page.
+
+  $ cd .. && mkdir kw && cd kw
+  $ cat > dune-project <<'EOP'
+  > (lang dune 3.20)
+  > EOP
+  $ cat > dune <<'EOP'
+  > (library (name kwlib))
+  > EOP
+  $ cat > a.ml <<'EOP'
+  > let is_empty xs = List.length xs = 0
+  > EOP
+  $ cat > b.ml <<'EOP'
+  > let rem a b = ( mod ) a b
+  > EOP
+  $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
+  $ R=eta-reducible-forwarding,needless-list-length
+  $ rm -rf .litany-cache
+  $ env -u INSIDE_DUNE litany check --no-build --select $R -j 1 > cold.j1
+  [1]
+  $ env -u INSIDE_DUNE litany check --no-build --select $R -j 2 > warm.j2
+  [1]
+  $ rm -rf .litany-cache
+  $ env -u INSIDE_DUNE litany check --no-build --select $R -j 2 > cold.j2
+  [1]
+  $ env -u INSIDE_DUNE litany check --no-build --select $R -j 1 > warm.j1
+  [1]
+  $ cmp cold.j1 cold.j2 && cmp cold.j1 warm.j1 && cmp cold.j1 warm.j2
+  $ grep -c "eta-reducible to" cold.j1
+  1

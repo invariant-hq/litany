@@ -51,4 +51,12 @@ let tool =
       Cli_check.cmd; Cli_rules.cmd; Cli_explain.cmd; Cli_unit.cmd; Cli_units.cmd;
     ]
 
+(* The compiler's lexer keeps its keyword table in process-global state,
+   filled by the first parse — and [Path.name], [Pprintast] and [Oprint]
+   consult it to decide whether a name prints raw-escaped ([\#mod]). Left
+   to the first parse, a message's bytes would depend on which unit this
+   process happened to parse first: on [-j], on the cache. Filled once here,
+   before anything runs, every process — workers are forks — prints the
+   same bytes. *)
+let () = Lexer.init ()
 let () = exit (Cli_common.code_of_eval (Cmd.eval' tool))
