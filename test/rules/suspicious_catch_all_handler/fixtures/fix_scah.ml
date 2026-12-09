@@ -31,8 +31,11 @@ let n2 =
     log e;
     raise e
 
-(* negative: named binder even when unused — warning 27's business *)
-let n3 = try f () with _e -> 2
+(* A named binder the body never reads swallows the same set; warning 27
+   is off in the compiler's default set, so nothing else reports it. *)
+let p6 = try f () with _e -> 2 (* FIRE *)
+let p7 = try f () with exn -> 3 (* FIRE *)
+let p8 = match f () with x -> x | exception e -> 0 (* FIRE *)
 
 (* negative: a guarded wildcard is conditional, not a swallow-all *)
 let n4 = try f () with _ when debug -> 0
@@ -60,3 +63,72 @@ type _ Effect.t += Ask : int Effect.t
 
 let p5 h =
   try h () with _ -> 0 (* FIRE *) | effect Ask, k -> Effect.Deep.continue k 4
+
+(* negative: a handler that does not return — a call whose declared
+   result is a free type variable, or assert false — swallows nothing *)
+let n9 = try f () with _ -> exit 2
+let n10 = try f () with _ -> failwith "f failed"
+let n11 = try f () with _ -> invalid_arg "f"
+
+let n12 =
+  try f ()
+  with _ ->
+    prerr_endline "fatal";
+    Unix._exit 2
+
+let n13 = match f () with x -> x | exception _ -> assert false
+let die () = raise Exit
+let n14 = try f () with _ -> die ()
+
+(* An unsafe cast has a free result type too, and returns; a result
+   variable a parameter mentions is an ordinary polymorphic function. *)
+let p9 = try f () with _ -> Obj.magic () (* FIRE *)
+let p13 = try f () with _ -> List.hd [ 0 ] (* FIRE *)
+let id x = x
+let p14 = try f () with _ -> id 0 (* FIRE *)
+
+(* negative: a teardown guard — one unit-returning call, handler () *)
+let close () = ()
+let n15 = try close () with _ -> ()
+let n16 fd = try Unix.close fd with _exn -> ()
+
+(* A guard around more than one call, or whose handler does more than
+   [()], is no teardown guard. *)
+let p10 =
+  try
+    close ();
+    close ()
+  with _ -> () (* FIRE *)
+
+let p11 = try close () with _ -> prerr_endline "close failed" (* FIRE *)
+
+(* negative: a guarded cleanup inside a handler that re-raises the held
+   exception — the protected form of suspicious-lost-backtrace's remedy *)
+let n17 undo g =
+  try g ()
+  with exn ->
+    let bt = Printexc.get_raw_backtrace () in
+    (try undo () with _ -> ());
+    Printexc.raise_with_backtrace exn bt
+
+let n18 undo g =
+  match g () with
+  | v -> v
+  | exception exn ->
+      (try
+         undo ();
+         undo ()
+       with _ -> ());
+      raise exn
+
+(* The same cleanup under a handler that does not re-raise its own
+   exception still swallows. *)
+let p12 undo g =
+  try g ()
+  with exn ->
+    (try
+       undo ();
+       undo ()
+     with _ -> ()); (* FIRE *)
+    log exn;
+    0
