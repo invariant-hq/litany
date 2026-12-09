@@ -80,15 +80,18 @@ val patch : string -> Fix.edit list -> string
 
 val correct :
   ?unsafe:bool ->
+  path:string ->
   string ->
   candidate list ->
   (string, [ `Fixer_bug of string | `Unverifiable ]) result
-(** [correct bytes cands] is the never-write-unverified-bytes discipline as a
-    pure function — one home for plan → patch → reparse-verify, used by
+(** [correct ~path bytes cands] is the never-write-unverified-bytes discipline
+    as a pure function — one home for plan → patch → reparse-verify, used by
     {!file}'s disk mode and available to any worker proposing corrections
     without touching disk: [bytes] with [cands]'s planned fixes applied (as
     {!plan}, under [unsafe]), provided the original parses and the result parses
-    again.
+    again. [path] names the file [bytes] are, and only chooses the parser: a
+    path ending in [.mli] parses as an interface, any other as an
+    implementation.
 
     [`Unverifiable] when [bytes] does not parse — checked first: the applier
     never verifies what it cannot reparse, and no fix is blamed for bytes the
@@ -114,7 +117,8 @@ type outcome =
           between analysis and write, so every fix was computed against bytes
           that no longer exist. Discarded, not written — re-run the analysis. *)
   | Fixer_bug
-      (** The patched bytes do not parse as an implementation, an edit exceeded
+      (** The patched bytes do not parse (as an interface for an [.mli] path, an
+          implementation otherwise), an edit exceeded
           verified bounds, or the selected fixes left the bytes unchanged (a fix
           whose output equals its input can never converge) while the original
           bytes parse — an emitting rule constructed a wrong fix. The file is

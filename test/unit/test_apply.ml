@@ -167,22 +167,37 @@ let correcting =
             cand ~applicability:Fix.Safe ~title:"t"
               [ edit ~text:"0 = 0" start stop ]
           in
-          match Apply.correct source [ identity ] with
+          match Apply.correct ~path:"a.ml" source [ identity ] with
           | Error (`Fixer_bug _) -> ()
           | Ok _ -> failf "expected a fixer bug, got Ok"
           | Error `Unverifiable ->
               failf "expected a fixer bug, got Unverifiable");
       test "an empty selection is Ok and unchanged, never a bug" (fun () ->
           match
-            Apply.correct source
+            Apply.correct ~path:"a.ml" source
               [ cand ~applicability:Fix.Display ~title:"t" [ edit 0 1 ] ]
           with
           | Ok bytes -> equal string source bytes
           | Error _ -> failf "expected Ok on an empty selection");
       test "a changing fix still corrects" (fun () ->
-          match Apply.correct source [ replacement "true" ] with
+          match Apply.correct ~path:"a.ml" source [ replacement "true" ] with
           | Ok bytes -> equal string "let a = true\n" bytes
           | Error _ -> failf "expected Ok");
+      test "an interface verifies with the interface parser" (fun () ->
+          (* A module declaration is no implementation: under the
+             implementation parser such an .mli's fixes read as an
+             unverifiable source. *)
+          let intf = "module M : sig end  \n" in
+          let strip =
+            cand ~applicability:Fix.Safe ~title:"t" [ edit ~text:"" 18 20 ]
+          in
+          (match Apply.correct ~path:"a.mli" intf [ strip ] with
+          | Ok bytes -> equal string "module M : sig end\n" bytes
+          | Error _ -> failf "expected Ok on an interface");
+          match Apply.correct ~path:"a.ml" intf [ strip ] with
+          | Error `Unverifiable -> ()
+          | Ok _ | Error (`Fixer_bug _) ->
+              failf "an implementation path must not parse an interface");
     ]
 
 let applying =
