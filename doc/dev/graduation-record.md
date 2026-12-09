@@ -423,3 +423,32 @@ changed in the same release):
 | — stable restriction | 10 | 10 |
 | `all` | 58 (stable, outside restriction) | 53 (stable, outside pedantic and restriction) |
 | Nursery | 12 | 9 |
+
+## Graduations
+
+Graduations after this record, each a dated section of the same shape:
+the evidence read, the verdict, and the arithmetic that results.
+
+### 2026-12-09 — rules audit (4 rules)
+
+From the 2026-12 findings audit: every rule run over litany's own tree,
+windtrap, mosaic, a monorepo of about 40 packages (raven), and the
+dependency store, with up to 15 sites per rule opened and judged.
+Counts are `litany / windtrap / mosaic / raven / pkg`. No blocker was
+named for any of the four: GRADUATE.
+
+| Rule | Group | Stability | Default | Evidence |
+| --- | --- | --- | --- | --- |
+| `suspicious-write-only-ref` | suspicious | nursery → stable | yes | 0 / 0 / 1 / 3 / 1; 4 of 5 true, refs assigned and never read: mosaic `test_loop.ml:3520`, raven `cuda/factor.ml:139` and `amd/test_amd.ml:2164`, the compiler's `flambda/un_anf.ml:251`; 1 deliberate (raven `test_jit.ml:612`) |
+| `manual-input-all` | suspicious | nursery → stable | yes | 0 / 0 / 0 / 11 / 0; 11 of 11 true, one read-to-end helper copied across raven's brot, kaun and hugin |
+| `unsafe-unmarshal` | restriction | nursery → stable | no (outside `all`) | 3 / 1 / 0 / 16 / 34; 15 of 15 judged true, annotated reads included (the page says an annotation does not exempt) and a first-class alias `let input_value = Stdlib.input_value` |
+| `manual-string-prefix` | style | nursery → stable | no | 9 / 0 / 2 / 28 / 5; 15 of 15 judged true; its 9 Safe fixes on windtrap and mosaic applied to scratch copies, both rebuilt, every edit read exact |
+
+| Quantity | Before | After |
+| --- | --- | --- |
+| Rules in the catalog | 83 | 83 |
+| Stable | 65 | 69 |
+| — in the default set | 26 | 28 |
+| — stable style | 24 | 25 |
+| — stable restriction | 12 | 13 |
+| Nursery | 18 | 14 |

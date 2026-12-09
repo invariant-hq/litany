@@ -2,7 +2,8 @@
 
 ### Behaviour changes
 
-- The default set is 26 rules, down from 30.
+- The default set is 28 rules, down from 30.
+  `suspicious-write-only-ref` and `manual-input-all` graduate into it.
   `suspicious-wall-clock-elapsed` and `suspicious-exit-in-library` move to
   `restriction`, `redundant-boolean-comparison` to `style`, and
   `suspicious-physical-equality`, narrowed, to the nursery.
@@ -33,13 +34,18 @@
   an Unsafe one. Four rules wrote `Option.`/`Result.` calls by spelling
   and changed behaviour under a shadowing module.
 
+### New rules (stable)
+
+- `suspicious-write-only-ref` and `manual-input-all` (suspicious, on by
+  default, the second with a fix), `manual-string-prefix` (style, with a
+  fix), and the restriction rule `unsafe-unmarshal`; graduated on the
+  corpus record in `doc/dev/graduation-record.md`, "Graduations".
+
 ### New rules (nursery)
 
-- `manual-list-take` (perf), `manual-input-all` (suspicious) and
-  `manual-string-prefix` (style), with fixes.
-- `suspicious-iteration-mutation`, `suspicious-write-only-ref`,
-  `guarded-partial-access` (style), and the restriction rules
-  `unsafe-obj-repr` and `unsafe-unmarshal`.
+- `manual-list-take` (perf), with a fix.
+- `suspicious-iteration-mutation`, `guarded-partial-access` (style), and
+  the restriction rule `unsafe-obj-repr`.
 - `quadratic-list-append` and `quadratic-string-concat-fold` report
   accumulation by append inside loops; `unsafe-partial-stdlib` reports the
   raising string conversions; `suspicious-literal-condition` takes over

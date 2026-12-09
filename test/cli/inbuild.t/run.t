@@ -72,7 +72,7 @@ subprocess is spawned by litany; the deps line already built the tree.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  26 rules selected · 3 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  28 rules selected · 3 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=1
 
@@ -97,7 +97,7 @@ silent on bin/'s, and the root rule above keeps reporting both.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  26 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
+  28 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=1
   $ cat > lib/dune <<'EOP'
@@ -132,7 +132,7 @@ dune corrections and never writes a source.)
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  26 rules selected · 3 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  28 rules selected · 3 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=1
 
@@ -183,7 +183,7 @@ the lane — pinned in fixloop.t.)
   >  (action (run litany check)))
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @lint 2>&1; echo "exit=$?"
-  26 rules selected · 3 units · 0 findings · 0 skipped · 1 facts-only
+  28 rules selected · 3 units · 0 findings · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=0
 
@@ -264,7 +264,7 @@ unsandboxed lane's report.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  26 rules selected · 3 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  28 rules selected · 3 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=1
 
@@ -300,7 +300,7 @@ and shows the same change.)
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  26 rules selected · 3 units · 2 findings (2 fixable) · 2 fixes proposed · 0 skipped · 1 facts-only
+  28 rules selected · 3 units · 2 findings (2 fixable) · 2 fixes proposed · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   File "bin/main.ml", line 1, characters 0-0:
   --- bin/main.ml
@@ -339,7 +339,7 @@ Convergence spans promotions: the promoted sources stale the artifacts,
 the next build rebuilds and re-runs the rule, and the lane is green.
 
   $ env -u INSIDE_DUNE dune build --root . @lint 2>&1; echo "exit=$?"
-  26 rules selected · 3 units · 0 findings · 0 fixes proposed · 0 skipped · 1 facts-only
+  28 rules selected · 3 units · 0 findings · 0 fixes proposed · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=0
 
@@ -368,7 +368,7 @@ that line is the only signal.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  26 rules selected · 3 units · 1 finding (1 fixable) · 1 fix proposed · 0 skipped · 1 facts-only
+  28 rules selected · 3 units · 1 finding (1 fixable) · 1 fix proposed · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=0
 

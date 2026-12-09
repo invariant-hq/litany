@@ -6,9 +6,8 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"unsafe-unmarshal" ~group:Rule.Restriction
-    ~stability:Rule.Stability.Nursery ~since:"1.0" ~fix:Rule.Never
-    ~summary:"use of an untyped unmarshaling function"
+  Rule.meta ~name:"unsafe-unmarshal" ~group:Rule.Restriction ~since:"1.0"
+    ~fix:Rule.Never ~summary:"use of an untyped unmarshaling function"
     ~doc:
       {|`Marshal.from_channel`, `from_string`, `from_bytes` and
 `input_value` return `'a`: the bytes carry no type, so the result takes

@@ -23,7 +23,7 @@ toolchain, so it is masked.
   $ printf 'Caml1999T031-not-a-real-artifact' > store/a.cmt
   $ printf 'Caml1999T031-same-foreign-magic!' > store/b.cmt
   $ litany check --cmt-root store 2>refusal; echo "exit=$?"
-  26 rules selected · 0 units · 0 findings · 2 skipped (wrong-magic 2)
+  28 rules selected · 0 units · 0 findings · 2 skipped (wrong-magic 2)
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=2
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' refusal
@@ -50,7 +50,7 @@ names the first roster unit's magic, as above.
   $ printf 'Caml1999T031-implementation-side' > gen/a.cmt
   $ printf 'Caml1999I031-cmi-block-leading!!' > gen/b.cmt
   $ litany check --cmt-root gen 2>refusal; echo "exit=$?"
-  26 rules selected · 0 units · 0 findings · 2 skipped (wrong-magic 2)
+  28 rules selected · 0 units · 0 findings · 2 skipped (wrong-magic 2)
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=2
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' refusal
@@ -63,7 +63,7 @@ exit 0).
 
   $ printf 'Caml1999T032-other-generation!!!' > store/c.cmt
   $ litany check --cmt-root store 2>refusal; echo "exit=$?"
-  26 rules selected · 0 units · 0 findings · 3 skipped (wrong-magic 3)
+  28 rules selected · 0 units · 0 findings · 3 skipped (wrong-magic 3)
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=2
   $ cat refusal
@@ -75,7 +75,7 @@ artifact: one remedy per kind present, in slug rank order.
   $ rm store/c.cmt
   $ printf 'short' > store/d.cmt
   $ litany check --cmt-root store 2>refusal; echo "exit=$?"
-  26 rules selected · 0 units · 0 findings · 3 skipped (wrong-magic 2, unreadable 1)
+  28 rules selected · 0 units · 0 findings · 3 skipped (wrong-magic 2, unreadable 1)
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=2
   $ cat refusal
@@ -96,7 +96,7 @@ page, exit 0 (the measured 67%-foreign shared-store case; the
 admitted-units mix is pinned in check.t).
 
   $ litany check --cmt-root .
-  26 rules selected · 1 unit · 0 findings · 3 skipped (stale 2, missing-artifact 1) · 1 facts-only
+  28 rules selected · 1 unit · 0 findings · 3 skipped (stale 2, missing-artifact 1) · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 
 Edit it too and nothing is analyzed: a mixed-skip-kind roster — stale
@@ -105,7 +105,7 @@ with the breakdown and remedies.
 
   $ printf '(* edited after the build *)\n' >> fix_cli.ml-gen
   $ litany check --cmt-root . 2>refusal; echo "exit=$?"
-  26 rules selected · 0 units · 0 findings · 4 skipped (stale 3, missing-artifact 1)
+  28 rules selected · 0 units · 0 findings · 4 skipped (stale 3, missing-artifact 1)
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=2
   $ cat refusal
@@ -116,7 +116,7 @@ remedy.
 
   $ rm gamma.mli .fix_cli.objs/byte/fix_cli__Gamma.cmti
   $ litany check --cmt-root . 2>refusal; echo "exit=$?"
-  26 rules selected · 0 units · 0 findings · 3 skipped (stale 3)
+  28 rules selected · 0 units · 0 findings · 3 skipped (stale 3)
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=2
   $ cat refusal
@@ -136,5 +136,5 @@ empty report, exit 0, is not a refusal.
 
   $ cd .. && mkdir empty
   $ litany check --cmt-root empty; echo "exit=$?"
-  26 rules selected · 0 units · 0 findings · 0 skipped
+  28 rules selected · 0 units · 0 findings · 0 skipped
   exit=0

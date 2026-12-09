@@ -7,7 +7,7 @@ open Litany
 
 let meta =
   Rule.meta ~name:"suspicious-write-only-ref" ~group:Rule.Suspicious
-    ~stability:Rule.Stability.Nursery ~since:"1.0" ~fix:Rule.Never
+    ~since:"1.0" ~fix:Rule.Never
     ~summary:"local ref that is assigned but never read"
     ~doc:
       {|A local reference that is assigned but never read does no work: every

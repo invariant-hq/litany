@@ -17,8 +17,8 @@ let () =
       test "declares its one metadata record" (fun () ->
           equal string "manual-string-prefix" (Rule.name rule);
           is_true ~msg:"group is Style" (Rule.group rule = Rule.Style);
-          is_true ~msg:"stability is Nursery"
-            (Rule.stability rule = Rule.Stability.Nursery);
+          is_true ~msg:"stability is Stable"
+            (Rule.stability rule = Rule.Stability.Stable);
           is_true ~msg:"fix promise is Sometimes"
             (Rule.fix rule = Rule.Sometimes);
           is_true ~msg:"local rule" (not (Rule.is_project rule));

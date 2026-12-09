@@ -53,7 +53,7 @@ and all — so a plain check runs none of it and says so.
 
   $ env -u INSIDE_DUNE litany check 2>&1 | grep -E "restricted-export-name|rules selected"
   litany: rule "restricted-export-name" is configured but not selected
-  26 rules selected · 3 units · 0 findings · 0 skipped · 1 facts-only
+  28 rules selected · 3 units · 0 findings · 0 skipped · 1 facts-only
 
 Selected by exact name: each offending exported name fires once, the
 message naming the condemning option; helper', hidden by naming.mli,

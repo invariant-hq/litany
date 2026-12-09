@@ -6,8 +6,8 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"manual-input-all" ~group:Rule.Suspicious
-    ~stability:Rule.Stability.Nursery ~since:"1.0" ~fix:Rule.Sometimes
+  Rule.meta ~name:"manual-input-all" ~group:Rule.Suspicious ~since:"1.0"
+    ~fix:Rule.Sometimes
     ~summary:
       "file read sized by in_channel_length instead of In_channel.input_all"
     ~doc:

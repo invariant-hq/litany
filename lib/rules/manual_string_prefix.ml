@@ -6,9 +6,8 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"manual-string-prefix" ~group:Rule.Style
-    ~stability:Rule.Stability.Nursery ~since:"1.0" ~fix:Rule.Sometimes
-    ~summary:"prefix or suffix test spelled with String.sub"
+  Rule.meta ~name:"manual-string-prefix" ~group:Rule.Style ~since:"1.0"
+    ~fix:Rule.Sometimes ~summary:"prefix or suffix test spelled with String.sub"
     ~doc:
       {|Testing a prefix as `String.sub s 0 n = p` writes the prefix's length
 twice (as `n` and as `p`), allocates a substring per test, and raises
