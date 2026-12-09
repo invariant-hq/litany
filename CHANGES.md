@@ -94,6 +94,24 @@
 - `--list-units` and `litany units` print `build: failed` after a failed
   build, say `roster: incomplete (N entries skipped; …)` instead of
   `complete` when entries were skipped, and exit 1 in both cases.
+- **A unit is checked against the interfaces it was compiled against.**
+  Each unit's load path is the one its compiler recorded, anchored at the
+  directory the compiler ran in, and every imported interface must still be
+  the first on that path with the CRC the unit was typed against; otherwise
+  the unit is not judged, with the new cause `stale import` or
+  `missing import` naming the import. Names resolve per unit, through those
+  interfaces only. On a tree where a partial or failed build left
+  dependents typed against since-changed interfaces, those units are now
+  not judged instead of linted.
+- `--cmt-root DIR` must name the directory the compiler ran in (for dune,
+  `_build/default`); artifacts walked from elsewhere are not judged
+  (`missing import`).
+- The unit file's `(cmi-dirs ...)` form is replaced by `(compile-dir DIR)`,
+  the directory the producer's compiler ran in (default `.`); files carrying
+  `(cmi-dirs ...)` are refused as an unknown form.
+- The result cache records the interfaces each unit read and re-checks them
+  before replaying; preprocessed units are cached (keyed on their `.pp.ml`
+  too). Existing cache entries are invalidated.
 
 ### New rules (stable)
 
@@ -132,6 +150,17 @@
   as an implementation and refused.
 - `litany check --root DIR` admits the same units from any working
   directory; run from elsewhere it admitted none.
+- A unit could be matched against an interface it was not compiled
+  against — a same-named unit elsewhere in the workspace (two executables'
+  `Util`), or a stale cmi in a search directory — and the cache key did not
+  cover that interface, so a cold run reported a finding a warm run did
+  not.
+- An unreadable interface muted canonical-name rules on every unit after the
+  first to need it, and at `-j 1` that muted result could be cached; each
+  unit needing it now reports its own degradation, never cached.
+- `litany unit` searched only the artifact's directory and the toolchain's,
+  not the load path its compiler used, so it could judge a unit typed
+  against interfaces that have since changed.
 - A module alias re-exported under the same name inside a submodule
   (`module Sub = struct module S = S end`) sent name resolution into an
   infinite loop, hanging every type-head rule and emptying the report;
