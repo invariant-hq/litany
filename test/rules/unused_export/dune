@@ -8,6 +8,8 @@
   litany
   litany_rules)
  (deps
+  (glob_files fixtures/.uexp.objs/byte/*.cmi)
+  (glob_files fixtures/.uexp_main.eobjs/byte/*.cmi)
   fixtures/uexp_api.ml
   fixtures/uexp_api.mli
   fixtures/uexp_lone.ml

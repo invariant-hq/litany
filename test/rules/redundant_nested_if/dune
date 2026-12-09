@@ -3,6 +3,8 @@
  (modules test_redundant_nested_if)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_rni.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_rni_fixed.objs/byte/*.cmi)
   fixtures/fix_rni.ml
   fixtures/.fix_rni.objs/byte/fix_rni.cmt
   fixtures/fix_rni.fixed.ml

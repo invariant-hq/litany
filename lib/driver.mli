@@ -61,34 +61,41 @@ val under_build : string -> bool
 
 (** {1:cache Result-cache wiring} *)
 
-(** The result-cache wiring: key derivation over {!Cache}'s five components, the
-    {!Engine.Unit_cache} adapter, run statistics, and the end-of-run sweep.
+(** The result-cache wiring: key derivation over {!Cache.Key}'s components,
+    the {!Engine.Unit_cache} adapter, run statistics, and the end-of-run sweep.
 
     The cache is advisory and driver-owned. This module computes the digests the
-    cache domain refuses to compute itself — cmt, cmti, source, config, and
-    binary — and decides which entries are keyable at all: an entry with a
-    preprocessed source (the Derived-witness lane digests the pp file, which is
-    not a key component) or without a cmt is never cached and simply recomputes.
-    The five components are populated as:
+    cache domain refuses to compute itself — cmt, cmti, source, the compiler's
+    input, config, and binary — and decides which entries are keyable at all:
+    an entry without a cmt, or with a named file that cannot be read, is never
+    cached and simply recomputes. The components are populated as:
 
-    - [cmt_digest]: BLAKE128 of the cmt bytes, with the cmti's digest appended
-      when the entry names one — the cmti is a real semantic input:
-      interface-demanding rules ([missing-printer],
-      [suspicious-unused-module-binding]) and the project rules' fact collection
-      read it;
-    - [source_digest]: the adapter-supplied source path, NUL, BLAKE128 of the
-      source bytes — the path is semantic (findings anchor at it; ownership
-      compares its basename) — then the entry's roster metadata triple (library,
-      visibility, kind: project facts bake the root policy in and kind-gated
-      rules read the same fields, so flipping a library public must miss) and,
-      when the entry names a readable interface source, its path and the
-      BLAKE128 of its bytes (the interface text lane — fixing an [.mli] must
-      miss, not replay its findings);
+    - [cmt_digest], [cmti_digest]: BLAKE128 of the artifacts — the cmti is a
+      real semantic input: interface-demanding rules ([missing-printer],
+      [suspicious-unused-module-binding]) and the project rules' fact
+      collection read it;
+    - [source_path], [source_digest]: the adapter-supplied source path and the
+      BLAKE128 of its bytes — the path is semantic (findings anchor at it;
+      ownership compares its basename);
+    - [input_digest]: for a preprocessed unit, the BLAKE128 of the built
+      [.pp.ml] the compiler read — so a preprocessed unit is cached and
+      counted like any other;
+    - [compile_dir]: the roster's compile directory, against which the unit's
+      load path is anchored;
+    - the entry's roster metadata (library, visibility, kind: project facts
+      bake the root policy in and kind-gated rules read the same fields, so
+      flipping a library public must miss) and, when the entry names a
+      readable interface source, its path and digest (the interface text lane
+      — fixing an [.mli] must miss, not replay its findings);
     - [config_fingerprint]: the raw bytes of the workspace [litany] file (or
-      empty), NUL, the run's build-currency verdict — admission consults
-      [build_current], so it keys;
+      empty); [build_current]: admission consults it, so it keys;
     - [selected_rules]: the configured selection's rule names;
-    - [binary_digest]: BLAKE128 of the running executable. *)
+    - [binary_digest]: BLAKE128 of the running executable.
+
+    The interfaces a unit read are the last input: a stored payload records
+    them ({!Engine.Unit_cache.reads}), and a load replays it only when
+    {!Naming.Interfaces.recheck} finds every one unchanged along the unit's
+    load path — otherwise it is a miss and the recompute re-stores it. *)
 module Result_cache : sig
   type t
   (** The type for one run's cache context: the workspace handle plus the
@@ -110,19 +117,24 @@ module Result_cache : sig
 
   val unit_cache :
     t ->
+    interfaces:Naming.Interfaces.t ->
+    compile_dir:string ->
     build_current:bool ->
     snapshots:(string, Source.t) Hashtbl.t ->
     baselines:(string, string) Hashtbl.t ->
     Engine.Unit_cache.t
-  (** [unit_cache t ~build_current ~snapshots ~baselines] is the engine adapter
-      for one pass. On a hit the driver's [load] never runs, so the adapter
-      fills the driver's per-unit tables itself from the bytes it read to derive
-      the key: the render/revalidation snapshot and the fix-baseline digest
-      (BLAKE128 — [Apply.file] accepts either digest algorithm). Key derivation
-      is memoized per pass, so [store] never re-digests what [load] digested.
-      Stored bytes that fail the engine's payload frame check
-      ({!Engine.Unit_cache.plausible_payload}) count as a miss, never a hit —
-      they cannot replay, and the recompute re-stores the entry. *)
+  (** [unit_cache t ~interfaces ~compile_dir ~build_current ~snapshots
+      ~baselines] is the engine adapter for one pass over a roster compiled in
+      [compile_dir]; [interfaces] is the pass's interface store, through which
+      stored rows' reads are re-checked. On a hit the driver's [load] never
+      runs, so the adapter fills the driver's per-unit tables itself from the
+      bytes it read to derive the key: the render/revalidation snapshot and the
+      fix-baseline digest (BLAKE128 — [Apply.file] accepts either digest
+      algorithm). Key derivation is memoized per pass, so [store] never
+      re-digests what [load] digested.
+      Stored bytes that do not decode, or whose recorded interface reads no
+      longer hold, count as a miss, never a hit — they cannot replay, and the
+      recompute re-stores the entry. *)
 
   val absorb_counts :
     t -> hits:int -> misses:int -> stores:int -> Cache.Key.t list -> unit

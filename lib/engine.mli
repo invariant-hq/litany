@@ -172,11 +172,13 @@ module Report : sig
             offsets may count preprocessed bytes — renderers must not excerpt
             against the editable bytes. *)
     | Resolution of { cmi : string; reason : string }
-        (** Canonical-name resolution hit a cmi that exists but cannot be read
-            ([Naming.Resolver.read_failures]) — rules mentioning names it
-            defines match nothing. The row lands on the unit whose analysis
-            first demanded the read, once per cmi; a {e missing} cmi is not a
-            degradation. Offsets are unaffected — excerpts stay trustworthy. *)
+        (** Canonical-name resolution needed a cmi that passed the import
+            filter and still cannot be read ([Naming.Resolver.read_failures])
+            — rules mentioning names it defines match nothing in this unit.
+            Every unit whose resolution needed the file carries its own row,
+            whichever unit read it first; a cmi the unit does not import is
+            never read and is not a degradation. Offsets are unaffected —
+            excerpts stay trustworthy. *)
 
   type t
   (** The type for run reports. A report stores one contribution row per roster
@@ -250,8 +252,8 @@ module Report : sig
 
   val degradations : t -> (string * degradation) list
   (** [degradations rep] is the per-unit degradation claims — (unit path, claim)
-      pairs in roster order, {!Resolution} rows deduplicated per cmi at the unit
-      that first demanded the read. The claim is typed so consumers key on what
+      pairs in roster order, each unit's own. The claim is typed so consumers
+      key on what
       actually degraded: the text renderer withholds excerpts for {!Offsets}
       units only — a {!Resolution} unit's offsets are fully verified. *)
 
@@ -377,10 +379,11 @@ end
       content-addressed keys ([Cache]); a replayed unit skips artifact decode
       and analysis entirely. The engine refuses to hand out payloads that must
       stay live — a unit with rule failures (the exception must recur, not
-      fossilize) or one whose analysis first demanded a failing cmi
-      read (its degradation note must track the still-broken state, and its
-      position must stay warm/cold-identical) is analyzed and reported but never
-      stored.
+      fossilize) or one whose resolution needed an unreadable cmi (its
+      degradation note must track the still-broken state) is analyzed and
+      reported but never stored. A payload records the unit's load path and
+      every interface lookup its admission and analysis performed
+      ({!Unit_cache.reads}); the driver re-checks them before replaying it.
     - {b Workers} ([capture] on {!run}): a sharded driver runs one engine per
       worker process and wires every admitted unit's payload back to the parent,
       which replays them through one assembly pass over the full roster. Marshal
@@ -410,6 +413,15 @@ module Unit_cache : sig
       replay, so a driver keeping cache statistics should count them a miss
       instead of a hit before handing them to the engine (which quietly
       recomputes on any undecodable payload either way). *)
+
+  val reads : string -> (string list * Naming.Interfaces.read list) option
+  (** [reads bytes] is the anchored load path and the interface lookups
+      recorded in the payload [bytes] ({!Naming.Resolver.load_path},
+      {!Naming.Resolver.reads} of the unit's resolver), or
+      [None] when [bytes] does not decode. A cached payload is valid only
+      while {!Naming.Interfaces.recheck} holds over them: the interfaces a
+      unit read are inputs of its result that its key cannot name in
+      advance. *)
 end
 
 (** {1:running Running} *)
@@ -488,7 +500,7 @@ val run :
     contribution is byte-identical to a recomputed one, because replayed and
     fresh results enter assembly through the same path. On a miss the unit is
     loaded and analyzed as usual and, when the result is replayable (admitted,
-    no rule failures, no first-demanded cmi read failures), offered back through
+    no rule failures, no unreadable cmi needed), offered back through
     [unit_cache.store]. [keep] and the exit law are applied live at assembly on
     both paths, so a stored payload is selection-neutral. Skips are never
     stored: admission stays cheap and its inputs (build currency, file presence)

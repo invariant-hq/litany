@@ -2,4 +2,7 @@
  (name test_unsafe_partial_stdlib)
  (modules test_unsafe_partial_stdlib)
  (libraries windtrap rules_test_support litany litany_rules)
- (deps fixtures/fix_ups.ml fixtures/.fix_ups.objs/byte/fix_ups.cmt))
+ (deps
+  (glob_files fixtures/.fix_ups.objs/byte/*.cmi)
+  fixtures/fix_ups.ml
+  fixtures/.fix_ups.objs/byte/fix_ups.cmt))

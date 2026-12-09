@@ -3,6 +3,8 @@
  (modules test_redundant_guard_true)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_rgt.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_rgt_fixed.objs/byte/*.cmi)
   fixtures/fix_rgt.ml
   fixtures/.fix_rgt.objs/byte/fix_rgt.cmt
   fixtures/fix_rgt.fixed.ml

@@ -7,7 +7,7 @@
 
     A roster is what an adapter hands the core: the list of candidate units —
     each a source path with its artifact paths and optional project metadata
-    ({!Entry}) — plus the cmi search path for the resolver and the adapter's
+    ({!Entry}) — plus the directory the compiler ran in and the adapter's
     completeness assertion. It is the value the unit file serializes
     ([Adapter.Unit_file]), and the only channel through which any build system
     reaches the core.
@@ -152,20 +152,22 @@ end
 type t
 (** The type for rosters. *)
 
-val v : ?complete:bool -> ?cmi_dirs:string list -> Entry.t list -> t
-(** [v entries] is a roster enumerating [entries], in the adapter's order —
-    consumers must not depend on that order; the engine's output order is its
-    own law.
+val v : ?complete:bool -> compile_dir:string -> Entry.t list -> t
+(** [v ~compile_dir entries] is a roster enumerating [entries], in the
+    adapter's order — consumers must not depend on that order; the engine's
+    output order is its own law.
 
     - [complete] is the adapter's assertion that [entries] is the whole unit
       universe of the build context. Defaults to [false]; only an adapter that
       constructed the list from the build system's own description (or a unit
       file claiming the same) may pass [true].
-    - [cmi_dirs] are the directories the resolver searches for [.cmi] files of
-      workspace libraries and installed dependencies, in search order. Defaults
-      to [[]]. The driver appends the toolchain's standard library directory
-      and its distribution-library subdirectories
-      ({!Naming.Resolver.toolchain_dirs}); adapters never include them. *)
+    - [compile_dir] is the directory the compiler ran in when it built the
+      entries' artifacts, as a path usable from litany's working directory (the
+      entries' paths are). A unit's recorded load path is relative to it
+      ([Unit.load]); the artifact does not record it — its [cmt_builddir] is
+      fictitious under dune — so the lane states it: the build context root
+      ([_build/default]) for the dune adapter, the walked directory for the
+      artifact walk, the unit file's [(compile-dir ...)] form. *)
 
 val entries : t -> Entry.t list
 (** [entries r] is [r]'s entries, in the order given to {!v}. *)
@@ -174,9 +176,9 @@ val complete : t -> bool
 (** [complete r] is [true] iff the producing adapter asserted that {!entries} is
     the whole unit universe. *)
 
-val cmi_dirs : t -> string list
-(** [cmi_dirs r] is the resolver search path as supplied to {!v} — without the
-    toolchain standard library directory, which the driver appends. *)
+val compile_dir : t -> string
+(** [compile_dir r] is the directory the compiler ran in, as supplied to
+    {!v}. *)
 
 val project_capable : t -> bool
 (** [project_capable r] is [true] iff [complete r] and every entry carries

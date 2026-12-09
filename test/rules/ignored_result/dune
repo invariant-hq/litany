@@ -3,6 +3,6 @@
  (modules test_ignored_result)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_ir.objs/byte/*.cmi)
   fixtures/fix_ir.ml
-  fixtures/.fix_ir.objs/byte/fix_ir.cmt
-  fixtures/.fix_ir.objs/byte/ir_alias.cmi))
+  fixtures/.fix_ir.objs/byte/fix_ir.cmt))

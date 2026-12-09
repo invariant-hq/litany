@@ -175,98 +175,247 @@ let predef_type_ident (n : Name.t) =
       List.assoc_opt (Name.leaf_body n.Name.leaf) Predef.builtin_idents
   | _ -> None
 
-module Resolver = struct
-  type t = {
-    cmi_dirs : string list;
-    signatures : (string, Types.signature option) Hashtbl.t;
-        (* per compilation unit, [None] cached for unreadable or absent cmis *)
-    mutable failed_reads : (string * string) list;
-        (* (cmi path, reason) per unreadable cmi, reversed discovery order.
-           Missing cmis are never here: absence is enumerated as ordinary
-           match-nothing; a cmi that exists but cannot be read is a
-           degradation the run must surface. *)
-    resolutions : (string, Shape.Uid.t list) Hashtbl.t;
-        (* per canonical rendering, value namespace *)
-    type_resolutions : (string, Shape.Uid.t list) Hashtbl.t;
-        (* per canonical rendering, type namespace *)
-    module_resolutions : (string, string list * Shape.Uid.t list) Hashtbl.t;
-        (* per module-path rendering: the module's identity boundary —
-           compilation-unit names plus collected value declaration UIDs *)
+module Interfaces = struct
+  type read = {
+    unit_name : string;
+    file : string option;
+    crc : Digest.t option;
   }
 
-  let create ~cmi_dirs =
+  (* Files are keyed by path, never by unit name: one compilation unit name
+     maps to a different file in each load path that holds it. *)
+  type t = {
+    listings : (string, (string, string) Hashtbl.t) Hashtbl.t;
+        (* directory -> normalized cmi filename -> path *)
+    crcs : (string, Digest.t option) Hashtbl.t;
+        (* path -> the CRC the file stores for itself *)
+    signatures : (string, (Types.signature, string) result) Hashtbl.t;
+        (* path -> signature, or the one-line reason it cannot be read *)
+  }
+
+  let v () =
     {
-      cmi_dirs;
-      signatures = Hashtbl.create 16;
-      failed_reads = [];
-      resolutions = Hashtbl.create 16;
-      type_resolutions = Hashtbl.create 16;
-      module_resolutions = Hashtbl.create 16;
+      listings = Hashtbl.create 64;
+      crcs = Hashtbl.create 256;
+      signatures = Hashtbl.create 64;
     }
 
-  let read_failures t = List.rev t.failed_reads
-
-  (* The toolchain's own search dirs: the standard library, then the
-     libraries the compiler distribution installs in [+dir] subdirectories
-     of it since OCaml 5.0 ([unix], [str], [threads], [dynlink],
-     [runtime_events]). A build system names them per stanza
-     ([-I +unix]); a roster that does not carry them — the walk lane, a
-     workspace without a package store, the in-build lane — would leave
-     every name into those libraries unresolved, a silent match-nothing.
-     [compiler-libs] is left out on purpose: its units carry generic names
-     ([Path], [Types], [Location]) that would stand in for a same-named
-     unit missing from the search path. Listing an absent directory costs
-     nothing: [find_cmi] tests each candidate file. *)
-  let toolchain_dirs =
-    Config.standard_library
-    :: List.map
-         (Filename.concat Config.standard_library)
-         [ "unix"; "str"; "threads"; "dynlink"; "runtime_events" ]
-
-  let find_cmi t unit_name =
-    let file = String.uncapitalize_ascii unit_name ^ ".cmi" in
-    List.find_map
-      (fun dir ->
-        let path = Filename.concat dir file in
-        if Sys.file_exists path then Some path else None)
-      t.cmi_dirs
-
-  (* The one IO edge: one cmi read per compilation unit per run, memoized.
-     A missing cmi is a resolution failure and nothing else — a workspace
-     without [Base] must not error on a rule mentioning [Base.*]. A cmi
-     that exists but cannot be read (foreign magic, truncation, IO error)
-     is also a resolution failure, but it is additionally recorded in
-     [failed_reads]: silently matching nothing because of an unreadable
-     file would let one incompatible cmi mute every canonical-name rule of
-     the run with a clean exit ("silence is enumerated"). The reasons are
-     fixed one-line strings, so reports stay byte-deterministic. *)
-  let signature_of_unit t unit_name =
-    match Hashtbl.find_opt t.signatures unit_name with
-    | Some cached -> cached
+  let memo tbl key f =
+    match Hashtbl.find_opt tbl key with
+    | Some v -> v
     | None ->
-        let result =
-          match find_cmi t unit_name with
-          | None -> None
-          | Some path -> (
-              let fail reason =
-                t.failed_reads <- (path, reason) :: t.failed_reads;
-                None
-              in
-              match Cmi_format.read_cmi path with
-              | cmi -> Some cmi.Cmi_format.cmi_sign
-              | exception Cmi_format.Error (Cmi_format.Not_an_interface _) ->
-                  fail "not a compiled interface"
-              | exception
-                  Cmi_format.Error (Cmi_format.Wrong_version_interface (_, v))
-                ->
-                  fail ("compiled for " ^ v ^ " version of OCaml")
-              | exception Cmi_format.Error (Cmi_format.Corrupted_interface _) ->
-                  fail "corrupted or truncated"
-              | exception (Sys_error _ | End_of_file | Failure _) ->
-                  fail "cannot be read")
-        in
-        Hashtbl.add t.signatures unit_name result;
-        result
+        let v = f key in
+        Hashtbl.add tbl key v;
+        v
+
+  (* The compiler looks a unit's interface up by its normalized filename
+     (the first letter lowercased, [Misc.normalized_unit_filename]) in a
+     table built from each directory's listing; one listing per directory
+     per process serves every unit whose load path names it. A directory
+     that cannot be listed holds nothing. *)
+  let listing s dir =
+    memo s.listings dir (fun dir ->
+        let files = Hashtbl.create 64 in
+        (match Sys.readdir dir with
+        | exception Sys_error _ -> ()
+        | names ->
+            Array.sort String.compare names;
+            Array.iter
+              (fun name ->
+                if Filename.check_suffix name ".cmi" then
+                  let key = String.uncapitalize_ascii name in
+                  if not (Hashtbl.mem files key) then
+                    Hashtbl.add files key
+                      (if String.equal dir "." then name
+                       else Filename.concat dir name))
+              names);
+        files)
+
+  let find s ~load_path unit_name =
+    let key = String.uncapitalize_ascii unit_name ^ ".cmi" in
+    List.find_map (fun dir -> Hashtbl.find_opt (listing s dir) key) load_path
+
+  (* The CRC a cmi stores for itself is the first element of the crcs list
+     that follows the marshalled (name, signature) header
+     ([Cmi_format.output_cmi]): skip the header by its marshal size and read
+     the short list after it, never the signature. *)
+  let stored_crc path =
+    let magic_len = String.length Config.cmi_magic_number in
+    match
+      In_channel.with_open_bin path (fun ic ->
+          if
+            not
+              (String.equal
+                 (really_input_string ic magic_len)
+                 Config.cmi_magic_number)
+          then None
+          else
+            let header = Bytes.make 64 '\000' in
+            let n = In_channel.input ic header 0 (Bytes.length header) in
+            if n < Marshal.header_size then None
+            else begin
+              In_channel.seek ic
+                (Int64.of_int (magic_len + Marshal.total_size header 0));
+              match (input_value ic : (string * Digest.t option) list) with
+              | (_, crc) :: _ -> crc
+              | [] -> None
+            end)
+    with
+    | crc -> crc
+    | exception (Sys_error _ | End_of_file | Failure _ | Invalid_argument _) ->
+        None
+
+  let crc s path = memo s.crcs path stored_crc
+
+  (* The reasons are fixed one-line strings, so reports stay
+     byte-deterministic. *)
+  let signature s path =
+    memo s.signatures path (fun path ->
+        match Cmi_format.read_cmi path with
+        | cmi -> Ok cmi.Cmi_format.cmi_sign
+        | exception Cmi_format.Error (Cmi_format.Not_an_interface _) ->
+            Error "not a compiled interface"
+        | exception
+            Cmi_format.Error (Cmi_format.Wrong_version_interface (_, v)) ->
+            Error ("compiled for " ^ v ^ " version of OCaml")
+        | exception Cmi_format.Error (Cmi_format.Corrupted_interface _) ->
+            Error "corrupted or truncated"
+        | exception (Sys_error _ | End_of_file | Failure _) ->
+            Error "cannot be read")
+
+  let lookup s ~load_path unit_name =
+    let file = find s ~load_path unit_name in
+    { unit_name; file; crc = Option.bind file (crc s) }
+
+  let same_read a b =
+    String.equal a.unit_name b.unit_name
+    && Option.equal String.equal a.file b.file
+    && Option.equal Digest.equal a.crc b.crc
+
+  let recheck s ~load_path reads =
+    List.for_all
+      (fun r -> same_read r (lookup s ~load_path r.unit_name))
+      reads
+end
+
+module Resolver = struct
+  (* One unit's state. [lookups] is the record of every interface lookup —
+     the import filter's and resolution's alike — and doubles as the per-unit
+     lookup memo. *)
+  type state = {
+    store : Interfaces.t;
+    load_path : string list;
+    imports : (string, Digest.t option) Hashtbl.t;
+    lookups : (string, Interfaces.read) Hashtbl.t;
+    mutable failed_reads : (string * string) list;
+        (* (cmi path, reason) per interface resolution needed and could not
+           read, reversed discovery order *)
+    resolutions : (bool * string, Shape.Uid.t list) Hashtbl.t;
+        (* per (spelled, canonical rendering), value namespace *)
+    type_resolutions : (bool * string, Shape.Uid.t list) Hashtbl.t;
+        (* per (spelled, canonical rendering), type namespace *)
+    module_resolutions :
+      (bool * string, string list * Shape.Uid.t list) Hashtbl.t;
+        (* per (spelled, module-path rendering): the module's identity
+           boundary — compilation-unit names plus collected value
+           declaration UIDs *)
+  }
+
+  (* [spelled] selects which interfaces a walk may read. Matching
+     ([false]): only those the unit imported with a CRC — a name whose unit
+     the unit does not import cannot occur in it. Spelling ([true]): the
+     first interface along the load path, imported or not — a fix is about
+     to write the name, and the compiler will then read that file. *)
+  type t = { st : state; spelled : bool }
+
+  let v store ~load_path ~imports =
+    let tbl = Hashtbl.create 16 in
+    List.iter (fun (name, crc) -> Hashtbl.replace tbl name crc) imports;
+    {
+      st =
+        {
+          store;
+          load_path;
+          imports = tbl;
+          lookups = Hashtbl.create 16;
+          failed_reads = [];
+          resolutions = Hashtbl.create 16;
+          type_resolutions = Hashtbl.create 16;
+          module_resolutions = Hashtbl.create 4;
+        };
+      spelled = false;
+    }
+
+  let spelling t = { t with spelled = true }
+  let load_path t = t.st.load_path
+  let read_failures t = List.rev t.st.failed_reads
+
+  let lookup st unit_name =
+    Interfaces.memo st.lookups unit_name
+      (Interfaces.lookup st.store ~load_path:st.load_path)
+
+  let reads t =
+    List.sort
+      (fun (a : Interfaces.read) b -> String.compare a.unit_name b.unit_name)
+      (Hashtbl.fold (fun _ r acc -> r :: acc) t.st.lookups [])
+
+  (* The import filter, in name order so the reported import is
+     deterministic. *)
+  let check_imports t ~own =
+    let checked =
+      List.sort compare
+        (Hashtbl.fold
+           (fun name crc acc ->
+             match crc with
+             | Some crc when not (String.equal name own) -> (name, crc) :: acc
+             | _ -> acc)
+           t.st.imports [])
+    in
+    let rec go = function
+      | [] -> Ok ()
+      | (name, want) :: rest -> (
+          match lookup t.st name with
+          | { file = None; _ } -> Error (`Missing name)
+          | { crc = Some crc; _ } when Digest.equal crc want -> go rest
+          | _ -> Error (`Stale name))
+    in
+    go checked
+
+  (* The interface a walk may read for [unit_name], or [None]: no file is
+     read for a unit the walk may not consult. *)
+  let interface_path t unit_name =
+    let import = Hashtbl.find_opt t.st.imports unit_name in
+    let allowed =
+      t.spelled || match import with Some (Some _) -> true | _ -> false
+    in
+    if not allowed then None
+    else
+      match (lookup t.st unit_name, import) with
+      | { Interfaces.file = Some path; crc = Some crc; _ }, Some (Some want)
+        ->
+          if Digest.equal crc want then Some path else None
+      | { file = Some _; crc = None; _ }, Some (Some _) -> None
+      | { file; _ }, _ -> file
+
+  (* The one IO edge of the walk: the interface's signature, read at most
+     once per process ([Interfaces]). A missing or unconsultable interface
+     is a resolution failure and nothing else. An interface that exists and
+     cannot be read is also a resolution failure, but it is additionally
+     recorded in this unit's [failed_reads]: silently matching nothing
+     because of an unreadable file would mute every canonical-name rule of
+     the unit with a clean exit ("silence is enumerated"). *)
+  let signature_at t = function
+    | None -> None
+    | Some path -> (
+        match Interfaces.signature t.st.store path with
+        | Ok sg -> Some sg
+        | Error reason ->
+            if not (List.mem_assoc path t.st.failed_reads) then
+              t.st.failed_reads <- (path, reason) :: t.st.failed_reads;
+            None)
+
+  let signature_of_unit t unit_name =
+    signature_at t (interface_path t unit_name)
 
   let find_module name sg =
     List.find_map
@@ -513,16 +662,11 @@ module Resolver = struct
             walk (Loaded [ root ]) inner)
 
   let memoized tbl t n ~find_leaf =
-    let key = Name.to_string n in
-    match Hashtbl.find tbl key with
-    | uids -> uids
-    | exception Not_found ->
-        let uids = resolve_uncached t n ~find_leaf in
-        Hashtbl.add tbl key uids;
-        uids
+    Interfaces.memo tbl (t.spelled, Name.to_string n) (fun _ ->
+        resolve_uncached t n ~find_leaf)
 
-  let resolve t n = memoized t.resolutions t n ~find_leaf:find_value
-  let resolve_type t n = memoized t.type_resolutions t n ~find_leaf:find_type
+  let resolve t n = memoized t.st.resolutions t n ~find_leaf:find_value
+  let resolve_type t n = memoized t.st.type_resolutions t n ~find_leaf:find_type
 
   (* The audit classification ([Pat.Registry]'s consumer): a name
      resolving to nothing is a typo signal only when its defining unit's
@@ -539,9 +683,12 @@ module Resolver = struct
             | None -> `Absent_unit
             | Some _ -> `Unresolved))
 
-  let probe t n = probe_with t n (resolve t n)
+  let probe t n =
+    let t = spelling t in
+    probe_with t n (resolve t n)
 
   let probe_type t n =
+    let t = spelling t in
     if Option.is_some (predef_type_ident n) then `Resolved
     else probe_with t n (resolve_type t n)
 
@@ -622,13 +769,9 @@ module Resolver = struct
             descend (Loaded [ root ]) inner)
 
   let resolve_module t (p : Module_path.t) =
-    let key = Module_path.to_string p in
-    match Hashtbl.find t.module_resolutions key with
-    | boundary -> boundary
-    | exception Not_found ->
-        let boundary = resolve_module_uncached t (Module_path.components p) in
-        Hashtbl.add t.module_resolutions key boundary;
-        boundary
+    Interfaces.memo t.st.module_resolutions
+      (t.spelled, Module_path.to_string p)
+      (fun _ -> resolve_module_uncached t (Module_path.components p))
 
   (* Use-site view: a type-constructor path to its declaration uid, by the
      same cmi walk canonical names use. A [Pdot] resolves when its head is
@@ -955,9 +1098,16 @@ module Scope = struct
   let matches sc n uid = List.exists (Shape.Uid.equal uid) (accepted_uids sc n)
   let uids = accepted_uids
 
+  (* Both sides in spelling mode: the identifier is not written yet, so the
+     interfaces its resolution needs are the ones the compiler will read once
+     it is — the first along the load path, imported or not. *)
   let resolves sc env ~modules ~leaf n =
-    match Resolver.value_at sc.resolver env ~modules ~leaf with
-    | Some uid -> matches sc n uid
+    let r = Resolver.spelling sc.resolver in
+    match Resolver.value_at r env ~modules ~leaf with
+    | Some uid ->
+        let canonical = Resolver.resolve r n in
+        List.exists (Shape.Uid.equal uid)
+          (canonical @ List.concat_map sc.intra canonical)
     | None -> false
 
   let accepted_module sc p =

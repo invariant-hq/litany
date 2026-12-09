@@ -42,10 +42,8 @@ let measure ~cmt_root ~source_root ~rules () =
         Format.eprintf "bench: %a@." Litany.Adapter.Walk.pp_error e;
         exit 2
   in
-  let resolver =
-    Litany.Naming.Resolver.create
-      ~cmi_dirs:(Litany.Roster.cmi_dirs roster @ [ Config.standard_library ])
-  in
+  let interfaces = Litany.Naming.Interfaces.v () in
+  let compile_dir = Litany.Roster.compile_dir roster in
   let entries = Litany.Roster.entries roster in
   let admitted = ref 0 and findings = ref 0 and dropped = ref 0 in
   let load_s = ref 0. and analyze_s = ref 0. in
@@ -53,7 +51,9 @@ let measure ~cmt_root ~source_root ~rules () =
   List.iter
     (fun entry ->
       let t0 = Unix.gettimeofday () in
-      match Litany.Unit.load ~resolver ~build_current:false entry with
+      match
+        Litany.Unit.load ~interfaces ~compile_dir ~build_current:false entry
+      with
       | Error _ -> load_s := !load_s +. (Unix.gettimeofday () -. t0)
       | Ok u ->
           load_s := !load_s +. (Unix.gettimeofday () -. t0);
@@ -61,7 +61,7 @@ let measure ~cmt_root ~source_root ~rules () =
           let t1 = Unix.gettimeofday () in
           let rep =
             Litany.Engine.run ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v [ entry ])
+              ~roster:(Litany.Roster.v ~compile_dir [ entry ])
               ~load:(fun _ -> Ok u)
               ()
           in

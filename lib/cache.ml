@@ -22,10 +22,12 @@ module Key = struct
      deduplicated with an explicit count. Any change here must bump the tag —
      a golden test pins one derived hex. v2: the semantic inputs the driver
      used to NUL-pack into five composite slots are named components in their
-     own right, framed here rather than at the call site. *)
+     own right, framed here rather than at the call site. v3: the compile
+     directory (a unit's load path is anchored there) and the compiler's
+     input when it is not the source (a preprocessed unit's [.pp.ml]). *)
   let encode ~cmt_digest ~cmti_digest ~source_path ~source_digest
-      ~interface_source ~library ~visibility ~kind ~config_fingerprint
-      ~build_current ~selected_rules ~binary_digest =
+      ~input_digest ~compile_dir ~interface_source ~library ~visibility ~kind
+      ~config_fingerprint ~build_current ~selected_rules ~binary_digest =
     let b = Buffer.create 192 in
     let field s =
       Buffer.add_string b (string_of_int (String.length s));
@@ -39,11 +41,13 @@ module Key = struct
           Buffer.add_string b "+\n";
           field s
     in
-    Buffer.add_string b "litany-cache-key-v2\n";
+    Buffer.add_string b "litany-cache-key-v3\n";
     field cmt_digest;
     opt_field cmti_digest;
     field source_path;
     field source_digest;
+    opt_field input_digest;
+    field compile_dir;
     (match interface_source with
     | None -> Buffer.add_string b "-\n"
     | Some (path, digest) ->
@@ -62,13 +66,14 @@ module Key = struct
     field binary_digest;
     Buffer.contents b
 
-  let v ~cmt_digest ~cmti_digest ~source_path ~source_digest ~interface_source
-      ~library ~visibility ~kind ~config_fingerprint ~build_current
-      ~selected_rules ~binary_digest =
+  let v ~cmt_digest ~cmti_digest ~source_path ~source_digest ~input_digest
+      ~compile_dir ~interface_source ~library ~visibility ~kind
+      ~config_fingerprint ~build_current ~selected_rules ~binary_digest =
     Digest.BLAKE128.string
       (encode ~cmt_digest ~cmti_digest ~source_path ~source_digest
-         ~interface_source ~library ~visibility ~kind ~config_fingerprint
-         ~build_current ~selected_rules ~binary_digest)
+         ~input_digest ~compile_dir ~interface_source ~library ~visibility
+         ~kind ~config_fingerprint ~build_current ~selected_rules
+         ~binary_digest)
 
   let to_hex = Digest.BLAKE128.to_hex
   let equal = String.equal

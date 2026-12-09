@@ -3,6 +3,8 @@
  (modules test_redundant_conversion_roundtrip)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_rcr.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_rcr_fixed.objs/byte/*.cmi)
   fixtures/fix_rcr.ml
   fixtures/.fix_rcr.objs/byte/fix_rcr.cmt
   fixtures/fix_rcr.fixed.ml

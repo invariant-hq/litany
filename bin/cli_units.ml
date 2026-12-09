@@ -51,15 +51,11 @@ let dump roster =
   Buffer.add_string buf "(litany-units 1)\n";
   if not (Litany.Roster.complete roster) then
     Buffer.add_string buf "(complete false)\n";
-  (match Litany.Roster.cmi_dirs roster with
-  | [] -> ()
-  | dirs ->
-      Buffer.add_string buf "(cmi-dirs";
-      List.iter
-        (fun d ->
-          Buffer.add_char buf ' ';
-          atom buf d)
-        dirs;
+  (match Litany.Roster.compile_dir roster with
+  | "." -> ()
+  | dir ->
+      Buffer.add_string buf "(compile-dir ";
+      atom buf dir;
       Buffer.add_string buf ")\n");
   List.iter
     (fun entry ->

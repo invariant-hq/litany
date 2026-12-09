@@ -3,6 +3,8 @@
  (modules test_suspicious_transposable_arguments)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_sta.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_sta_pub.objs/byte/*.cmi)
   fixtures/fix_sta.ml
   fixtures/.fix_sta.objs/byte/fix_sta.cmt
   fixtures/fix_sta_pub.ml

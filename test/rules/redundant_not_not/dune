@@ -3,6 +3,9 @@
  (modules test_redundant_not_not)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_rnn.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_rnn_fixed.objs/byte/*.cmi)
+  (glob_files fixtures/.quad_rnn.objs/byte/*.cmi)
   fixtures/fix_rnn.ml
   fixtures/.fix_rnn.objs/byte/fix_rnn.cmt
   fixtures/fix_rnn.fixed.ml

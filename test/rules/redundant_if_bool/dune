@@ -3,6 +3,9 @@
  (modules test_redundant_if_bool)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_rib.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_rib_fixed.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_rib_unsafe.objs/byte/*.cmi)
   fixtures/fix_rib.ml
   fixtures/.fix_rib.objs/byte/fix_rib.cmt
   fixtures/fix_rib.fixed.ml

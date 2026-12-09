@@ -2,4 +2,7 @@
  (name test_suspicious_sequence_ignored_value)
  (modules test_suspicious_sequence_ignored_value)
  (libraries windtrap rules_test_support litany litany_rules)
- (deps fixtures/fix_ssiv.ml fixtures/.fix_ssiv.objs/byte/fix_ssiv.cmt))
+ (deps
+  (glob_files fixtures/.fix_ssiv.objs/byte/*.cmi)
+  fixtures/fix_ssiv.ml
+  fixtures/.fix_ssiv.objs/byte/fix_ssiv.cmt))

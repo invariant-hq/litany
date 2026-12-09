@@ -21,6 +21,8 @@ end
 module Skip = struct
   type t =
     | Stale
+    | Stale_import of string
+    | Missing_import of string
     | Wrong_magic of { found : string; expected : string }
     | Missing_source
     | Missing_artifact
@@ -35,13 +37,15 @@ module Skip = struct
      listings group by. *)
   let rank_slug = function
     | Stale -> (0, "stale")
-    | Wrong_magic _ -> (1, "wrong-magic")
-    | Missing_source -> (2, "missing-source")
-    | Missing_artifact -> (3, "missing-artifact")
-    | Derived_needs_build -> (4, "derived-needs-build")
-    | Unreadable _ -> (5, "unreadable")
-    | Partial_or_packed -> (6, "partial-or-packed")
-    | Modified_during_run -> (7, "modified-during-run")
+    | Stale_import _ -> (1, "stale-import")
+    | Missing_import _ -> (2, "missing-import")
+    | Wrong_magic _ -> (3, "wrong-magic")
+    | Missing_source -> (4, "missing-source")
+    | Missing_artifact -> (5, "missing-artifact")
+    | Derived_needs_build -> (6, "derived-needs-build")
+    | Unreadable _ -> (7, "unreadable")
+    | Partial_or_packed -> (8, "partial-or-packed")
+    | Modified_during_run -> (9, "modified-during-run")
 
   let slug sk = snd (rank_slug sk)
   let rank sk = fst (rank_slug sk)
@@ -74,6 +78,12 @@ module Skip = struct
 
   let message = function
     | Stale -> "stale — the source changed since the compiler read it"
+    | Stale_import name ->
+        "stale import — the interface of " ^ name
+        ^ " is not the one this unit was typed against"
+    | Missing_import name ->
+        "missing import — no interface of " ^ name
+        ^ " on this unit's load path"
     | Wrong_magic { found; expected } -> (
         match (version_of_magic found, version_of_magic expected) with
         | Some f, Some e ->
@@ -369,6 +379,7 @@ type t = {
   kind : kind option;
   implementation : Typedtree.structure;
   cmti : string option;
+  resolver : Naming.Resolver.t;
   scope : Naming.Scope.t;
   intra : Shape.Uid.t -> Shape.Uid.t list;
   mutable interface : Typedtree.signature option demand;
@@ -381,10 +392,11 @@ type t = {
 (* Decode-and-drop: of the decoded [cmt_infos] a unit retains only
    [cmt_modname], the [Implementation] typedtree (the substrate itself), the
    filtered intra-unit uid table (a few entries), the [-pp]/[-ppx] bit from
-   [cmt_args], and — until the first [deps] call computes and replaces them —
-   the declaration-dependency and occurrence tables. The heavy rest —
-   [cmt_initial_env], [cmt_uid_to_decl], the load path — is unreachable once
-   [load] returns, so RSS stays bounded when the driver streams units. *)
+   [cmt_args], the anchored load path and imports (inside the resolver), and —
+   until the first [deps] call computes and replaces them — the
+   declaration-dependency and occurrence tables. The heavy rest —
+   [cmt_initial_env], [cmt_uid_to_decl] — is unreachable once [load] returns,
+   so RSS stays bounded when the driver streams units. *)
 
 (* An interface-only module — an [.mli] source with no [.cmt] — is not a
    unit this design lints yet: like a companion interface, it is neither
@@ -417,7 +429,32 @@ let interface_only entry =
                   | Partial_interface _ ->
                       Error Skip.Partial_or_packed))))
 
-let load ~resolver ~build_current entry =
+(* The unit's load path as its compiler searched it: visible entries, then
+   hidden, each relative entry — the empty one is the compiler's working
+   directory — anchored at the directory the compiler ran in. *)
+let anchor ~compile_dir (paths : Load_path.paths) =
+  List.map
+    (fun dir ->
+      if String.equal dir "" then compile_dir
+      else if Filename.is_relative dir && not (String.equal compile_dir ".")
+      then Filename.concat compile_dir dir
+      else dir)
+    (paths.visible @ paths.hidden)
+
+(* The import filter: [cmt]'s resolver, once every interface it imported
+   with a CRC — its own aside — is still the first along its load path. *)
+let world ~interfaces ~compile_dir (cmt : Cmt_format.cmt_infos) =
+  let resolver =
+    Naming.Resolver.v interfaces
+      ~load_path:(anchor ~compile_dir cmt.cmt_loadpath)
+      ~imports:cmt.cmt_imports
+  in
+  match Naming.Resolver.check_imports resolver ~own:cmt.cmt_modname with
+  | Ok () -> Ok resolver
+  | Error (`Missing name) -> Error (Skip.Missing_import name)
+  | Error (`Stale name) -> Error (Skip.Stale_import name)
+
+let load ~interfaces ~compile_dir ~build_current entry =
   match Roster.Entry.cmt entry with
   | None -> Error Skip.Missing_artifact
   | Some cmt_path -> (
@@ -442,12 +479,17 @@ let load ~resolver ~build_current entry =
                       | Some recorded -> (
                           let pp_arg = args_have "-pp" cmt.cmt_args in
                           match
-                            join_witness ~build_current ~recorded
-                              ~recorded_source:cmt.cmt_sourcefile ~path
-                              ~contents ~pp_arg entry
+                            Result.bind
+                              (join_witness ~build_current ~recorded
+                                 ~recorded_source:cmt.cmt_sourcefile ~path
+                                 ~contents ~pp_arg entry)
+                              (fun witness ->
+                                Result.map
+                                  (fun resolver -> (witness, resolver))
+                                  (world ~interfaces ~compile_dir cmt))
                           with
                           | Error _ as e -> e
-                          | Ok witness ->
+                          | Ok (witness, resolver) ->
                               let intra = intra_of_cmt cmt in
                               Ok
                                 {
@@ -487,6 +529,7 @@ let load ~resolver ~build_current entry =
                                   kind = Roster.Entry.kind entry;
                                   implementation;
                                   cmti = Roster.Entry.cmti entry;
+                                  resolver;
                                   scope =
                                     Naming.Scope.v ~resolver ~intra
                                       ~local:implementation.Typedtree.str_type;
@@ -519,6 +562,7 @@ let visibility u = u.visibility
 let kind u = u.kind
 let implementation u = u.implementation
 let scope u = u.scope
+let resolver u = u.resolver
 
 (* {1 Demand-gated substrates} *)
 

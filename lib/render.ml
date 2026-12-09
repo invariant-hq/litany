@@ -64,7 +64,11 @@ let defuse_header_forgery line =
 (* The not-judged reports' vocabulary. One remedy per skip kind — the fact
    is [Unit.Skip.message]'s, the next action is the page's. *)
 let skip_remedy = function
-  | Unit.Skip.Stale | Unit.Skip.Modified_during_run -> "build, then check again"
+  | Unit.Skip.Stale | Unit.Skip.Stale_import _ | Unit.Skip.Modified_during_run
+    ->
+      "build, then check again"
+  | Unit.Skip.Missing_import _ ->
+      "build in place, or name the directory the compiler ran in"
   | Unit.Skip.Wrong_magic _ ->
       "install litany in the switch that built these artifacts"
   | Unit.Skip.Missing_source -> "restore the missing sources"

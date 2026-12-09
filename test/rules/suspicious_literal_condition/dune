@@ -2,4 +2,7 @@
  (name test_suspicious_literal_condition)
  (modules test_suspicious_literal_condition)
  (libraries windtrap rules_test_support litany litany_rules)
- (deps fixtures/fix_slc.ml fixtures/.fix_slc.objs/byte/fix_slc.cmt))
+ (deps
+  (glob_files fixtures/.fix_slc.objs/byte/*.cmi)
+  fixtures/fix_slc.ml
+  fixtures/.fix_slc.objs/byte/fix_slc.cmt))

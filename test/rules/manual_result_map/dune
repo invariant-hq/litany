@@ -3,6 +3,8 @@
  (modules test_manual_result_map)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_mrm.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_mrm_fixed.objs/byte/*.cmi)
   fixtures/fix_mrm.ml
   fixtures/.fix_mrm.objs/byte/fix_mrm.cmt
   fixtures/fix_mrm.fixed.ml

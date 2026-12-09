@@ -14,7 +14,8 @@ let cmt = "fixtures/.fix_spd.objs/byte/fix_spd.cmt"
 (* The kind gate is roster metadata, so the suite builds its own entry
    per kind over the same fixture artifact. The unknown-kind run names a
    copy of the artifact outside dune's object directory, which would
-   otherwise name the kind. *)
+   otherwise name the kind; its load path stays anchored at the original's
+   build context root. *)
 let report ?(source = source) ?(cmt = cmt) ?preprocessed_source ?kind
     ?(kindless = false) () =
   let entry =
@@ -22,13 +23,13 @@ let report ?(source = source) ?(cmt = cmt) ?preprocessed_source ?kind
       ~cmt:(if kindless then Rules_test_support.outside_objs cmt else cmt)
       ?preprocessed_source ?kind ()
   in
-  let resolver =
-    Litany.Naming.Resolver.create
-      ~cmi_dirs:[ Filename.dirname cmt; Config.standard_library ]
-  in
+  let compile_dir = Rules_test_support.compile_dir cmt in
   Litany.Engine.run ~rules:[ rule ] ~catalog:[ rule ]
-    ~roster:(Litany.Roster.v [ entry ])
-    ~load:(Litany.Unit.load ~resolver ~build_current:true)
+    ~roster:(Litany.Roster.v ~compile_dir [ entry ])
+    ~load:
+      (Litany.Unit.load
+         ~interfaces:(Litany.Naming.Interfaces.v ())
+         ~compile_dir ~build_current:true)
     ()
 
 let check_clean rep =

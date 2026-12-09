@@ -7,4 +7,7 @@
   compiler-libs.common
   litany
   litany_rules)
- (deps fixtures/fix_rgms.ml fixtures/.fix_rgms.objs/byte/fix_rgms.cmt))
+ (deps
+  (glob_files fixtures/.fix_rgms.objs/byte/*.cmi)
+  fixtures/fix_rgms.ml
+  fixtures/.fix_rgms.objs/byte/fix_rgms.cmt))

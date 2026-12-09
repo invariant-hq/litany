@@ -3,6 +3,8 @@
  (modules test_suspicious_if_same_branches)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_sisb.objs/byte/*.cmi)
+  (glob_files fixtures/.ws_sisb.objs/byte/*.cmi)
   fixtures/fix_sisb.ml
   fixtures/.fix_sisb.objs/byte/fix_sisb.cmt
   fixtures/ws_sisb.ml

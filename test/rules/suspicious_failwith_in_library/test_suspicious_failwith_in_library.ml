@@ -47,14 +47,14 @@ let () =
               ~preprocessed_source:"fixtures/fix_sfil_inline.pp.ml"
               ~kind:Litany.Roster.Library ()
           in
-          let resolver =
-            Litany.Naming.Resolver.create
-              ~cmi_dirs:[ Filename.dirname cmt; Config.standard_library ]
-          in
+          let compile_dir = Support.compile_dir cmt in
           let rep =
             Litany.Engine.run ~rules:[ rule ] ~catalog:[ rule ]
-              ~roster:(Litany.Roster.v [ entry ])
-              ~load:(Litany.Unit.load ~resolver ~build_current:true)
+              ~roster:(Litany.Roster.v ~compile_dir [ entry ])
+              ~load:
+                (Litany.Unit.load
+                   ~interfaces:(Litany.Naming.Interfaces.v ())
+                   ~compile_dir ~build_current:true)
               ()
           in
           check_clean rep;

@@ -114,14 +114,14 @@ module Entry = struct
     Option.is_some e.library && Option.is_some (kind e)
 end
 
-type t = { entries : Entry.t list; complete : bool; cmi_dirs : string list }
+type t = { entries : Entry.t list; complete : bool; compile_dir : string }
 
-let v ?(complete = false) ?(cmi_dirs = []) entries =
-  { entries; complete; cmi_dirs }
+let v ?(complete = false) ~compile_dir entries =
+  { entries; complete; compile_dir }
 
 let entries r = r.entries
 let complete r = r.complete
-let cmi_dirs r = r.cmi_dirs
+let compile_dir r = r.compile_dir
 
 let project_capable r =
   r.complete && List.for_all Entry.has_project_metadata r.entries
@@ -132,6 +132,7 @@ let pp ppf r =
     List.length (List.filter Entry.has_project_metadata r.entries)
   in
   Format.fprintf ppf
-    "@[roster: %d entries, %s, %d/%d with library+kind, %d cmi dirs@]" total
+    "@[roster: %d entries, %s, %d/%d with library+kind, compiled in %s@]"
+    total
     (if r.complete then "complete" else "incomplete")
-    with_metadata total (List.length r.cmi_dirs)
+    with_metadata total r.compile_dir

@@ -83,17 +83,16 @@ let entries =
 let rosters =
   group "roster"
     [
-      test "defaults: incomplete, no cmi dirs" (fun () ->
-          let r = Roster.v [ full "a.ml" ] in
-          is_false (Roster.complete r);
-          equal (list string) [] (Roster.cmi_dirs r));
+      test "defaults: incomplete" (fun () ->
+          let r = Roster.v ~compile_dir:"." [ full "a.ml" ] in
+          is_false (Roster.complete r));
       test "entries keep the adapter's order" (fun () ->
           let e1 = full "a.ml" and e2 = full "b.ml" and e3 = full "c.ml" in
           equal (list entry) [ e1; e2; e3 ]
-            (Roster.entries (Roster.v [ e1; e2; e3 ])));
-      test "cmi_dirs are kept verbatim, in order" (fun () ->
-          let r = Roster.v ~cmi_dirs:[ "b"; "a" ] [ full "a.ml" ] in
-          equal (list string) [ "b"; "a" ] (Roster.cmi_dirs r));
+            (Roster.entries (Roster.v ~compile_dir:"." [ e1; e2; e3 ])));
+      test "the compile directory is kept verbatim" (fun () ->
+          let r = Roster.v ~compile_dir:"_build/default" [ full "a.ml" ] in
+          equal string "_build/default" (Roster.compile_dir r));
     ]
 
 let capability =
@@ -102,24 +101,28 @@ let capability =
       test "complete with full metadata is capable" (fun () ->
           is_true
             (Roster.project_capable
-               (Roster.v ~complete:true [ full "a.ml"; full "b.ml" ])));
+               (Roster.v ~complete:true ~compile_dir:"."
+                  [ full "a.ml"; full "b.ml" ])));
       test "an incomplete roster is never capable" (fun () ->
           is_false
-            (Roster.project_capable (Roster.v ~complete:false [ full "a.ml" ])));
+            (Roster.project_capable
+               (Roster.v ~complete:false ~compile_dir:"." [ full "a.ml" ])));
       test "one entry without a library breaks capability" (fun () ->
           let bare =
             Roster.Entry.v ~source:"b.ml" ~cmt:"b.cmt" ~kind:Roster.Test ()
           in
           is_false
             (Roster.project_capable
-               (Roster.v ~complete:true [ full "a.ml"; bare ])));
+               (Roster.v ~complete:true ~compile_dir:"."
+                  [ full "a.ml"; bare ])));
       test "one entry without a kind breaks capability" (fun () ->
           let bare =
             Roster.Entry.v ~source:"b.ml" ~cmt:"b.cmt" ~library:"lib" ()
           in
           is_false
             (Roster.project_capable
-               (Roster.v ~complete:true [ full "a.ml"; bare ])));
+               (Roster.v ~complete:true ~compile_dir:"."
+                  [ full "a.ml"; bare ])));
       test "Unknown visibility never gates capability" (fun () ->
           (* Unknown resolves to Public under root policy; capability only
              needs library and kind. *)
@@ -127,7 +130,9 @@ let capability =
             Roster.Entry.v ~source:"a.ml" ~cmt:"a.cmt" ~library:"lib"
               ~visibility:Roster.Unknown ~kind:Roster.Library ()
           in
-          is_true (Roster.project_capable (Roster.v ~complete:true [ e ])));
+          is_true
+            (Roster.project_capable
+               (Roster.v ~complete:true ~compile_dir:"." [ e ])));
     ]
 
 let () = run "litany_roster" [ entries; rosters; capability ] |> exit

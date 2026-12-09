@@ -214,7 +214,7 @@ let roster_of_flags ~progress ~in_action_ctx ~root ~cmt_root ~units ~build
                   in
                   Litany.Roster.v
                     ~complete:(Litany.Roster.complete roster)
-                    ~cmi_dirs:(Litany.Roster.cmi_dirs roster)
+                    ~compile_dir:(Litany.Roster.compile_dir roster)
                     entries
                 end
               in

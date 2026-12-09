@@ -3,6 +3,8 @@
  (modules test_needless_list_length)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_nll.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_nll_fixed.objs/byte/*.cmi)
   fixtures/fix_nll.ml
   fixtures/.fix_nll.objs/byte/fix_nll.cmt
   fixtures/fix_nll.fixed.ml

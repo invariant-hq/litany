@@ -101,12 +101,16 @@ so a located report after one would be lost).
   28 rules selected · 0 of 3 units judged · 0 findings · 3 not judged (wrong-magic 2, unreadable 1) · 1 rule withheld
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 
-The general arm is magic-independent. The fixture library was compiled by
-dune before this test ran (its artifacts are cram deps); the copy is
-dereferenced so dep files are never written through. Editing sources after
-the build makes their units stale.
+The general arm is magic-independent. The fixture library's sources are
+copied (dereferenced, so dep files are never written through) and built in
+place by a nested dune project. Editing sources after the build makes their
+units stale.
 
   $ cp -RL ../fixture proj && chmod -R u+w proj && cd proj
+  $ cat > dune-project <<'EOP'
+  > (lang dune 3.20)
+  > EOP
+  $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
   $ printf '(* edited after the build *)\n' >> alpha.ml
   $ printf '(* edited after the build *)\n' >> beta.ml
 
@@ -115,7 +119,7 @@ is still current and its facts-only outcome is analysis, but the stale
 units are named and the exit is 1 (the measured 67%-foreign shared-store
 case; the admitted-units mix is pinned in check.t).
 
-  $ litany check --cmt-root .
+  $ litany check --cmt-root _build/default
   Warning 0 [not-judged]: 2 units: stale — the source changed since the compiler read it [stale]
     alpha.ml, beta.ml
     Hint: build, then check again
@@ -126,12 +130,13 @@ case; the admitted-units mix is pinned in check.t).
 Edit it too and nothing is analyzed: three stale implementations, one
 cause. (The interface-only gamma.mli is no unit; its cmti is fresh.)
 
-  $ printf '(* edited after the build *)\n' >> fix_cli.ml-gen
-  $ litany check --cmt-root . > page; echo "exit=$?"
+  $ chmod u+w _build/default/fix_cli.ml-gen
+  $ printf '(* edited after the build *)\n' >> _build/default/fix_cli.ml-gen
+  $ litany check --cmt-root _build/default > page; echo "exit=$?"
   exit=1
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' page
   Warning 0 [not-judged]: 3 units: stale — the source changed since the compiler read it [stale]
-    fix_cli.ml-gen, alpha.ml, beta.ml
+    _build/default/fix_cli.ml-gen, alpha.ml, beta.ml
     Hint: build, then check again
   
   28 rules selected · 0 of 3 units judged · 0 findings · 3 not judged (stale 3)
@@ -139,12 +144,12 @@ cause. (The interface-only gamma.mli is no unit; its cmti is fresh.)
 Drop the interface-only module and --list-units lists the three stale
 implementations, and exits 1.
 
-  $ rm gamma.mli .fix_cli.objs/byte/fix_cli__Gamma.cmti
+  $ rm gamma.mli _build/default/.fix_cli.objs/byte/fix_cli__Gamma.cmti
 
-  $ litany check --cmt-root . --list-units
+  $ litany check --cmt-root _build/default --list-units
+  skip _build/default/fix_cli.ml-gen (stale — the source changed since the compiler read it)
   skip alpha.ml (stale — the source changed since the compiler read it)
   skip beta.ml (stale — the source changed since the compiler read it)
-  skip fix_cli.ml-gen (stale — the source changed since the compiler read it)
   summary: 3 entries, 0 admitted, 3 skipped (stale 3)
   roster: none (project rules unavailable)
   [1]

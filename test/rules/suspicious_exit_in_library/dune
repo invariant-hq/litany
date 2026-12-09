@@ -7,4 +7,7 @@
   compiler-libs.common
   litany
   litany_rules)
- (deps fixtures/fix_seil.ml fixtures/.fix_seil.objs/byte/fix_seil.cmt))
+ (deps
+  (glob_files fixtures/.fix_seil.objs/byte/*.cmi)
+  fixtures/fix_seil.ml
+  fixtures/.fix_seil.objs/byte/fix_seil.cmt))

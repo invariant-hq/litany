@@ -13,11 +13,12 @@ let day = 86_400.
 let t0 = 1_000_000_000.
 
 let key ?(cmt = "cmt-digest") ?cmti ?(path = "lib/unit.ml")
-    ?(source = "source-digest") ?intf ?lib ?(vis = "public") ?kind
-    ?(config = "config-fp") ?(build = false) ?(rules = [ "a-rule"; "b-rule" ])
-    ?(binary = "binary-digest") () =
+    ?(source = "source-digest") ?input ?(compile_dir = "_build/default") ?intf
+    ?lib ?(vis = "public") ?kind ?(config = "config-fp") ?(build = false)
+    ?(rules = [ "a-rule"; "b-rule" ]) ?(binary = "binary-digest") () =
   Key.v ~cmt_digest:cmt ~cmti_digest:cmti ~source_path:path
-    ~source_digest:source ~interface_source:intf ~library:lib ~visibility:vis
+    ~source_digest:source ~input_digest:input ~compile_dir
+    ~interface_source:intf ~library:lib ~visibility:vis
     ~kind ~config_fingerprint:config ~build_current:build ~selected_rules:rules
     ~binary_digest:binary
 
@@ -65,14 +66,16 @@ let keys =
           (* Golden: the derivation is the on-disk cache format. If this test
              breaks, the key encoding changed; that is a deliberate
              cache-format change and must bump the version tag, not slip
-             through. Pinned for key-v2, the named-component encoding. *)
-          equal string "519436a743cf51d4d25c8cae3c6c5fd1"
+             through. Pinned for key-v3: the compile directory and the
+             compiler's input join the named components. *)
+          equal string "3a0409126b7cf53196441211b743d2fa"
             (Key.to_hex
                (Key.v ~cmt_digest:"0123456789abcdef0123456789abcdef"
                   ~cmti_digest:(Some "00112233445566778899aabbccddeeff")
                   ~source_path:"lib/unit.ml"
                   ~source_digest:"fedcba9876543210fedcba9876543210"
-                  ~interface_source:
+                  ~input_digest:(Some "0f1e2d3c4b5a69788796a5b4c3d2e1f0")
+                  ~compile_dir:"_build/default" ~interface_source:
                     (Some ("lib/unit.mli", "ffeeddccbbaa99887766554433221100"))
                   ~library:(Some "litany") ~visibility:"public"
                   ~kind:(Some "lib") ~config_fingerprint:"config-v1"
@@ -95,6 +98,8 @@ let keys =
                 key ~cmti:"other" ();
                 key ~path:"other" ();
                 key ~source:"other" ();
+                key ~input:"other" ();
+                key ~compile_dir:"other" ();
                 key ~intf:("lib/unit.mli", "intf-digest") ();
                 key ~lib:"other" ();
                 key ~vis:"private" ();
@@ -105,7 +110,7 @@ let keys =
                 key ~binary:"other" ();
               ]
           in
-          equal int 13 (List.length (List.sort_uniq String.compare hexes)));
+          equal int 15 (List.length (List.sort_uniq String.compare hexes)));
       test "component boundaries cannot be confused" (fun () ->
           (* Length-prefixing at work: shifting bytes across a field boundary,
              or splitting one rule name into two, must change the key. *)
@@ -118,6 +123,7 @@ let keys =
              semantic states (no cmti named vs a named one digesting empty)
              and must never share a key. *)
           is_false (Key.equal (key ()) (key ~cmti:"" ()));
+          is_false (Key.equal (key ()) (key ~input:"" ()));
           is_false (Key.equal (key ()) (key ~lib:"" ()));
           is_false (Key.equal (key ()) (key ~kind:"" ()));
           is_false (Key.equal (key ()) (key ~intf:("", "") ()));

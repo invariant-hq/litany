@@ -30,7 +30,8 @@ let assert_all_resolve resolver =
 (* A byte copy of [cmt] in a fresh directory outside any dune object
    directory: an entry naming it carries no kind, declared or derived — the
    metadata-less unit-file run. The witness is the source digest the cmt
-   records, so the copy admits exactly as the original. *)
+   records, so the copy admits exactly as the original; its load path stays
+   anchored at the original's build context root ({!compile_dir}). *)
 let outside_objs cmt =
   let dir = Filename.temp_dir "litany-kindless" "" in
   let copy = Filename.concat dir (Filename.basename cmt) in
@@ -38,27 +39,57 @@ let outside_objs cmt =
   Out_channel.with_open_bin copy (fun oc -> Out_channel.output_string oc bytes);
   copy
 
+(* The audit's resolver: the standard library and, when present, the unix
+   otherlib beside it — the interfaces the literals' units come from. *)
+let audit_resolver () =
+  let unix_dir = Filename.concat Config.standard_library "unix" in
+  Litany.Naming.Resolver.v
+    (Litany.Naming.Interfaces.v ())
+    ~load_path:
+      (Config.standard_library
+      :: (if Sys.file_exists unix_dir then [ unix_dir ] else []))
+    ~imports:[]
+
+(* A fixture artifact was compiled at its dune build context root, which
+   the suite runs beneath. *)
+let compile_dir cmt =
+  match Litany.Adapter.Dune.context_root cmt with
+  | Some dir -> dir
+  | None -> invalid_arg ("fixture artifact outside a build context: " ^ cmt)
+
+(* A fixture whose interfaces the suite cannot see — a missing dependency
+   in the stanza's deps — would read as a clean rule. Other skips are
+   fixtures' own business (a suite may plant one). *)
+let assert_admitted rep =
+  equal ~msg:"fixture units pass the import filter" (list string) []
+    (List.filter_map
+       (fun (p, (o : Litany.Engine.Report.outcome)) ->
+         match o with
+         | Skipped ((Missing_import _ | Stale_import _) as sk) ->
+             Some (Format.asprintf "%s: %a" p Litany.Unit.Skip.pp sk)
+         | _ -> None)
+       (Litany.Engine.Report.units rep))
+
 let report ?cmti ?kind ?visibility ?(kindless = false) rule ~source ~cmt =
   let entry =
     Litany.Roster.Entry.v ~source
       ~cmt:(if kindless then outside_objs cmt else cmt)
       ?cmti ?kind ?visibility ()
   in
-  (* The unix otherlib's cmis live beside the standard library; searching
-     them lets suites exercise canonical [Unix.*] names the way a real
-     workspace linking unix does. *)
-  let unix_dir = Filename.concat Config.standard_library "unix" in
-  let resolver =
-    Litany.Naming.Resolver.create
-      ~cmi_dirs:
-        ([ Filename.dirname cmt; Config.standard_library ]
-        @ if Sys.file_exists unix_dir then [ unix_dir ] else [])
+  assert_all_resolve (audit_resolver ());
+  let compile_dir = compile_dir cmt in
+  let rep =
+    Litany.Engine.run ~rules:[ rule ] ~catalog:[ rule ]
+      ~roster:(Litany.Roster.v ~compile_dir [ entry ])
+      ~load:
+        (Litany.Unit.load
+           ~interfaces:(Litany.Naming.Interfaces.v ())
+           ~compile_dir ~build_current:true)
+      ()
   in
-  assert_all_resolve resolver;
-  Litany.Engine.run ~rules:[ rule ] ~catalog:[ rule ]
-    ~roster:(Litany.Roster.v [ entry ])
-    ~load:(Litany.Unit.load ~resolver ~build_current:true)
-    ()
+  (* A fixture that fails admission would read as a clean rule. *)
+  assert_admitted rep;
+  rep
 
 let marker = "(* FIRE *)"
 
@@ -188,34 +219,39 @@ let project_entries units =
         ~visibility:u.pu_visibility ~kind:u.pu_kind ())
     units
 
-let project_resolver units =
-  let unix_dir = Filename.concat Config.standard_library "unix" in
-  let dirs =
-    List.sort_uniq String.compare
-      (List.map (fun u -> Filename.dirname u.pu_cmt) units)
-  in
-  Litany.Naming.Resolver.create
-    ~cmi_dirs:
-      (dirs
-      @ [ Config.standard_library ]
-      @ if Sys.file_exists unix_dir then [ unix_dir ] else [])
+let project_compile_dir units =
+  match units with
+  | [] -> "."
+  | u :: _ -> compile_dir u.pu_cmt
 
 let project_report ?(complete = true) rules units =
-  let resolver = project_resolver units in
-  assert_all_resolve resolver;
-  Litany.Engine.run ~rules ~catalog:rules
-    ~roster:(Litany.Roster.v ~complete (project_entries units))
-    ~load:(Litany.Unit.load ~resolver ~build_current:true)
-    ()
+  assert_all_resolve (audit_resolver ());
+  let compile_dir = project_compile_dir units in
+  let rep =
+    Litany.Engine.run ~rules ~catalog:rules
+      ~roster:
+        (Litany.Roster.v ~complete ~compile_dir (project_entries units))
+      ~load:
+        (Litany.Unit.load
+           ~interfaces:(Litany.Naming.Interfaces.v ())
+           ~compile_dir ~build_current:true)
+      ()
+  in
+  assert_admitted rep;
+  rep
 
 let check_project_marshal rule units =
   match Litany.Rule.callback rule with
   | Litany.Rule.Project { collect; report } ->
-      let resolver = project_resolver units in
+      let interfaces = Litany.Naming.Interfaces.v () in
+      let compile_dir = project_compile_dir units in
       let facts =
         List.concat_map
           (fun entry ->
-            match Litany.Unit.load ~resolver ~build_current:true entry with
+            match
+              Litany.Unit.load ~interfaces ~compile_dir ~build_current:true
+                entry
+            with
             | Ok u -> collect u
             | Error sk ->
                 failwith

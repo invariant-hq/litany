@@ -16,10 +16,10 @@
 
     Adapters are the IO shore of the input side: {!Dune} spawns processes and
     {!Walk} reads directories, while {!Unit_file} is a pure codec and the driver
-    does its reading and writing. Each adapter is also responsible for the
-    resolver's cmi search path ({!Roster.cmi_dirs}): dune supplies library
-    directories from its own description, the walk supplies the directories it
-    walked, and a unit file may carry a [cmi-dirs] form. *)
+    does its reading and writing. Each adapter also states the directory the
+    compiler ran in ({!Roster.compile_dir}), against which every unit's
+    recorded load path is anchored: dune's build context root, the walked
+    directory, or a unit file's [compile-dir] form. *)
 
 (** {1:unit_file The unit file} *)
 
@@ -29,7 +29,7 @@
     any filename round-trips losslessly, and csexp is the ecosystem's machine
     format (the merlin protocol, a build system's own reports). A file is one
     [(litany-units 1)] version header, an optional [(complete false)] form, an
-    optional [(cmi-dirs <dir>...)] form, then one form per unit:
+    optional [(compile-dir <dir>)] form, then one form per unit:
 
     {v
     (unit (source lib/foo.ml) (cmt _build/default/lib/.foo.objs/byte/foo.cmt)
@@ -48,7 +48,14 @@
     {!Roster.Entry.kind} is the kind its artifact's dune object directory
     names, if any. With no object directory in its path it has no kind, and a
     file none of whose units has one withholds the kind-gated rules — a run
-    that is not clean. *)
+    that is not clean.
+
+    [(compile-dir DIR)] names the directory the producer's compiler ran in,
+    relative to the directory litany runs in, like every path of the file:
+    each unit's recorded load path is anchored there ({!Roster.compile_dir}).
+    Absent, it is [.] — the directory litany runs in, where a build that
+    compiles in place ran its compiler. A dune roster saves
+    [(compile-dir _build/default)]. *)
 module Unit_file : sig
   type error = {
     offset : int;  (** Byte offset of the offending form or atom. *)
@@ -108,10 +115,12 @@ end
     against [Executable] from the stanza names) — when the scan cannot
     answer, the entry carries [Roster.Unknown] or declares no kind: unknown
     is stated, never guessed (its {!Roster.Entry.kind} is still the family
-    the object directory names). External dependencies' cmi search dirs
-    come from the dune-pkg store beneath [_build/_private]; a workspace
-    without a store contributes none and name resolution degrades per the resolver's
-    contract. After a green [@check] the walk finds exactly what describe
+    the object directory names). The compile directory is the context root,
+    [_build/default]: dune runs every compiler action there ([(chdir
+    _build/default (run ocamlc ...))], probed with [dune rules]), so each
+    unit's recorded load path — its own library directories, its
+    dependencies wherever they are installed, the standard library — is
+    relative to it. After a green [@check] the walk finds exactly what describe
     used to report, plus the [(test)] stanzas describe always omitted. A
     wholly missing default context refuses ([No_build_tree]) — never an
     empty complete roster; under [--no-build] on a dirty but existing tree
@@ -164,15 +173,14 @@ module Dune : sig
     (Roster.t * build, error) result
   (** [roster ~root ()] is the roster of the dune workspace at [root] —
       complete, with ownership metadata from the build tree's own layout and
-      the cmi search path from the walked object directories plus the
-      dune-pkg store — and what the build step did. [build] (defaults to
-      [true]) runs [dune build @check] first; [false] is [--no-build], where
-      stale artifacts surface as skips and never-built modules are absent.
-      Only the build spawns dune; its output (stdout and stderr together) is
-      captured and printed on standard error only when the build fails — a
-      successful build, forwarded to a watch server or not, prints nothing.
-      The roster read itself takes no lock and asks dune nothing, so it runs
-      beside a live watch server.
+      the context root as its compile directory — and what the build step
+      did. [build] (defaults to [true]) runs [dune build @check] first;
+      [false] is [--no-build], where stale artifacts surface as skips and
+      never-built modules are absent. Only the build spawns dune; its output
+      (stdout and stderr together) is captured and printed on standard error
+      only when the build fails — a successful build, forwarded to a watch
+      server or not, prints nothing. The roster read itself takes no lock and
+      asks dune nothing, so it runs beside a live watch server.
 
       After a {!Failed} build the roster is the build tree as the failed
       build left it, marked incomplete ([Roster.complete] is [false], so
@@ -189,6 +197,16 @@ module Dune : sig
 
   val pp_error : Format.formatter -> error -> unit
   (** [pp_error ppf e] formats [e]'s refusal message with its remedy. *)
+
+  val context_root : string -> string option
+  (** [context_root artifact] is the dune build context root holding the
+      artifact path [artifact] — the [_build/<ctx>] (or, in a sandboxed
+      action, [_build/.sandbox/<hash>/<ctx>]) prefix of its absolute path, the
+      innermost [_build] deciding — or [None] when the path lies under no
+      [_build]. It is the compile directory of a dune-built artifact: dune
+      runs the compiler at the context root and keeps every artifact of the
+      context beneath it. [litany unit] anchors its one unit's load path
+      there. *)
 end
 
 (** {1:walk The artifact walk} *)
@@ -207,8 +225,13 @@ module Walk : sig
   val roster : cmt_root:string -> source_root:string -> (Roster.t, error) result
   (** [roster ~cmt_root ~source_root] walks [cmt_root] for [.cmt]/[.cmti] files,
       pairs each with its candidate editable source under [source_root] by unit
-      name, and is the resulting incomplete roster with [cmi_dirs] set to the
-      walked directories. Pairing prefers the mirrored path (the artifact's
+      name, and is the resulting incomplete roster whose compile directory is
+      [cmt_root]: the walk assumes the compiler ran in the directory it walks,
+      as dune does in its context root ([--cmt-root _build/default]) and an
+      in-place build does in its own tree. Artifacts moved after the compile
+      fail the import filter ([Unit.Skip.Missing_import]) rather than resolve
+      against interfaces they were not typed against. Pairing prefers the
+      mirrored path (the artifact's
       directory under [source_root]); the by-basename fallback is
       proximity-scoped — only candidates sharing the longest leading path prefix
       with the artifact's directory qualify, and never outside the artifact's

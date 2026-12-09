@@ -11,19 +11,28 @@ open Cmdliner
    reads no config file: its invocation is a build rule, and a build action
    that silently read mutable configuration would make the same rule mean
    different things on different checkouts. Suppression attributes work as
-   everywhere ([catalog] is the full launch catalog). *)
+   everywhere ([catalog] is the full launch catalog).
+
+   The compile directory — where the unit's recorded load path is anchored —
+   is where the compiler ran. Dune runs it at the build context root (its
+   compile rules are [(chdir _build/default (run ocamlc ...))]; a user
+   rule's action runs in [_build/default/<dir>] beneath it — both probed with
+   dune 3.24), and every artifact of the context lies under that root, so an
+   artifact under [_build/<ctx>] was compiled there. Anywhere else the unit
+   was compiled in place: the directory litany runs in. *)
 let analyze ~cmt ~source =
   let entry = Litany.Roster.Entry.v ~source ~cmt () in
-  let resolver =
-    Litany.Naming.Resolver.create
-      ~cmi_dirs:(Filename.dirname cmt :: Litany.Naming.Resolver.toolchain_dirs)
+  let compile_dir =
+    Option.value (Litany.Adapter.Dune.context_root cmt) ~default:"."
   in
   (* Build currency for Derived witnesses: inside dune the [%{cmt:...}]
      dependency edge is dune's own freshness guarantee (the loader's
      "inside dune with the artifact among the invoking rule's deps"
      judgment); at a bare shell there is no such evidence. *)
   let loaded =
-    Litany.Unit.load ~resolver ~build_current:(Cli_common.inside_dune ()) entry
+    Litany.Unit.load
+      ~interfaces:(Litany.Naming.Interfaces.v ())
+      ~compile_dir ~build_current:(Cli_common.inside_dune ()) entry
   in
   (* A unit that cannot be admitted is a not-judged unit like any other:
      the engine records the skip, the page names it at the source, and the
@@ -32,7 +41,7 @@ let analyze ~cmt ~source =
   match Litany.Rule.select ~catalog ~select:[] ~ignore:[] with
   | Error message -> Error (Cli_common.refuse "%s" message)
   | Ok (rules, _) ->
-      let roster = Litany.Roster.v [ entry ] in
+      let roster = Litany.Roster.v ~compile_dir [ entry ] in
       let report =
         Litany.Engine.run ~rules ~catalog ~roster ~load:(fun _ -> loaded) ()
       in

@@ -60,8 +60,19 @@ let type_head str key =
   | Some head -> head
   | None -> failwith ("no constructor-typed use site for " ^ key)
 
+(* The fixtures' standard-library imports: a resolver matches only through
+   interfaces its unit was typed against. *)
+let imports =
+  List.concat_map
+    (fun p -> (Cmt_format.read_cmt p).Cmt_format.cmt_imports)
+    [ cmt_path; shadow_cmt_path ]
+
 let scope local =
-  let resolver = Resolver.create ~cmi_dirs:[ Config.standard_library ] in
+  let resolver =
+    Resolver.v
+      (Litany.Naming.Interfaces.v ())
+      ~load_path:[ Config.standard_library ] ~imports
+  in
   Scope.v ~resolver ~intra:(fun _ -> []) ~local
 
 let () =

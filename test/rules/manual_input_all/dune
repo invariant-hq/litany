@@ -3,6 +3,9 @@
  (modules test_manual_input_all)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_mia.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_mia_fixed.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_mia_unsafe.objs/byte/*.cmi)
   fixtures/fix_mia.ml
   fixtures/.fix_mia.objs/byte/fix_mia.cmt
   fixtures/fix_mia.fixed.ml

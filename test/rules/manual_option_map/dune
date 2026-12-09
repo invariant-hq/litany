@@ -3,6 +3,8 @@
  (modules test_manual_option_map)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_mom.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_mom_fixed.objs/byte/*.cmi)
   fixtures/fix_mom.ml
   fixtures/.fix_mom.objs/byte/fix_mom.cmt
   fixtures/fix_mom.fixed.ml

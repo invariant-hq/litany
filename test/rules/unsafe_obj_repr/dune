@@ -2,4 +2,7 @@
  (name test_unsafe_obj_repr)
  (modules test_unsafe_obj_repr)
  (libraries windtrap rules_test_support litany litany_rules)
- (deps fixtures/fix_uor.ml fixtures/.fix_uor.objs/byte/fix_uor.cmt))
+ (deps
+  (glob_files fixtures/.fix_uor.objs/byte/*.cmi)
+  fixtures/fix_uor.ml
+  fixtures/.fix_uor.objs/byte/fix_uor.cmt))

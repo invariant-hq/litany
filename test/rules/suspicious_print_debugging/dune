@@ -8,6 +8,8 @@
   litany
   litany_rules)
  (deps
+  (glob_files fixtures/.fix_spd.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_spd_inline.objs/byte/*.cmi)
   fixtures/fix_spd.ml
   fixtures/.fix_spd.objs/byte/fix_spd.cmt
   fixtures/fix_spd_inline.ml

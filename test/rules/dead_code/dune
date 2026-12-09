@@ -8,6 +8,8 @@
   litany
   litany_rules)
  (deps
+  (glob_files fixtures/.dcx.objs/byte/*.cmi)
+  (glob_files fixtures/.dcx_root.eobjs/byte/*.cmi)
   fixtures/dcx_used.ml
   fixtures/dcx_used.mli
   fixtures/dcx_lone.ml

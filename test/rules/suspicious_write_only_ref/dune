@@ -2,4 +2,7 @@
  (name test_suspicious_write_only_ref)
  (modules test_suspicious_write_only_ref)
  (libraries windtrap rules_test_support litany litany_rules)
- (deps fixtures/fix_swor.ml fixtures/.fix_swor.objs/byte/fix_swor.cmt))
+ (deps
+  (glob_files fixtures/.fix_swor.objs/byte/*.cmi)
+  fixtures/fix_swor.ml
+  fixtures/.fix_swor.objs/byte/fix_swor.cmt))

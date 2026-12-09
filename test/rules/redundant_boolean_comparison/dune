@@ -3,6 +3,9 @@
  (modules test_redundant_boolean_comparison)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_rbc.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_rbc_fixed.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_rbc_unsafe.objs/byte/*.cmi)
   fixtures/fix_rbc.ml
   fixtures/.fix_rbc.objs/byte/fix_rbc.cmt
   fixtures/fix_rbc.fixed.ml

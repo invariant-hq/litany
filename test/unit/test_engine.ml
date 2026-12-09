@@ -54,15 +54,18 @@ let allow_entry name =
     ~cmt:(allow_objs ^ "/fix_allow__" ^ String.capitalize_ascii base ^ ".cmt")
     ()
 
-let resolver = lazy (Litany.Naming.Resolver.create ~cmi_dirs:[ plain_objs ])
+(* The fixtures were compiled at the build context root the suite runs
+   beneath. *)
+let compile_dir = Option.get (Litany.Adapter.Dune.context_root a_cmt)
+let interfaces = Litany.Naming.Interfaces.v ()
 
 let load entry =
-  Litany.Unit.load ~resolver:(Lazy.force resolver) ~build_current:true entry
+  Litany.Unit.load ~interfaces ~compile_dir ~build_current:true entry
 
 let run ?catalog ?keep ?(rules = []) entries =
   Engine.run ?keep ~rules
     ~catalog:(Option.value catalog ~default:rules)
-    ~roster:(Litany.Roster.v entries) ~load ()
+    ~roster:(Litany.Roster.v ~compile_dir entries) ~load ()
 
 (* [where path sub] is the (start, stop) byte offsets of the first occurrence
    of [sub] in the fixture at [path] — assertions never hand-count bytes. *)
@@ -666,7 +669,7 @@ let failure_tests =
               Engine.run
                 ~rules:[ flag_int (); flag_int () ]
                 ~catalog:[]
-                ~roster:(Litany.Roster.v [ entry_a () ])
+                ~roster:(Litany.Roster.v ~compile_dir [ entry_a () ])
                 ~load ());
           equal int 0 !loads);
     ]
@@ -1050,7 +1053,7 @@ let report_tests =
           let _ =
             let rules = [ flag_int () ] in
             Engine.run ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v [ entry_a (); entry_b () ])
+              ~roster:(Litany.Roster.v ~compile_dir [ entry_a (); entry_b () ])
               ~load ()
           in
           equal int 2 !loads);
@@ -1081,59 +1084,109 @@ let report_tests =
           is_true (Report.project_rules rep = []));
     ]
 
-(* An unreadable cmi on the resolver's search path must degrade the
-   run visibly; a missing cmi stays ordinary match-nothing. The rule below
-   consults the scope for a canonical name of unit [Trunc] at every
-   identifier — [Pat.ident]'s consultation, inlined so the suite needs no
-   pattern dependency. *)
+(* An imported cmi whose signature cannot be read must degrade every unit
+   whose resolution needs it, each in its own row; an interface the unit
+   does not import is never read. The rule below consults the scope for a
+   canonical name through the fixture library's alias module [Fix_engine]
+   at every identifier — [Pat.ident]'s consultation, inlined so the suite
+   needs no pattern dependency. *)
 let resolver_degradation_tests =
-  let trunc_name =
-    match Litany.Naming.Name.of_string "Trunc.value" with
+  let through_alias =
+    match Litany.Naming.Name.of_string "Fix_engine.Emit_b.answer" with
     | Ok n -> n
     | Error _ -> assert false
   in
-  let mention_trunc =
-    Rule.expr (meta "mention-trunc") (fun u e ->
+  let mention =
+    Rule.expr (meta "mention-alias") (fun u e ->
         match e.Typedtree.exp_desc with
         | Typedtree.Texp_ident (_, _, vd) ->
             if
-              Litany.Naming.Scope.matches (Litany.Unit.scope u) trunc_name
+              Litany.Naming.Scope.matches (Litany.Unit.scope u) through_alias
                 vd.Types.val_uid
             then [ Finding.v ~loc:e.exp_loc "mentioned" ]
             else []
         | _ -> [])
   in
-  let run_with ~cmi_dirs entries =
-    let resolver = Litany.Naming.Resolver.create ~cmi_dirs in
-    Engine.run ~rules:[ mention_trunc ] ~catalog:[ mention_trunc ]
-      ~roster:(Litany.Roster.v entries)
-      ~load:(Litany.Unit.load ~resolver ~build_current:true)
+  (* A copy of the fixture's object directory at its place under a fresh
+     compile directory, its alias module [fix_engine.cmi] replaced by bytes
+     that keep the stored CRC — the import filter passes — and break the
+     signature. *)
+  let broken_tree () =
+    let root = temp_dir () in
+    let abs = Filename.concat (Sys.getcwd ()) plain_objs in
+    let rel =
+      String.sub abs
+        (String.length compile_dir + 1)
+        (String.length abs - String.length compile_dir - 1)
+    in
+    let objs =
+      List.fold_left
+        (fun dir seg ->
+          let dir = Filename.concat dir seg in
+          if not (Sys.file_exists dir) then Sys.mkdir dir 0o755;
+          dir)
+        root
+        (String.split_on_char '/' rel)
+    in
+    Array.iter
+      (fun f ->
+        if Filename.check_suffix f ".cmi" then
+          Out_channel.with_open_bin (Filename.concat objs f) (fun oc ->
+              Out_channel.output_string oc
+                (In_channel.with_open_bin (Filename.concat plain_objs f)
+                   In_channel.input_all)))
+      (Sys.readdir plain_objs);
+    let alias = Filename.concat plain_objs "fix_engine.cmi" in
+    let crc =
+      match (Cmi_format.read_cmi alias).Cmi_format.cmi_crcs with
+      | (_, Some crc) :: _ -> crc
+      | _ -> fail "the alias cmi stores no CRC"
+    in
+    let header = Bytes.of_string (Marshal.to_string 0 []) in
+    Bytes.set header (Bytes.length header - 1) '\x1f';
+    Out_channel.with_open_bin (Filename.concat objs "fix_engine.cmi")
+      (fun oc ->
+        Out_channel.output_string oc
+          (Config.cmi_magic_number ^ Bytes.to_string header
+          ^ Marshal.to_string [ ("Fix_engine", Some crc) ] []
+          ^ Marshal.to_string ([] : int list) []));
+    (root, Filename.concat objs "fix_engine.cmi")
+  in
+  let run_with ~compile_dir entries =
+    let interfaces = Litany.Naming.Interfaces.v () in
+    Engine.run ~rules:[ mention ] ~catalog:[ mention ]
+      ~roster:(Litany.Roster.v ~compile_dir entries)
+      ~load:(Litany.Unit.load ~interfaces ~compile_dir ~build_current:true)
       ()
   in
   group "resolver degradation"
     [
-      test "an unreadable cmi degrades the unit that first demanded it"
-        (fun () ->
-          let dir = temp_dir () in
-          let trunc_cmi = Filename.concat dir "trunc.cmi" in
-          (* The toolchain magic and nothing after it: exists, unreadable. *)
-          Out_channel.with_open_bin trunc_cmi (fun oc ->
-              Out_channel.output_string oc Config.cmi_magic_number);
-          let rep = run_with ~cmi_dirs:[ dir ] [ entry_a (); entry_b () ] in
+      test "an unreadable cmi degrades every unit that needs it" (fun () ->
+          let root, broken = broken_tree () in
+          let rep =
+            run_with ~compile_dir:root [ entry_a (); entry_kinds () ]
+          in
           equal shape_t [] (shape rep);
           equal ~msg:"degradation is not a failure exit" int 0
             (Report.exit_code rep);
-          match Report.degraded rep with
-          | [ (path, note) ] ->
-              equal ~msg:"attributed to the first demanding unit" string
-                a_source path;
+          let degraded = Report.degraded rep in
+          equal ~msg:"one note per unit, whichever read the file first"
+            (list string) [ a_source; kinds_source ] (List.map fst degraded);
+          List.iter
+            (fun (_, note) ->
               contains ~sub:"canonical-name resolution degraded" note;
-              contains ~sub:trunc_cmi note;
-              contains ~sub:"corrupted or truncated" note
-          | ds -> failf "expected one degradation note, got %d" (List.length ds));
-      test "a missing cmi is match-nothing, never a degradation" (fun () ->
-          let rep = run_with ~cmi_dirs:[ plain_objs ] [ entry_a () ] in
-          equal shape_t [] (shape rep);
+              contains ~sub:broken note;
+              contains ~sub:"corrupted or truncated" note)
+            degraded;
+          equal ~msg:"the same rows in the other roster order"
+            (list (pair string string))
+            degraded
+            (List.sort compare
+               (Report.degraded
+                  (run_with ~compile_dir:root
+                     [ entry_kinds (); entry_a () ]))));
+      test "an intact load path is never a degradation" (fun () ->
+          let rep = run_with ~compile_dir [ entry_a () ] in
           equal (list (pair string string)) [] (Report.degraded rep);
           equal int 0 (Report.exit_code rep));
     ]
@@ -1272,12 +1325,12 @@ let unit_cache_tests =
           let rules = [ flag_int (); flag_string () ] in
           let cold =
             Engine.run ~unit_cache:uc ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v entries) ~load ()
+              ~roster:(Litany.Roster.v ~compile_dir entries) ~load ()
           in
           equal ~msg:"both admitted units stored" int 2 (Hashtbl.length tbl);
           let warm =
             Engine.run ~unit_cache:uc ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v entries)
+              ~roster:(Litany.Roster.v ~compile_dir entries)
               ~load:(fun e ->
                 if Hashtbl.mem tbl (Entry.source e) then
                   failf "replay called load for %s" (Entry.source e)
@@ -1296,7 +1349,7 @@ let unit_cache_tests =
           let _ =
             let rules = [ flag_int () ] in
             Engine.run ~unit_cache:uc ~capture:cap_cold ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v entries) ~load ()
+              ~roster:(Litany.Roster.v ~compile_dir entries) ~load ()
           in
           equal ~msg:"cold: the admitted unit, not the skip" (list string)
             [ a_source ] (List.rev !cold_acc);
@@ -1304,7 +1357,7 @@ let unit_cache_tests =
           let _ =
             let rules = [ flag_int () ] in
             Engine.run ~unit_cache:uc ~capture:cap_warm ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v entries) ~load ()
+              ~roster:(Litany.Roster.v ~compile_dir entries) ~load ()
           in
           equal ~msg:"warm: same capture from the replay path" (list string)
             [ a_source ] (List.rev !warm_acc));
@@ -1319,7 +1372,7 @@ let unit_cache_tests =
           let rep =
             let rules = [ flag_int () ] in
             Engine.run ~unit_cache:uc ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v [ entry_a () ])
+              ~roster:(Litany.Roster.v ~compile_dir [ entry_a () ])
               ~load ()
           in
           same_report plain rep);
@@ -1328,7 +1381,7 @@ let unit_cache_tests =
           let boom = Rule.expr (meta "boom") (fun _ _ -> failwith "boom") in
           let rep =
             Engine.run ~unit_cache:uc ~rules:[ boom ] ~catalog:[ boom ]
-              ~roster:(Litany.Roster.v [ entry_a () ])
+              ~roster:(Litany.Roster.v ~compile_dir [ entry_a () ])
               ~load ()
           in
           equal ~msg:"a failure is not clean" int 1 (Report.exit_code rep);

@@ -33,13 +33,18 @@ let entry_nope () =
   Entry.v ~source:nope_source ~cmt:nope_cmt ~preprocessed_source:nope_pp ()
 
 let entry_missing () = Entry.v ~source:"missing.ml" ~cmt:"missing.cmt" ()
-let resolver = lazy (Litany.Naming.Resolver.create ~cmi_dirs:[ plain_objs ])
+(* The fixtures were compiled at the build context root the suite runs
+   beneath. *)
+let compile_dir = Option.get (Litany.Adapter.Dune.context_root a_cmt)
+let interfaces = Litany.Naming.Interfaces.v ()
 
 let load entry =
-  Litany.Unit.load ~resolver:(Lazy.force resolver) ~build_current:true entry
+  Litany.Unit.load ~interfaces ~compile_dir ~build_current:true entry
 
 let report ?(rules = []) entries =
-  Engine.run ~rules ~catalog:rules ~roster:(Litany.Roster.v entries) ~load ()
+  Engine.run ~rules ~catalog:rules
+    ~roster:(Litany.Roster.v ~compile_dir entries)
+    ~load ()
 
 let meta ?(group = Rule.Suspicious) ?(fix = Rule.Never) name =
   Rule.meta ~name ~group ~since:"1.0" ~fix ~summary:"test rule" ~doc:"test rule"
@@ -240,7 +245,7 @@ let golden_tests =
           let keep ~path ~rule:_ = not (String.equal path "missing.ml") in
           let rep =
             Engine.run ~keep ~rules:[ flag_int () ] ~catalog:[ flag_int () ]
-              ~roster:(Litany.Roster.v [ entry_missing () ])
+              ~roster:(Litany.Roster.v ~compile_dir [ entry_missing () ])
               ~load ()
           in
           equal string

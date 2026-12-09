@@ -49,15 +49,7 @@ type rep = {
   reject_ms : float array;  (** sorted, wrong-magic loads only *)
 }
 
-let skip_slug : Litany.Unit.Skip.t -> string = function
-  | Stale -> "stale"
-  | Wrong_magic _ -> "wrong-magic"
-  | Missing_source -> "missing-source"
-  | Missing_artifact -> "missing-artifact"
-  | Derived_needs_build -> "derived-needs-build"
-  | Unreadable _ -> "unreadable"
-  | Partial_or_packed -> "partial-or-packed"
-  | Modified_during_run -> "modified-during-run"
+let skip_slug = Litany.Unit.Skip.slug
 
 let file_size path =
   match (Unix.stat path).Unix.st_size with
@@ -81,7 +73,8 @@ let measure_corpus ~cmt_root ~source_root () =
         exit 2
   in
   let roster_s = Unix.gettimeofday () -. t_roster in
-  let resolver = Litany.Naming.Resolver.create ~cmi_dirs:[] in
+  let interfaces = Litany.Naming.Interfaces.v () in
+  let compile_dir = Litany.Roster.compile_dir roster in
   let entries = Litany.Roster.entries roster in
   let skips = Hashtbl.create 8 in
   let direct = ref 0 and derived = ref 0 in
@@ -93,7 +86,9 @@ let measure_corpus ~cmt_root ~source_root () =
   List.iter
     (fun entry ->
       let t0 = Unix.gettimeofday () in
-      let outcome = Litany.Unit.load ~resolver ~build_current:false entry in
+      let outcome =
+        Litany.Unit.load ~interfaces ~compile_dir ~build_current:false entry
+      in
       let dt = Unix.gettimeofday () -. t0 in
       let decoded =
         match outcome with
@@ -112,8 +107,8 @@ let measure_corpus ~cmt_root ~source_root () =
                 reject_s := !reject_s +. dt;
                 reject_ms := (dt *. 1000.) :: !reject_ms;
                 false
-            | Stale | Missing_source | Derived_needs_build | Partial_or_packed
-              ->
+            | Stale | Stale_import _ | Missing_import _ | Missing_source
+            | Derived_needs_build | Partial_or_packed ->
                 true
             | Missing_artifact | Unreadable _ | Modified_during_run -> false)
       in

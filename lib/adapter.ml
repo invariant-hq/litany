@@ -340,16 +340,6 @@ let project_boundary_probe () =
         Hashtbl.add memo dir b;
         b
 
-let dedup xs =
-  let seen = Hashtbl.create 16 in
-  List.filter
-    (fun x ->
-      if Hashtbl.mem seen x then false
-      else (
-        Hashtbl.add seen x ();
-        true))
-    xs
-
 (* Allocation-free: [s] can be a whole captured build transcript. *)
 let contains_substring ~sub s =
   let n = String.length sub and len = String.length s in
@@ -558,7 +548,7 @@ module Unit_file = struct
     match
       let forms = check_header (parse_forms bytes) in
       let complete = ref true and seen_complete = ref false in
-      let cmi_dirs = ref [] and seen_cmi_dirs = ref false in
+      let compile_dir = ref None in
       let seen_sources = Hashtbl.create 16 in
       let entries = ref [] in
       let preamble_only what o =
@@ -576,16 +566,13 @@ module Unit_file = struct
               | [ Atom (_, "true") ] -> complete := true
               | [ Atom (_, "false") ] -> complete := false
               | _ -> err o "expected (complete true) or (complete false)")
-          | List (o, Atom (_, "cmi-dirs") :: payload) ->
-              preamble_only "cmi-dirs" o;
-              if !seen_cmi_dirs then err o "duplicate (cmi-dirs ...) form";
-              seen_cmi_dirs := true;
-              cmi_dirs :=
-                List.map
-                  (function
-                    | Atom (_, dir) -> dir
-                    | List (io, _) -> err io "cmi-dirs entries must be atoms")
-                  payload
+          | List (o, Atom (_, "compile-dir") :: payload) -> (
+              preamble_only "compile-dir" o;
+              if !compile_dir <> None then
+                err o "duplicate (compile-dir ...) form";
+              match payload with
+              | [ Atom (_, dir) ] -> compile_dir := Some dir
+              | _ -> err o "expected (compile-dir <dir>)")
           | List (o, Atom (_, "unit") :: fields) ->
               entries := decode_unit ~offset:o ~seen_sources fields :: !entries
           | List (o, Atom (_, "litany-units") :: _) ->
@@ -593,11 +580,13 @@ module Unit_file = struct
           | List (o, Atom (_, key) :: _) ->
               err o
                 "unknown form %S: expected (unit ...), (complete ...), or \
-                 (cmi-dirs ...)"
+                 (compile-dir ...)"
                 key
           | List (o, _) -> err o "form must begin with a keyword atom")
         forms;
-      Roster.v ~complete:!complete ~cmi_dirs:!cmi_dirs (List.rev !entries)
+      Roster.v ~complete:!complete
+        ~compile_dir:(Option.value !compile_dir ~default:".")
+        (List.rev !entries)
     with
     | roster -> Ok roster
     | exception Err (offset, reason) -> Error { offset; reason }
@@ -605,7 +594,7 @@ module Unit_file = struct
   (* {2 Encode}
 
      Canonical bytes: fields in the documented order, [(complete false)] only
-     when incomplete, [(cmi-dirs ...)] only when non-empty, one newline after
+     when incomplete, [(compile-dir ...)] only when not [.], one newline after
      each top-level form. [decode (encode r) = r] and encode is a fixpoint of
      the codec: [encode (decode bytes)] of a canonical file is those bytes. *)
 
@@ -624,12 +613,12 @@ module Unit_file = struct
     let b = Buffer.create 1024 in
     Buffer.add_string b "(12:litany-units1:1)\n";
     if not (Roster.complete r) then Buffer.add_string b "(8:complete5:false)\n";
-    (match Roster.cmi_dirs r with
-    | [] -> ()
-    | dirs ->
+    (match Roster.compile_dir r with
+    | "." -> ()
+    | dir ->
         Buffer.add_char b '(';
-        add_atom b "cmi-dirs";
-        List.iter (add_atom b) dirs;
+        add_atom b "compile-dir";
+        add_atom b dir;
         Buffer.add_string b ")\n");
     let seen = Hashtbl.create 16 in
     List.iter
@@ -883,39 +872,6 @@ module Dune = struct
           Hashtbl.add memo stanza_dir scan;
           scan
 
-  (* External dependencies' cmi search dirs. The dune-pkg store
-     materializes each locked package under
-     [_build/_private/<context>/.pkg/<pkg>/target], so every directory
-     beneath a package's [target/lib] holding a [.cmi] is a search dir —
-     the same set describe's include_dirs used to enumerate. A workspace
-     without a store (opam, vendored) contributes nothing here and the
-     name resolver degrades per its own contract: a missing cmi is
-     match-nothing (an opam switch's external dirs are not discovered —
-     the RFC records the trade). *)
-  let pkg_store_cmi_dirs ~root ~context =
-    let store =
-      "_build" // "_private" // Filename.basename context // ".pkg"
-    in
-    match Sys.readdir (root // store) with
-    | exception Sys_error _ -> []
-    | pkgs ->
-        Array.sort String.compare pkgs;
-        let acc = ref [] in
-        Array.iter
-          (fun pkg ->
-            let lib = store // pkg // "target" // "lib" in
-            if is_real_dir (root // lib) then
-              walk_tree (root // lib)
-                ~prune:(fun _ -> false)
-                ~file:(fun ~rel ~name ->
-                  if Filename.check_suffix name ".cmi" then
-                    let dir =
-                      match Filename.dirname rel with "." -> "" | d -> d
-                    in
-                    acc := (lib // dir) :: !acc))
-          pkgs;
-        dedup (List.rev !acc)
-
   (* The roster read straight from the build tree: the artifact walk is the
      enumeration, the object-directory name recovers each unit's stanza,
      and the tolerant dune-file scan classifies it. Nothing here asks dune
@@ -950,9 +906,9 @@ module Dune = struct
        exemption: the check guards name-keyed joins that would stay
        ambiguous under readmitted duplicate names. A real duplicate — two
        executables both named [main.ml] — still withholds. Library alias
-       modules stay: library names are unique per workspace. The exclusion
-       reaches [cmi_dirs] too: a harness copy of a real unit's cmi must not
-       shadow it in name resolution. *)
+       modules stay: library names are unique per workspace. Name
+       resolution is untouched by the exclusion: each unit resolves along
+       its own recorded load path, where its own stanza's alias module is. *)
     let excluded (u : unit_group) =
       (match stanza_of_rel_dir u.rel_dir with
       | Some (stanza_dir, _, _) -> generated_stanza_dir stanza_dir
@@ -1060,12 +1016,7 @@ module Dune = struct
                  ?interface_source ?library ~visibility ?kind ()))
         units
     in
-    let local_cmi_dirs =
-      dedup (List.map (fun (u : unit_group) -> context // u.rel_dir) units)
-    in
-    Roster.v ~complete:true
-      ~cmi_dirs:(local_cmi_dirs @ pkg_store_cmi_dirs ~root ~context)
-      entries
+    Roster.v ~complete:true ~compile_dir:context entries
 
   let roster ?(progress = Progress.v ~enabled:false ~jobs:1) ?(build = true)
       ~root () =
@@ -1098,11 +1049,10 @@ module Dune = struct
               | Failed ->
                   let roster =
                     if tree then build_tree_roster ~root ~context
-                    else Roster.v []
+                    else Roster.v ~compile_dir:context []
                   in
                   Ok
-                    ( Roster.v ~complete:false
-                        ~cmi_dirs:(Roster.cmi_dirs roster)
+                    ( Roster.v ~complete:false ~compile_dir:context
                         (Roster.entries roster),
                       Failed )
               | Not_run | Succeeded ->
@@ -1125,6 +1075,36 @@ module Dune = struct
            artifacts. Build first (or drop --no-build); a workspace that \
            renames its default context is not supported."
           context
+
+  (* The innermost [_build] of the absolute path decides — a workspace can
+     sit under an outer build tree (litany's own cram sandboxes do) — and a
+     sandboxed action's mirror is [_build/.sandbox/<hash>/<ctx>]. *)
+  let context_root artifact =
+    let abs =
+      if Filename.is_relative artifact then
+        Filename.concat (Sys.getcwd ()) artifact
+      else artifact
+    in
+    let segs = String.split_on_char '/' abs in
+    let rec last_build i best = function
+      | [] -> best
+      | seg :: rest ->
+          last_build (i + 1)
+            (if String.equal seg "_build" then Some i else best)
+            rest
+    in
+    match last_build 0 None segs with
+    | None -> None
+    | Some at -> (
+        let upto n =
+          String.concat "/" (List.filteri (fun i _ -> i <= n) segs)
+        in
+        match List.filteri (fun i _ -> i > at) segs with
+        | ".sandbox" :: _ :: ctx :: _ :: _ when ctx <> "" ->
+            Some (upto (at + 3))
+        | ctx :: _ :: _ when ctx <> "" && ctx <> ".sandbox" ->
+            Some (upto (at + 1))
+        | _ -> None)
 end
 
 (* {1 The artifact walk} *)
@@ -1170,10 +1150,7 @@ module Walk = struct
               ?interface_source ())
           units
       in
-      let cmi_dirs =
-        dedup (List.map (fun (u : unit_group) -> cmt_root // u.rel_dir) units)
-      in
-      Ok (Roster.v ~complete:false ~cmi_dirs entries)
+      Ok (Roster.v ~complete:false ~compile_dir:cmt_root entries)
 
   let pp_error ppf (Root_missing dir) =
     Format.fprintf ppf

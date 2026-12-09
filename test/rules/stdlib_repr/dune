@@ -8,6 +8,7 @@
   (>= %{ocaml_version} 5.4.0))
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_repr.objs/byte/*.cmi)
   (glob_files fixtures/*.ml)
   fixtures/.fix_repr.objs/byte/fix_repr_ifc.cmt
   fixtures/.fix_repr.objs/byte/fix_repr_inc.cmt

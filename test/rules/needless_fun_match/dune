@@ -2,4 +2,7 @@
  (name test_needless_fun_match)
  (modules test_needless_fun_match)
  (libraries windtrap rules_test_support litany litany_rules)
- (deps fixtures/fix_nfm.ml fixtures/.fix_nfm.objs/byte/fix_nfm.cmt))
+ (deps
+  (glob_files fixtures/.fix_nfm.objs/byte/*.cmi)
+  fixtures/fix_nfm.ml
+  fixtures/.fix_nfm.objs/byte/fix_nfm.cmt))

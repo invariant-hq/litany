@@ -39,6 +39,13 @@ module Report = struct
         (** Project-rule facts by rule name, each fact one [Marshal] frame
             sealed by [Rule.project]'s constructor — bytes at the seam, so every
             payload channel and the report phase hand the same bytes. *)
+    load_path : string list;
+        (** The unit's anchored load path. *)
+    reads : Naming.Interfaces.read list;
+        (** Every interface lookup the unit's admission and analysis
+            performed ([Naming.Resolver.reads]): what the row depends on
+            beyond the unit's own files, re-checked before a cached row
+            replays. *)
   }
 
   type row = Skip of Unit.Skip.t | Unit of contribution
@@ -286,27 +293,14 @@ module Report = struct
            \xe2\x80\x94 rules mentioning names it defines match nothing"
           cmi reason
 
+  (* Every row carries its own claims: a unit whose resolution needed an
+     unreadable cmi says so whichever unit read the file first. *)
   let degradations rep =
-    (* Resolution rows carry per-unit deltas; a payload replayed beside
-       another that saw the same cmi first must not double the note, so the
-       first row in roster order wins — the same dedup assembly applies. *)
-    let seen = Hashtbl.create 4 in
     List.concat_map
       (fun (p, row) ->
         match row with
         | Skip _ -> []
-        | Unit c ->
-            List.filter_map
-              (fun d ->
-                match d with
-                | Offsets -> Some (p, d)
-                | Resolution { cmi; reason } ->
-                    if Hashtbl.mem seen (cmi, reason) then None
-                    else begin
-                      Hashtbl.add seen (cmi, reason) ();
-                      Some (p, d)
-                    end)
-              c.degradations)
+        | Unit c -> List.map (fun d -> (p, d)) c.degradations)
       rep.rows
 
   let degraded rep =
@@ -1347,11 +1341,13 @@ let analyze ~kinds ~suppress u =
    promoted unchanged into assembly, with [unit_name] (the ambiguity
    tabulation must work on replay), claim-typed degradations, kind-typed
    suppressions, and project facts as per-fact Marshal frames (bytes at the
-   seam). The cache key's binary digest already invalidates across the
-   schema change; the version line is the same defense for any other byte
-   source. *)
+   seam). v4: the row records the unit's load path and the interface
+   lookups it performed, so a cached row can be re-checked against the
+   interfaces on disk before it replays. The cache key's binary digest
+   already invalidates across the schema change; the version line is the
+   same defense for any other byte source. *)
 
-let payload_magic = "litany-unit-payload-v3\n"
+let payload_magic = "litany-unit-payload-v4\n"
 
 let encode_payload (c : Report.contribution) =
   payload_magic ^ Marshal.to_string c []
@@ -1372,12 +1368,10 @@ let decode_payload bytes =
         None
 
 (* Cacheable = replayable in any later run: a rule failure must stay live
-   (recomputing keeps the exception honest), and a unit that
-   first demanded a failing cmi read must recompute so its degradation note
-   tracks the still-broken state instead of a snapshot of it — which also
-   keeps the note's position warm/cold-identical, since its origin unit
-   never replays. Worker wires carry every payload regardless — same run,
-   so replay is exact. *)
+   (recomputing keeps the exception honest), and a unit whose resolution
+   needed an unreadable cmi must recompute so its degradation note tracks
+   the still-broken state instead of a snapshot of it. Worker wires carry
+   every payload regardless — same run, so replay is exact. *)
 let storable (c : Report.contribution) =
   c.failures = []
   && List.for_all
@@ -1397,6 +1391,11 @@ module Unit_cache = struct
     let m = String.length payload_magic in
     String.length bytes >= m
     && String.equal (String.sub bytes 0 m) payload_magic
+
+  let reads bytes =
+    Option.map
+      (fun (c : Report.contribution) -> (c.load_path, c.reads))
+      (decode_payload bytes)
 end
 
 (* {1 The run} *)
@@ -1483,22 +1482,11 @@ let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
   let rows = ref [] in
   let failures = ref [] in
   let withheld = ref [] in
-  (* Fresh resolver read failures after a unit's analysis are that
-     unit's degradation rows — its matching demanded the reads. Keyed so a
-     cmi degrades the run once, at the unit that first hit it, whichever
-     resolver its scope carried. *)
-  let noted_cmi = Hashtbl.create 4 in
   (* The one assembly path: every admitted unit's contribution enters the
      report through this function, whether freshly analyzed or replayed
      from payload bytes — replay is recompute by construction. *)
   let absorb path (c : Report.contribution) =
     rows := (path, Report.Unit c) :: !rows;
-    List.iter
-      (function
-        | Report.Offsets -> ()
-        | Report.Resolution { cmi; reason } ->
-            Hashtbl.replace noted_cmi (cmi, reason) ())
-      c.degradations;
     List.iter
       (fun (rule, message) ->
         failures := { Report.rule; unit_path = path; message } :: !failures)
@@ -1549,6 +1537,8 @@ let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
                     degradations = [];
                     failures = cfailures;
                     facts;
+                    load_path = Naming.Resolver.load_path (Unit.resolver u);
+                    reads = Naming.Resolver.reads (Unit.resolver u);
                   }
               | None ->
                   let r = analyze ~kinds ~suppress u in
@@ -1564,17 +1554,14 @@ let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
                     dropped = r.unit_dropped;
                     degradations =
                       (if r.unit_degraded then [ Report.Offsets ] else [])
-                      @
-                      (* The delta: failures not yet noted by this run.
-                           [absorb] notes them right after, so the filter
-                           is exactly "first seen at this unit". *)
-                      List.filter_map
-                        (fun ((cmi, reason) as failure) ->
-                          if Hashtbl.mem noted_cmi failure then None
-                          else Some (Report.Resolution { cmi; reason }))
-                        (Naming.Scope.read_failures (Unit.scope u));
+                      @ List.map
+                          (fun (cmi, reason) ->
+                            Report.Resolution { cmi; reason })
+                          (Naming.Scope.read_failures (Unit.scope u));
                     failures = List.sort compare (r.unit_failures @ cfailures);
                     facts;
+                    load_path = Naming.Resolver.load_path (Unit.resolver u);
+                    reads = Naming.Resolver.reads (Unit.resolver u);
                   }
             in
             absorb path c;

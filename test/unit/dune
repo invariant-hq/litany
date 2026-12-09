@@ -12,27 +12,25 @@
  (modules test_unit)
  (libraries windtrap litany compiler-libs.common)
  (deps
+  (glob_files fixtures/unit/lex/.wit_lex.objs/byte/*.cmi)
+  (glob_files fixtures/unit/plain/.fix_wit.objs/byte/*.cmi)
+  (glob_files fixtures/unit/pp/.fix_pp.objs/byte/*.cmi)
+  (glob_files fixtures/unit/pp/.fix_ppflag.objs/byte/*.cmi)
   fixtures/unit/plain/wit_direct.ml
   fixtures/unit/plain/wit_mli.ml
   fixtures/unit/plain/wit_mli.mli
   fixtures/unit/plain/wit_incl.ml
   fixtures/unit/plain/wit_asc.ml
-  fixtures/unit/plain/.fix_wit.objs/byte/fix_wit.cmi
   fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_direct.cmt
-  fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_mli.cmi
   fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_mli.cmt
   fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_mli.cmti
-  fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_incl.cmi
   fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_incl.cmt
-  fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_sigs.cmi
-  fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_asc.cmi
   fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_asc.cmt
   fixtures/unit/plain/wit_uses.ml
   fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_uses.cmt
   fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_incl.cmti
   fixtures/unit/plain/wit_export.ml
   fixtures/unit/plain/wit_export.mli
-  fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_export.cmi
   fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_export.cmt
   fixtures/unit/plain/.fix_wit.objs/byte/fix_wit__Wit_export.cmti
   fixtures/unit/plain/wit_user.ml
@@ -144,13 +142,11 @@
  (modules test_ident dep_kind)
  (libraries windtrap litany compiler-libs.common)
  (deps
-  fixtures/ident/probe/.fix_probe.objs/byte/fix_probe.cmi
+  (glob_files fixtures/ident/probe/.fix_probe.objs/byte/*.cmi)
+  (glob_files fixtures/ident/probe2/.fix_probe2.objs/byte/*.cmi)
+  (glob_files fixtures/ident/probe3/.fix_probe3.objs/byte/*.cmi)
   fixtures/ident/probe/.fix_probe.objs/byte/fix_probe.cmt
-  fixtures/ident/probe2/.fix_probe2.objs/byte/fix_probe2.cmi
-  fixtures/ident/probe2/.fix_probe2.objs/byte/fix_probe2__Withmli.cmi
   fixtures/ident/probe2/.fix_probe2.objs/byte/fix_probe2__Withmli.cmt
-  fixtures/ident/probe2/.fix_probe2.objs/byte/fix_probe2__Nomli.cmi
-  fixtures/ident/probe2/.fix_probe2.objs/byte/fix_probe2__Cases2.cmi
   fixtures/ident/probe2/.fix_probe2.objs/byte/fix_probe2__Cases2.cmt
   fixtures/ident/probe3/.fix_probe3.objs/byte/fix_probe3.cmt
   fixtures/ident/foreign/.fix_foreign.objs/byte/base.cmi)
@@ -164,7 +160,10 @@
  (name test_pat)
  (modules test_pat)
  (libraries windtrap compiler-libs.common litany)
- (deps fixtures/pat/fix_pat.ml fixtures/pat/.fix_pat.objs/byte/fix_pat.cmt))
+ (deps
+  (glob_files fixtures/pat/.fix_pat.objs/byte/*.cmi)
+  fixtures/pat/fix_pat.ml
+  fixtures/pat/.fix_pat.objs/byte/fix_pat.cmt))
 
 ; The engine suite runs the engine over the fixture libraries' real build
 ; artifacts; the deps below name the cmts, the sources the witnesses digest,
@@ -175,6 +174,9 @@
  (modules test_engine)
  (libraries windtrap litany compiler-libs.common)
  (deps
+  (glob_files fixtures/engine/allow/.fix_allow.objs/byte/*.cmi)
+  (glob_files fixtures/engine/nope/.fix_nope.objs/byte/*.cmi)
+  (glob_files fixtures/engine/plain/.fix_engine.objs/byte/*.cmi)
   fixtures/engine/plain/emit_a.ml
   fixtures/engine/plain/emit_b.ml
   fixtures/engine/plain/attr.ml
@@ -227,6 +229,9 @@
  (modules test_render)
  (libraries windtrap litany vendor_ocamlc_loc compiler-libs.common)
  (deps
+  (glob_files fixtures/engine/allow/.fix_allow.objs/byte/*.cmi)
+  (glob_files fixtures/engine/nope/.fix_nope.objs/byte/*.cmi)
+  (glob_files fixtures/engine/plain/.fix_engine.objs/byte/*.cmi)
   fixtures/engine/plain/emit_a.ml
   fixtures/engine/plain/.fix_engine.objs/byte/fix_engine__Emit_a.cmt
   fixtures/engine/nope/wit_nope.ml
@@ -243,6 +248,7 @@
  (modules test_formats)
  (libraries windtrap litany compiler-libs.common)
  (deps
+  (glob_files fixtures/engine/plain/.fix_engine.objs/byte/*.cmi)
   fixtures/engine/plain/emit_a.ml
   fixtures/engine/plain/.fix_engine.objs/byte/fix_engine__Emit_a.cmt))
 
@@ -254,6 +260,7 @@
  (modules test_adapter)
  (libraries windtrap litany unix)
  (deps
+  (glob_files fixtures/unit/plain/.fix_wit.objs/byte/*.cmi)
   fixtures/unit/plain/wit_direct.ml
   fixtures/unit/plain/wit_mli.ml
   fixtures/unit/plain/wit_mli.mli

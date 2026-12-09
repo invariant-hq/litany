@@ -25,16 +25,18 @@
 let source = "fixtures/fix_bench.ml"
 let cmt = "fixtures/.fix_bench.objs/byte/fix_bench.cmt"
 
-let resolver () =
-  Litany.Naming.Resolver.create
-    ~cmi_dirs:[ Filename.dirname cmt; Config.standard_library ]
-
+(* The fixture was compiled at the build context root this bench runs
+   beneath; its recorded load path is anchored there. *)
+let compile_dir = Option.get (Litany.Adapter.Dune.context_root cmt)
+let resolver () = Litany.Naming.Interfaces.v ()
 let entry () = Litany.Roster.Entry.v ~source ~cmt ()
-let load resolver entry = Litany.Unit.load ~resolver ~build_current:true entry
+
+let load interfaces entry =
+  Litany.Unit.load ~interfaces ~compile_dir ~build_current:true entry
 
 let analyze ~loaded entry =
   Litany.Engine.run ~rules:Litany_rules.all ~catalog:Litany_rules.all
-    ~roster:(Litany.Roster.v [ entry ])
+    ~roster:(Litany.Roster.v ~compile_dir [ entry ])
     ~load:(fun _ -> loaded)
     ()
 

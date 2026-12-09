@@ -3,6 +3,9 @@
  (modules test_manual_boolean_operator)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_mbo.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_mbo_fixed.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_mbo_unsafe.objs/byte/*.cmi)
   fixtures/fix_mbo.ml
   fixtures/.fix_mbo.objs/byte/fix_mbo.cmt
   fixtures/fix_mbo.fixed.ml

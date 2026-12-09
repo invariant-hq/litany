@@ -171,8 +171,48 @@ let fixture_cmi_dirs =
     "fixtures/ident/probe3/.fix_probe3.objs/byte";
   ]
 
+(* [own_crcs dirs] is (unit name, CRC) for every readable cmi of [dirs] —
+   the imports of a unit typed against every interface on that path. *)
+let own_crcs dirs =
+  List.concat_map
+    (fun dir ->
+      Sys.readdir dir |> Array.to_list |> List.sort String.compare
+      |> List.filter_map (fun f ->
+          if not (Filename.check_suffix f ".cmi") then None
+          else
+            match Cmi_format.read_cmi (Filename.concat dir f) with
+            | { Cmi_format.cmi_crcs = []; _ } -> None
+            | { Cmi_format.cmi_crcs = (_, crc) :: _; cmi_name; _ } ->
+                Some (cmi_name, crc)
+            | exception (Cmi_format.Error _ | Sys_error _ | End_of_file) ->
+                None))
+    dirs
+
+(* The mechanism tests resolve as a unit would whose compiler read every
+   fixture interface and the whole standard library: the import filter is
+   exercised on its own below. *)
+let load_path () = fixture_cmi_dirs @ [ stdlib_dir () ]
+let all_imports = lazy (own_crcs (load_path ()))
+
 let resolver () =
-  Resolver.create ~cmi_dirs:(fixture_cmi_dirs @ [ stdlib_dir () ])
+  Resolver.v
+    (Litany.Naming.Interfaces.v ())
+    ~load_path:(load_path ()) ~imports:(Lazy.force all_imports)
+
+(* A cmi whose stored CRC is [crc] and whose (name, signature) header is
+   ill-formed: past the import filter, unreadable for resolution. The
+   header is a well-framed marshal block whose one data byte is a code no
+   marshaller emits. *)
+let corrupt_cmi ~name ~crc =
+  let header = Bytes.of_string (Marshal.to_string 0 []) in
+  Bytes.set header (Bytes.length header - 1) '\x1f';
+  Config.cmi_magic_number ^ Bytes.to_string header
+  ^ Marshal.to_string [ (name, Some crc) ] []
+  ^ Marshal.to_string ([] : int list) []
+
+let write_file dir file bytes =
+  Out_channel.with_open_bin (Filename.concat dir file) (fun oc ->
+      Out_channel.output_string oc bytes)
 
 let read_cmt path =
   match Cmt_format.read path with
@@ -280,9 +320,11 @@ let resolver_tests =
              signature, never to the foreign cmi, even with the bait first
              on the search path. *)
           let foreign_dir = "fixtures/ident/foreign/.fix_foreign.objs/byte" in
+          let load_path = foreign_dir :: load_path () in
           let r =
-            Resolver.create
-              ~cmi_dirs:((foreign_dir :: fixture_cmi_dirs) @ [ stdlib_dir () ])
+            Resolver.v
+              (Litany.Naming.Interfaces.v ())
+              ~load_path ~imports:(own_crcs load_path)
           in
           let local = Resolver.resolve r (name "Fix_probe.AliasB.bv") in
           equal (list uid_t) [ use_site (harvest probe_cmt) "AliasB.bv" ] local;
@@ -308,41 +350,147 @@ let resolver_tests =
             (Resolver.resolve (resolver ()) (name "Fix_probe.Direct.foo")));
       test "an unreadable cmi resolves to nothing and records the failure"
         (fun () ->
-          (* The loud direction: a cmi that exists but cannot be read
-             still matches nothing (matching undecodable bytes would be a
-             guess) but the read failure is recorded, so the engine can
-             surface the degradation instead of reporting a clean run. *)
+          (* The loud direction: an imported cmi that passes the import
+             filter but whose signature cannot be read still matches
+             nothing (matching undecodable bytes would be a guess), and the
+             read failure is recorded, so the engine can surface the
+             degradation instead of reporting a clean run. *)
           let dir = temp_dir () in
-          let write file bytes =
-            Out_channel.with_open_bin (Filename.concat dir file) (fun oc ->
-                Out_channel.output_string oc bytes)
+          let crc = Digest.BLAKE128.string "trunc" in
+          write_file dir "trunc.cmi" (corrupt_cmi ~name:"Trunc" ~crc);
+          let r =
+            Resolver.v
+              (Litany.Naming.Interfaces.v ())
+              ~load_path:[ dir ]
+              ~imports:[ ("Trunc", Some crc) ]
           in
-          (* Garbage past the magic length: not a compiled interface. *)
-          write "bogus.cmi" "definitely not a compiled interface";
-          (* The toolchain magic and nothing after it: truncated. *)
-          write "trunc.cmi" Config.cmi_magic_number;
-          (* A foreign generation's magic: same prefix, other version. *)
-          let magic = Config.cmi_magic_number in
-          write "foreign.cmi"
-            (String.sub magic 0 (String.length magic - 3) ^ "000");
-          let r = Resolver.create ~cmi_dirs:[ dir ] in
-          equal (list uid_t) [] (Resolver.resolve r (name "Bogus.foo"));
+          is_true ~msg:"the stored CRC passes the filter"
+            (Resolver.check_imports r ~own:"" = Ok ());
           equal (list uid_t) [] (Resolver.resolve r (name "Trunc.foo"));
-          equal (list uid_t) [] (Resolver.resolve r (name "Foreign.foo"));
-          (* A second name into the same unit re-records nothing: the read
-             is memoized, one failure per cmi. *)
-          equal (list uid_t) [] (Resolver.resolve r (name "Bogus.bar"));
+          (* A second name into the same unit re-records nothing: one
+             failure per cmi. *)
+          equal (list uid_t) [] (Resolver.resolve r (name "Trunc.bar"));
           match Resolver.read_failures r with
-          | [ (p1, r1); (p2, r2); (p3, r3) ] ->
-              equal ~msg:"discovery order" string
-                (Filename.concat dir "bogus.cmi")
-                p1;
-              contains ~sub:"not a compiled interface" r1;
-              equal string (Filename.concat dir "trunc.cmi") p2;
-              contains ~sub:"corrupted or truncated" r2;
-              equal string (Filename.concat dir "foreign.cmi") p3;
-              contains ~sub:"version of OCaml" r3
-          | fs -> failf "expected three read failures, got %d" (List.length fs));
+          | [ (p, reason) ] ->
+              equal string (Filename.concat dir "trunc.cmi") p;
+              contains ~sub:"corrupted or truncated" reason
+          | fs -> failf "expected one read failure, got %d" (List.length fs));
+      test "every resolver needing an unreadable cmi records it" (fun () ->
+          (* Two units share one interface store; the second demander must
+             not inherit a silent, memoized match-nothing (the -j 1 mute). *)
+          let dir = temp_dir () in
+          let crc = Digest.BLAKE128.string "trunc" in
+          write_file dir "trunc.cmi" (corrupt_cmi ~name:"Trunc" ~crc);
+          let store = Litany.Naming.Interfaces.v () in
+          let unit_ () =
+            Resolver.v store ~load_path:[ dir ]
+              ~imports:[ ("Trunc", Some crc) ]
+          in
+          let first = unit_ () and second = unit_ () in
+          ignore (Resolver.resolve first (name "Trunc.foo"));
+          ignore (Resolver.resolve second (name "Trunc.foo"));
+          equal int 1 (List.length (Resolver.read_failures first));
+          equal int 1 (List.length (Resolver.read_failures second)));
+      test "the import filter names a missing or stale interface" (fun () ->
+          let dir = temp_dir () in
+          let crc = Digest.BLAKE128.string "trunc" in
+          write_file dir "trunc.cmi" (corrupt_cmi ~name:"Trunc" ~crc);
+          write_file dir "bogus.cmi" "definitely not a compiled interface";
+          let check imports =
+            Resolver.check_imports ~own:""
+              (Resolver.v
+                 (Litany.Naming.Interfaces.v ())
+                 ~load_path:[ dir ] ~imports)
+          in
+          is_true ~msg:"absent"
+            (check [ ("Absent", Some crc) ] = Error (`Missing "Absent"));
+          is_true ~msg:"another CRC"
+            (check [ ("Trunc", Some (Digest.BLAKE128.string "other")) ]
+            = Error (`Stale "Trunc"));
+          is_true ~msg:"no readable CRC"
+            (check [ ("Bogus", Some crc) ] = Error (`Stale "Bogus"));
+          is_true ~msg:"imports without a CRC are not checked"
+            (check [ ("Absent", None); ("Trunc", Some crc) ] = Ok ());
+          is_true ~msg:"nor is the unit's own interface"
+            (Resolver.check_imports ~own:"Self"
+               (Resolver.v
+                  (Litany.Naming.Interfaces.v ())
+                  ~load_path:[ dir ]
+                  ~imports:[ ("Self", Some crc) ])
+            = Ok ()));
+      test "the first interface along the load path is the one" (fun () ->
+          (* The compiler's own order: an earlier directory shadows a later
+             one, and lookup is by the normalized (uncapitalized) name. *)
+          let early = temp_dir () and late = temp_dir () in
+          let crc_early = Digest.BLAKE128.string "early" in
+          let crc_late = Digest.BLAKE128.string "late" in
+          write_file early "dup.cmi" (corrupt_cmi ~name:"Dup" ~crc:crc_early);
+          write_file late "dup.cmi" (corrupt_cmi ~name:"Dup" ~crc:crc_late);
+          let check load_path crc =
+            Resolver.check_imports ~own:""
+              (Resolver.v
+                 (Litany.Naming.Interfaces.v ())
+                 ~load_path
+                 ~imports:[ ("Dup", Some crc) ])
+          in
+          is_true (check [ early; late ] crc_early = Ok ());
+          is_true (check [ early; late ] crc_late = Error (`Stale "Dup"));
+          is_true (check [ late; early ] crc_late = Ok ()));
+      test "a unit not imported is never read" (fun () ->
+          let dir = temp_dir () in
+          let crc = Digest.BLAKE128.string "trunc" in
+          write_file dir "trunc.cmi" (corrupt_cmi ~name:"Trunc" ~crc);
+          let r =
+            Resolver.v
+              (Litany.Naming.Interfaces.v ())
+              ~load_path:[ dir ] ~imports:[]
+          in
+          equal (list uid_t) [] (Resolver.resolve r (name "Trunc.foo"));
+          equal (list (pair string string)) [] (Resolver.read_failures r);
+          equal int 0 (List.length (Resolver.reads r)));
+      test "an import without a CRC is not consulted for matching" (fun () ->
+          (* -no-alias-deps records an alias-only import without a CRC:
+             the unit was not typed against its contents. *)
+          let r =
+            Resolver.v
+              (Litany.Naming.Interfaces.v ())
+              ~load_path:[ stdlib_dir () ]
+              ~imports:[ ("Stdlib", None); ("Stdlib__List", None) ]
+          in
+          equal (list uid_t) []
+            (Resolver.resolve r (name "Stdlib.List.length")));
+      test "reads record every lookup and recheck replays them" (fun () ->
+          let dir = temp_dir () in
+          let crc = Digest.BLAKE128.string "a" in
+          write_file dir "trunc.cmi" (corrupt_cmi ~name:"Trunc" ~crc);
+          let store = Litany.Naming.Interfaces.v () in
+          let r =
+            Resolver.v store ~load_path:[ dir ]
+              ~imports:[ ("Trunc", Some crc) ]
+          in
+          ignore (Resolver.check_imports r ~own:"");
+          let reads = Resolver.reads r in
+          equal (list string) [ "Trunc" ]
+            (List.map
+               (fun (rd : Litany.Naming.Interfaces.read) -> rd.unit_name)
+               reads);
+          is_true ~msg:"unchanged"
+            (Litany.Naming.Interfaces.recheck
+               (Litany.Naming.Interfaces.v ())
+               ~load_path:[ dir ] reads);
+          write_file dir "trunc.cmi"
+            (corrupt_cmi ~name:"Trunc" ~crc:(Digest.BLAKE128.string "b"));
+          is_false ~msg:"the interface changed"
+            (Litany.Naming.Interfaces.recheck
+               (Litany.Naming.Interfaces.v ())
+               ~load_path:[ dir ] reads);
+          let shadow = temp_dir () in
+          write_file dir "trunc.cmi" (corrupt_cmi ~name:"Trunc" ~crc);
+          write_file shadow "trunc.cmi" (corrupt_cmi ~name:"Trunc" ~crc);
+          is_false ~msg:"an earlier directory now shadows it"
+            (Litany.Naming.Interfaces.recheck
+               (Litany.Naming.Interfaces.v ())
+               ~load_path:[ shadow; dir ] reads));
       test "resolutions are memoized" (fun () ->
           let r = resolver () in
           let n = name "Stdlib.List.length" in

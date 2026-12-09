@@ -8,6 +8,8 @@
   litany
   litany_rules)
  (deps
+  (glob_files fixtures/.fix_mpr.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_mpr_neg.objs/byte/*.cmi)
   fixtures/fix_mpr.ml
   fixtures/fix_mpr.mli
   fixtures/.fix_mpr.objs/byte/fix_mpr.cmt

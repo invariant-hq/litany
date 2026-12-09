@@ -22,13 +22,18 @@ let a_source = "fixtures/engine/plain/emit_a.ml"
 let a_cmt = plain_objs ^ "/fix_engine__Emit_a.cmt"
 let entry_a () = Entry.v ~source:a_source ~cmt:a_cmt ()
 let entry_missing () = Entry.v ~source:"missing.ml" ~cmt:"missing.cmt" ()
-let resolver = lazy (Litany.Naming.Resolver.create ~cmi_dirs:[ plain_objs ])
+(* The fixtures were compiled at the build context root the suite runs
+   beneath. *)
+let compile_dir = Option.get (Litany.Adapter.Dune.context_root a_cmt)
+let interfaces = Litany.Naming.Interfaces.v ()
 
 let load entry =
-  Litany.Unit.load ~resolver:(Lazy.force resolver) ~build_current:true entry
+  Litany.Unit.load ~interfaces ~compile_dir ~build_current:true entry
 
 let report ?(rules = []) entries =
-  Engine.run ~rules ~catalog:rules ~roster:(Litany.Roster.v entries) ~load ()
+  Engine.run ~rules ~catalog:rules
+    ~roster:(Litany.Roster.v ~compile_dir entries)
+    ~load ()
 
 let meta ?(group = Rule.Suspicious) ?(fix = Rule.Never) name =
   Rule.meta ~name ~group ~fix ~since:"1.0" ~summary:"test rule" ~doc:"test rule"
@@ -182,7 +187,7 @@ let json_tests =
             (json
                (Engine.run ~rules:[ gated ] ~catalog:[ gated ]
                   ~roster:
-                    (Litany.Roster.v
+                    (Litany.Roster.v ~compile_dir
                        [ Entry.v ~source:a_source ~cmt:"store/a.cmt" () ])
                   ~load:(fun _ -> load (entry_a ()))
                   ())));

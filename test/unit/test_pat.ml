@@ -17,12 +17,11 @@ let cmt = "fixtures/pat/.fix_pat.objs/byte/fix_pat.cmt"
 
 let unit_ =
   lazy
-    (let resolver =
-       Litany.Naming.Resolver.create
-         ~cmi_dirs:[ Filename.dirname cmt; Config.standard_library ]
-     in
-     match
-       Litany.Unit.load ~resolver ~build_current:true
+    (match
+       Litany.Unit.load
+         ~interfaces:(Litany.Naming.Interfaces.v ())
+         ~compile_dir:(Option.get (Litany.Adapter.Dune.context_root cmt))
+         ~build_current:true
          (Litany.Roster.Entry.v ~source ~cmt ())
      with
      | Ok u -> u

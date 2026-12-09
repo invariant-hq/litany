@@ -13,8 +13,10 @@
     — and only when — the driver asks. It computes nothing about cmts, configs,
     or rules itself, and it never does implicit background work.
 
-    {b The cache is advisory.} Every semantic input is part of the key, so a
-    stale hit is structurally impossible and a miss only costs recomputation.
+    {b The cache is advisory.} Every semantic input is part of the key — the
+    interfaces a unit read are re-checked by the driver before a hit replays
+    ({!Key}) — so a stale hit is structurally impossible and a miss only costs
+    recomputation.
     Accordingly, no function here raises: an IO failure degrades to a miss
     ({!load}), a dropped write ({!store}), or a partial sweep ({!sweep}) — a
     broken cache must never break a lint run. A successful {!load} returns
@@ -47,9 +49,11 @@
 (** Cache keys.
 
     A key names one unit's result under one exact configuration of every
-    semantic input. The components — {!v}'s labeled arguments, and nothing else
-    — determine it; the argument list {e is} the inventory of what the cache
-    keys on. *)
+    semantic input it can know before the unit is loaded. The components —
+    {!v}'s labeled arguments, and nothing else — determine it; the argument
+    list {e is} the inventory of what the cache keys on. The interfaces a
+    unit read are the one input known only afterwards: the stored payload
+    records them and the driver re-checks them before a hit replays. *)
 module Key : sig
   type t
   (** The type for cache keys — a BLAKE128 digest over {!v}'s components. *)
@@ -59,6 +63,8 @@ module Key : sig
     cmti_digest:string option ->
     source_path:string ->
     source_digest:string ->
+    input_digest:string option ->
+    compile_dir:string ->
     interface_source:(string * string) option ->
     library:string option ->
     visibility:string ->
@@ -79,6 +85,10 @@ module Key : sig
       - [source_path] — the unit's editable source path (findings anchor by
         path, so the same bytes at another path are another result);
       - [source_digest] — digest of the unit's editable source bytes;
+      - [input_digest] — digest of the compiler's input when it is not the
+        editable source (a preprocessed unit's [.pp.ml]), [None] otherwise;
+      - [compile_dir] — the directory the compiler ran in, against which the
+        unit's recorded load path is anchored;
       - [interface_source] — the paired interface's (path, digest of its bytes),
         or [None] when the entry names none or it is unreadable (unreadable
         loads as absent, so it keys as absent — derive and load stay one story);

@@ -3,6 +3,9 @@
  (modules test_manual_temp_dir)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  %{lib:unix:unix.cmi}
+  (glob_files fixtures/.fix_mtd.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_mtd_fixed.objs/byte/*.cmi)
   fixtures/fix_mtd.ml
   fixtures/.fix_mtd.objs/byte/fix_mtd.cmt
   fixtures/fix_mtd.fixed.ml

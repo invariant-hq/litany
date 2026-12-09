@@ -7,8 +7,8 @@
 # applier, the progress meter). Engine-side modules touch the world in
 # exactly one way: the documented demand-gated substrate reads — the unit
 # loader reading the sources it digests and decoding artifacts on first
-# demand, and identifier resolution probing for cmi files — and those reads
-# only read. No engine-side module ever writes, removes, renames, spawns, or
+# demand, and identifier resolution listing load-path directories and
+# reading cmi files — and those reads only read. No engine-side module ever writes, removes, renames, spawns, or
 # consults the environment; no engine-side module outside the two substrate
 # readers performs any IO at all. This check freezes that discipline the way
 # the catalog's namespace check freezes its facade: by grep over the
@@ -21,7 +21,7 @@
 #   - Everything else in lib/: no IO calls at all.
 
 io_calls='\b(Unix\.|Sys\.|In_channel\.|Out_channel\.|open_in|open_out|really_input|input_line|Filename\.temp_|Digest\.[A-Z0-9]+\.file|at_exit\b|Stdlib\.exit)'
-write_calls='\b(Unix\.|Out_channel\.|open_out|Filename\.temp_|at_exit\b|Stdlib\.exit|Sys\.(remove|rename|command|getenv|getcwd|mkdir|rmdir|readdir|chdir|time|argv|executable_name))'
+write_calls='\b(Unix\.|Out_channel\.|open_out|Filename\.temp_|at_exit\b|Stdlib\.exit|Sys\.(remove|rename|command|getenv|getcwd|mkdir|rmdir|chdir|time|argv|executable_name))'
 
 status=0
 for f in "$@"; do

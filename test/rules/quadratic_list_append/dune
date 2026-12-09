@@ -3,6 +3,8 @@
  (modules test_quadratic_list_append)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_qla.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_qla_loop.objs/byte/*.cmi)
   fixtures/fix_qla.ml
   fixtures/.fix_qla.objs/byte/fix_qla.cmt
   fixtures/fix_qla_loop.ml

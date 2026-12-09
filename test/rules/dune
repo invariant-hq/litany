@@ -8,50 +8,38 @@
   (env-vars
    (LITANY_CACHE_DIR .litany-cache))))
 
-; The launch-catalog cram test: the fixture library's artifacts and sources
-; are its deps, so dune builds them before the test runs and they land in
-; the sandbox at their tree-relative paths (../fixture from inside check.t).
+; The launch-catalog cram test: the fixture library's sources are its deps,
+; landing in the sandbox at their tree-relative paths (../fixture from
+; inside check.t); the test builds them in place with a nested dune project,
+; so each unit's recorded load path resolves against the walked context
+; root.
 
 (cram
  (applies_to check)
  (deps
   %{bin:litany}
+  fixture/dune
   fixture/funcmp.ml
   fixture/length.ml
   fixture/phys.ml
   fixture/warnattr.ml
-  fixture/negneg.ml
-  fixture/fix_rules_cli.ml-gen
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Funcmp.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Length.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Phys.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Warnattr.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Negneg.cmt))
+  fixture/negneg.ml))
 
-; The selection/suppression cram test: both fixture libraries' artifacts
-; and sources are its deps.
+; The selection/suppression cram test: both fixture libraries' sources are
+; its deps, built in place like check's.
 
 (cram
  (applies_to select)
  (deps
   %{bin:litany}
+  fixture/dune
   fixture/funcmp.ml
   fixture/length.ml
   fixture/phys.ml
   fixture/warnattr.ml
   fixture/negneg.ml
-  fixture/fix_rules_cli.ml-gen
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Funcmp.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Length.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Phys.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Warnattr.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Negneg.cmt
-  fixture_allow/allowed.ml
-  fixture_allow/fix_rules_allow.ml-gen
-  fixture_allow/.fix_rules_allow.objs/byte/fix_rules_allow.cmt
-  fixture_allow/.fix_rules_allow.objs/byte/fix_rules_allow__Allowed.cmt))
+  fixture_allow/dune
+  fixture_allow/allowed.ml))
 
 ; The --fix cram: same fixture deps as select — the fix pass rewrites copies
 ; of both fixture workspaces.
@@ -60,22 +48,14 @@
  (applies_to fix)
  (deps
   %{bin:litany}
+  fixture/dune
   fixture/funcmp.ml
   fixture/length.ml
   fixture/phys.ml
   fixture/warnattr.ml
   fixture/negneg.ml
-  fixture/fix_rules_cli.ml-gen
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Funcmp.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Length.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Phys.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Warnattr.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Negneg.cmt
-  fixture_allow/allowed.ml
-  fixture_allow/fix_rules_allow.ml-gen
-  fixture_allow/.fix_rules_allow.objs/byte/fix_rules_allow.cmt
-  fixture_allow/.fix_rules_allow.objs/byte/fix_rules_allow__Allowed.cmt))
+  fixture_allow/dune
+  fixture_allow/allowed.ml))
 
 ; The restricted-dependency cram: the configured deny-list end to end —
 ; a nested dune project built for real inside the sandbox.

@@ -8,24 +8,19 @@
   (env-vars
    (LITANY_CACHE_DIR .litany-cache))))
 
-; The fixture library's artifacts and sources are the cram test's deps: dune
-; builds them before the test runs, and they land in the sandbox at their
-; tree-relative paths (../fixture from inside check.t).
+; The fixture library's sources are the cram test's deps; the test builds
+; them in place with a nested dune project, so each unit's recorded load
+; path resolves against the walked context root.
 
 (cram
  (applies_to check)
  (deps
   %{bin:litany}
+  fixture/dune
   fixture/alpha.ml
   fixture/beta.ml
   fixture/beta.mli
-  fixture/gamma.mli
-  fixture/fix_cli.ml-gen
-  fixture/.fix_cli.objs/byte/fix_cli.cmt
-  fixture/.fix_cli.objs/byte/fix_cli__Alpha.cmt
-  fixture/.fix_cli.objs/byte/fix_cli__Beta.cmt
-  fixture/.fix_cli.objs/byte/fix_cli__Beta.cmti
-  fixture/.fix_cli.objs/byte/fix_cli__Gamma.cmti))
+  fixture/gamma.mli))
 
 ; The dune-spawn argv pin: a shim dune on PATH records what
 ; litany passes it; no real dune runs.
@@ -117,20 +112,15 @@
 ; The not-judged causes: a roster of which nothing was analyzed is never a
 ; quiet exit 0 — every unit is named by cause (wrong magic per foreign
 ; generation, unreadable, stale, missing artifact) with its remedy, exit 1.
-; The fixture artifacts are deps for the magic-independent (all-stale)
-; cases.
+; The fixture sources are deps for the magic-independent (all-stale)
+; cases, built in place.
 
 (cram
  (applies_to magic)
  (deps
   %{bin:litany}
+  fixture/dune
   fixture/alpha.ml
   fixture/beta.ml
   fixture/beta.mli
-  fixture/gamma.mli
-  fixture/fix_cli.ml-gen
-  fixture/.fix_cli.objs/byte/fix_cli.cmt
-  fixture/.fix_cli.objs/byte/fix_cli__Alpha.cmt
-  fixture/.fix_cli.objs/byte/fix_cli__Beta.cmt
-  fixture/.fix_cli.objs/byte/fix_cli__Beta.cmti
-  fixture/.fix_cli.objs/byte/fix_cli__Gamma.cmti))
+  fixture/gamma.mli))

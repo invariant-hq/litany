@@ -2,4 +2,7 @@
  (name test_redundant_return_bind)
  (modules test_redundant_return_bind)
  (libraries windtrap rules_test_support litany litany_rules)
- (deps fixtures/fix_rrb.ml fixtures/.fix_rrb.objs/byte/fix_rrb.cmt))
+ (deps
+  (glob_files fixtures/.fix_rrb.objs/byte/*.cmi)
+  fixtures/fix_rrb.ml
+  fixtures/.fix_rrb.objs/byte/fix_rrb.cmt))

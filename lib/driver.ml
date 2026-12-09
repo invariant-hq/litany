@@ -100,16 +100,25 @@ module Result_cache = struct
                   hit_keys = [];
                 })
 
-  (* [derive t ~build_current entry] is the entry's key, its source bytes, and
-   its interface source's (path, bytes) when one is named and readable — or
-   [None] when the entry is not keyable: a preprocessed source (the Derived
-   lane digests the pp file — not a key component), no cmt (the skip lane),
-   or an unreadable file. The bytes double as the hit lane's snapshots: the
-   digests in the key pin them to the bytes the stored run analyzed. *)
-  let derive t ~build_current entry =
-    match Roster.Entry.preprocessed_source entry with
-    | Some _ -> None
-    | None -> (
+  (* [derive t ~build_current ~compile_dir entry] is the entry's key, its
+   source bytes, and its interface source's (path, bytes) when one is named
+   and readable — or [None] when the entry is not keyable: no cmt (the skip
+   lane) or an unreadable file. A preprocessed unit keys on the compiler's
+   input (the pp file) as well as its editable source. The bytes double as
+   the hit lane's snapshots: the digests in the key pin them to the bytes the
+   stored run analyzed. *)
+  let derive t ~build_current ~compile_dir entry =
+    let input_digest =
+      match Roster.Entry.preprocessed_source entry with
+      | None -> Some None
+      | Some pp -> (
+          match Digest.BLAKE128.file pp with
+          | d -> Some (Some d)
+          | exception Sys_error _ -> None)
+    in
+    match input_digest with
+    | None -> None
+    | Some input_digest -> (
         match Roster.Entry.cmt entry with
         | None -> None
         | Some cmt -> (
@@ -178,6 +187,7 @@ module Result_cache = struct
                       let key =
                         Cache.Key.v ~cmt_digest ~cmti_digest ~source_path
                           ~source_digest:(Digest.BLAKE128.string source_bytes)
+                          ~input_digest ~compile_dir
                           ~interface_source:
                             (Option.map
                                (fun (ipath, bytes) ->
@@ -201,7 +211,8 @@ module Result_cache = struct
                       in
                       Some (key, source_bytes, intf))))
 
-  let unit_cache t ~build_current ~snapshots ~baselines =
+  let unit_cache t ~interfaces ~compile_dir ~build_current ~snapshots
+      ~baselines =
     (* Memoized per pass: the engine calls [store] only after [load] on the
      same entry, so the digests are computed once. Entries are inert records
      of strings — structural hashing is exact. *)
@@ -210,9 +221,19 @@ module Result_cache = struct
       match Hashtbl.find_opt memo entry with
       | Some d -> d
       | None ->
-          let d = derive t ~build_current entry in
+          let d = derive t ~build_current ~compile_dir entry in
           Hashtbl.replace memo entry d;
           d
+    in
+    (* The rest of the key: the interfaces the stored row read, looked up
+       again along its load path now. A row whose reads no longer hold —
+       an interface changed, moved, or appeared earlier on the path — never
+       replays; the recompute re-stores it. *)
+    let still_valid payload =
+      match Engine.Unit_cache.reads payload with
+      | Some (load_path, reads) ->
+          Naming.Interfaces.recheck interfaces ~load_path reads
+      | None -> false
     in
     {
       Engine.Unit_cache.load =
@@ -224,14 +245,14 @@ module Result_cache = struct
               | None ->
                   t.misses <- t.misses + 1;
                   None
-              | Some payload
-                when not (Engine.Unit_cache.plausible_payload payload) ->
+              | Some payload when not (still_valid payload) ->
                   (* A digest-valid frame around bytes that are no engine
                    payload can never replay — the engine quietly recomputes —
                    so the stats line must call it a miss: it misreports
                    exactly the corruption it exists to diagnose otherwise.
-                   Not a hit key either; the recompute re-stores the entry
-                   (self-heal). *)
+                   A row whose interface reads no longer hold is a miss for
+                   the same reason. Not a hit key either; the recompute
+                   re-stores the entry (self-heal). *)
                   t.misses <- t.misses + 1;
                   None
               | Some payload ->
@@ -322,10 +343,9 @@ module Parallel = struct
    Size-weighted, order-preserving: each entry (in roster order) goes to the
    shard with the least accumulated cmt bytes, ties to the lowest index.
    Deterministic — sizes are file contents — and unobservable in the output:
-   the parent reassembles per entry, not per shard. Roster order within a
-   shard is load-bearing for the cmi-degradation notes: a shard's first
-   demander of an unreadable cmi must be its first in roster order, so the
-   parent's dedup lands the note where a serial run would. *)
+   the parent reassembles per entry, not per shard, and every unit's row is
+   a function of the unit and the files it read, never of which unit of the
+   shard read a file first. *)
 
   let split ~shards entries =
     let loads = Array.make shards 0 in
@@ -353,28 +373,27 @@ module Parallel = struct
 
   (* {1 The child} *)
 
-  (* One shard = one full engine run over a sub-roster with a fresh resolver
-   (compiler-libs decode confined per process). The child's own report is
-   discarded except for its per-entry outcomes; [capture] keys each payload
-   by the entry the engine hands it, so the row builder is a plain map over
-   the outcomes with table lookups — no positional invariant. *)
-  let run_shard ~progress ~cache ~rules ~catalog ~build_current ~cmi_dirs
+  (* One shard = one full engine run over a sub-roster with a fresh
+   interface store (compiler-libs decode confined per process). The child's
+   own report is discarded except for its per-entry outcomes; [capture] keys
+   each payload by the entry the engine hands it, so the row builder is a
+   plain map over the outcomes with table lookups — no positional
+   invariant. *)
+  let run_shard ~progress ~cache ~rules ~catalog ~build_current ~compile_dir
       entries =
-    let resolver =
-      Naming.Resolver.create
-        ~cmi_dirs:(cmi_dirs @ Naming.Resolver.toolchain_dirs)
-    in
-    let roster = Roster.v ~complete:false ~cmi_dirs entries in
+    let interfaces = Naming.Interfaces.v () in
+    let roster = Roster.v ~complete:false ~compile_dir entries in
     let snapshots = Hashtbl.create 32 in
     let baselines = Hashtbl.create 32 in
     let unit_cache =
       Option.map
         (fun c ->
-          Result_cache.unit_cache c ~build_current ~snapshots ~baselines)
+          Result_cache.unit_cache c ~interfaces ~compile_dir ~build_current
+            ~snapshots ~baselines)
         cache
     in
     let load entry =
-      match Unit.load ~resolver ~build_current entry with
+      match Unit.load ~interfaces ~compile_dir ~build_current entry with
       | Ok u ->
           Hashtbl.replace snapshots (Unit.path u) (Unit.source u);
           Option.iter
@@ -584,7 +603,7 @@ module Parallel = struct
     if jobs < 2 then None
     else begin
       let shards = split ~shards:jobs entries in
-      let cmi_dirs = Roster.cmi_dirs roster in
+      let compile_dir = Roster.compile_dir roster in
       let ticks, tick_w = Unix.pipe ~cloexec:true () in
       Unix.set_nonblock ticks;
       Unix.set_nonblock tick_w;
@@ -593,7 +612,7 @@ module Parallel = struct
           (fun idx shard ->
             fork_shard ~idx (fun () ->
                 run_shard ~progress:(tick tick_w) ~cache ~rules ~catalog
-                  ~build_current ~cmi_dirs shard))
+                  ~build_current ~compile_dir shard))
           shards
       in
       let outcomes = List.map (drain ~progress ~ticks) children in
@@ -680,10 +699,6 @@ module Parallel = struct
     end
 end
 
-let resolver_of roster =
-  Naming.Resolver.create
-    ~cmi_dirs:(Roster.cmi_dirs roster @ Naming.Resolver.toolchain_dirs)
-
 (* The by-reason grouping key: [Unit.Skip]'s machine slug, sorted by
    its declaration-order rank — the same key the renderer's summary uses. *)
 let skip_rank_slug sk = (Unit.Skip.rank sk, Unit.Skip.slug sk)
@@ -696,7 +711,8 @@ let skip_rank_slug sk = (Unit.Skip.rank sk, Unit.Skip.slug sk)
    failed build or an asked skip is not clean. *)
 let listing roster ~build_current ~build_failed ~rules ~keep =
   let asked = Engine.asked ?keep rules in
-  let resolver = resolver_of roster in
+  let store = Naming.Interfaces.v () in
+  let compile_dir = Roster.compile_dir roster in
   let entries =
     (* The listing's order is its own law: by source path, then artifact. *)
     List.sort
@@ -731,7 +747,9 @@ let listing roster ~build_current ~build_failed ~rules ~keep =
             (Roster.Entry.source entry)
       | Some (Error sk) -> skip entry sk
       | None -> (
-          match Unit.load ~resolver ~build_current entry with
+          match
+            Unit.load ~interfaces:store ~compile_dir ~build_current entry
+          with
           | Ok u ->
               incr admitted;
               Printf.printf "unit %s (%s%s)\n" (Unit.path u)
@@ -1016,17 +1034,19 @@ let run_engine ~progress ~label ~jobs ~cache roster ~build_current ~rules
       Progress.clear progress;
       (report, snapshots, Hashtbl.create 1)
   | None ->
-      let resolver = resolver_of roster in
+      let interfaces = Naming.Interfaces.v () in
+      let compile_dir = Roster.compile_dir roster in
       let snapshots = Hashtbl.create 32 in
       let baselines = Hashtbl.create 32 in
       let unit_cache =
         Option.map
           (fun c ->
-            Result_cache.unit_cache c ~build_current ~snapshots ~baselines)
+            Result_cache.unit_cache c ~interfaces ~compile_dir ~build_current
+              ~snapshots ~baselines)
           cache
       in
       let load entry =
-        match Unit.load ~resolver ~build_current entry with
+        match Unit.load ~interfaces ~compile_dir ~build_current entry with
         | Ok u ->
             Hashtbl.replace snapshots (Unit.path u) (Unit.source u);
             Hashtbl.replace baselines (Unit.path u)

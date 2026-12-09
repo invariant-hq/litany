@@ -3,6 +3,8 @@
  (modules test_suspicious_float_min_max)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  (glob_files fixtures/.fix_sfmm.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_sfmm_unsafe.objs/byte/*.cmi)
   fixtures/fix_sfmm.ml
   fixtures/.fix_sfmm.objs/byte/fix_sfmm.cmt
   fixtures/fix_sfmm.unsafe.ml

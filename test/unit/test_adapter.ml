@@ -197,24 +197,26 @@ let dune_tests =
           let r = dune_roster dir in
           equal (option string) (Some "_build/default/lib/store.pp.ml")
             (Roster.Entry.preprocessed_source (entry_for r "lib/store.ml")));
-      test "cmi dirs are the walked object dirs plus the pkg store" (fun () ->
+      test "the compile directory is the context root" (fun () ->
           let dir, write = craft () in
           write "lib/dune" "(library (name inv))\n";
           write "lib/store.ml" "";
           write "_build/default/lib/.inv.objs/byte/inv__Store.cmt" "";
-          write "_build/_private/default/.pkg/dep.1.0/target/lib/dep/dep.cmi" "";
-          write
-            "_build/_private/default/.pkg/dep.1.0/target/lib/dep/sub/none.txt"
-            "";
           let r = dune_roster dir in
-          is_true ~msg:"local objs dir"
-            (List.mem "_build/default/lib/.inv.objs/byte" (Roster.cmi_dirs r));
-          is_true ~msg:"pkg store dir"
-            (List.mem "_build/_private/default/.pkg/dep.1.0/target/lib/dep"
-               (Roster.cmi_dirs r));
-          is_false ~msg:"cmi-less dir excluded"
-            (List.mem "_build/_private/default/.pkg/dep.1.0/target/lib/dep/sub"
-               (Roster.cmi_dirs r)));
+          equal string "_build/default" (Roster.compile_dir r));
+      test "context_root is the innermost build context of a path" (fun () ->
+          let cr = Dune.context_root in
+          equal (option string) (Some "/w/_build/default")
+            (cr "/w/_build/default/lib/.a.objs/byte/a.cmt");
+          equal (option string) (Some "/w/_build/default/t/_build/default")
+            (cr "/w/_build/default/t/_build/default/lib/a.cmt");
+          equal (option string) (Some "/w/_build/.sandbox/0f1e/default")
+            (cr "/w/_build/.sandbox/0f1e/default/lib/a.cmt");
+          equal (option string) None (cr "/w/lib/a.cmt");
+          equal (option string) None (cr "/w/_build/default");
+          is_true ~msg:"a relative path is taken from the working directory"
+            (cr "_build/default/a.cmt"
+            = Some (Filename.concat (Sys.getcwd ()) "_build/default")));
       test "is deterministic across runs" (fun () ->
           let dir, write = craft () in
           write "lib/dune" "(library (name inv))\n";
@@ -276,11 +278,8 @@ let walk_tests =
               (Roster.entries r)
           in
           equal (option string) None (Roster.Entry.interface_source entry));
-      test "cmi_dirs are the walked artifact directories" (fun () ->
-          let r = walk_fixtures () in
-          is_true
-            (List.mem "fixtures/unit/plain/.fix_wit.objs/byte"
-               (Roster.cmi_dirs r)));
+      test "the compile directory is the walked root" (fun () ->
+          equal string "fixtures/unit" (Roster.compile_dir (walk_fixtures ())));
       test "supplies no ownership metadata; kind comes from the objs dir"
         (fun () ->
           let r = walk_fixtures () in

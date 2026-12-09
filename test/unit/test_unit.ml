@@ -45,14 +45,16 @@ let ppflag_cmt =
   "fixtures/unit/pp/.fix_ppflag.objs/byte/fix_ppflag__Wit_ppflag.cmt"
 
 let read_file path = In_channel.with_open_bin path In_channel.input_all
-let resolver () = Litany.Naming.Resolver.create ~cmi_dirs:[ plain_objs ]
+(* The fixtures were compiled at the build context root the suite runs
+   beneath. *)
+let compile_dir = Option.get (Litany.Adapter.Dune.context_root direct_cmt)
 
-let load ?(build_current = false) ?resolver:r entry =
-  let resolver = match r with Some r -> r | None -> resolver () in
-  Unit.load ~resolver ~build_current entry
+let load ?(build_current = false) ?(interfaces = Litany.Naming.Interfaces.v ())
+    entry =
+  Unit.load ~interfaces ~compile_dir ~build_current entry
 
-let require_load ?build_current ?resolver entry =
-  require_ok ~pp:Unit.Skip.pp (load ?build_current ?resolver entry)
+let require_load ?build_current ?interfaces entry =
+  require_ok ~pp:Unit.Skip.pp (load ?build_current ?interfaces entry)
 
 let require_skip ?build_current entry =
   require_error (load ?build_current entry)
@@ -526,22 +528,22 @@ let scope_tests =
   group "Scope"
     [
       test "the loaded scope resolves canonical names" (fun () ->
-          let r = resolver () in
           let u =
-            require_load ~resolver:r
+            require_load
               (Entry.v ~source:mli_source ~cmt:mli_cmt ())
           in
+          let r = Unit.resolver u in
           let shout = name "Fix_wit.Wit_mli.shout" in
           match Litany.Naming.Resolver.resolve r shout with
           | [] -> fail "resolver found no uid for Fix_wit.Wit_mli.shout"
           | uid :: _ ->
               is_true (Litany.Naming.Scope.matches (Unit.scope u) shout uid));
       test "the loaded scope carries the intra-unit bridge" (fun () ->
-          let r = resolver () in
           let u =
-            require_load ~resolver:r
+            require_load
               (Entry.v ~source:mli_source ~cmt:mli_cmt ())
           in
+          let r = Unit.resolver u in
           let shout = name "Fix_wit.Wit_mli.shout" in
           let canonical =
             match Litany.Naming.Resolver.resolve r shout with
@@ -568,8 +570,7 @@ let scope_tests =
           (* A different unit's scope knows the canonical uid but not this
              unit's impl uid. *)
           let other =
-            require_load ~resolver:r
-              (Entry.v ~source:direct_source ~cmt:direct_cmt ())
+            require_load (Entry.v ~source:direct_source ~cmt:direct_cmt ())
           in
           is_false
             (Litany.Naming.Scope.matches (Unit.scope other) shout impl_uid));
@@ -581,11 +582,11 @@ let scope_tests =
              a both-sides-same-unit filter would refuse it and the unit's
              own uses would never match — the hole the def-side filter
              closes. *)
-          let r = resolver () in
           let u =
-            require_load ~resolver:r
+            require_load
               (Entry.v ~source:incl_source ~cmt:incl_cmt ())
           in
+          let r = Unit.resolver u in
           let v = name "Fix_wit.Wit_incl.v" in
           let intra_use = use_site (harvest incl_cmt) "v" in
           is_false ~msg:"resolver alone misses the impl use"
@@ -884,12 +885,12 @@ let exports_tests =
             (Filename.basename
                (Unit.Export.loc (export_row u "make")).loc_start.pos_fname));
       test "interface uids are the canonical identities" (fun () ->
-          let r = resolver () in
           let u =
-            require_load ~resolver:r
+            require_load
               (Entry.v ~source:export_source ~cmt:export_cmt ~cmti:export_cmti
                  ())
           in
+          let r = Unit.resolver u in
           is_true ~msg:"make's row carries the uid the resolver walks to"
             (Shape.Uid.equal
                (Unit.Export.uid (export_row u "make"))
@@ -914,11 +915,11 @@ let exports_tests =
                (Unit.uses u (Unit.Export.uid (export_row u "M.hidden")))));
       test "an mli-side include exports the foreign interface identity"
         (fun () ->
-          let r = resolver () in
           let u =
-            require_load ~resolver:r
+            require_load
               (Entry.v ~source:incl_source ~cmt:incl_cmt ~cmti:incl_cmti ())
           in
+          let r = Unit.resolver u in
           let v = export_row u "v" in
           equal string "Fix_wit__Wit_sigs" (comp_unit_of (Unit.Export.uid v));
           is_true ~msg:"and it is the canonical uid of Fix_wit.Wit_incl.v"
@@ -983,11 +984,11 @@ let deps_tests =
       test "cross-unit value uses join by declaration uid" (fun () ->
           (* wit_user calls Wit_mli.shout: the dep row carries the interface
              uid the resolver walks to — the item-level join key. *)
-          let r = resolver () in
           let u =
-            require_load ~resolver:r
+            require_load
               (Entry.v ~source:user_source ~cmt:user_cmt ())
           in
+          let r = Unit.resolver u in
           is_true
             (has_dep u "Fix_wit__Wit_mli"
                (resolve_one r "Fix_wit.Wit_mli.shout")));

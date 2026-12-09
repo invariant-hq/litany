@@ -17,7 +17,7 @@ val assert_all_resolve : Litany.Naming.Resolver.t -> unit
     [typ] literal of every rule linked into the suite binary — must still denote
     something under [r]. A literal probing [`Unresolved] (defining unit's cmi
     present, name absent — the typo signal) fails the test, naming each
-    offender; literals whose defining unit has no cmi on [r]'s search path
+    offender; literals whose defining unit has no cmi on [r]'s load path
     ([Lwt.*] in a workspace without lwt) are out of audit reach and pass.
     {!report} and {!project_report} run it on every fixture run, so a typo in an
     arm no fixture exercises is a failing suite, not a silently dead arm. *)
@@ -27,6 +27,11 @@ val outside_objs : string -> string
     temporary directory outside any dune object directory: an entry naming it
     carries no stanza kind, declared or derived ({!Litany.Roster.Entry.kind}).
     The copy admits exactly as the original. *)
+
+val compile_dir : string -> string
+(** [compile_dir cmt] is the build context root [cmt] was compiled at
+    ({!Litany.Adapter.Dune.context_root}). Raises [Invalid_argument] when
+    [cmt] lies under no build context. *)
 
 val report :
   ?cmti:string ->
@@ -38,10 +43,10 @@ val report :
   cmt:string ->
   Litany.Engine.Report.t
 (** [report r ~source ~cmt] runs the engine with [r] as the only selected rule
-    over the single-entry roster joining [source] with [cmt]. The resolver
-    searches [cmt]'s directory, the toolchain's standard library, and the
-    toolchain's unix otherlib directory when present, so canonical [Stdlib.*]
-    and [Unix.*] names resolve as in a real run. [cmti] names the unit's
+    over the single-entry roster joining [source] with [cmt]. The unit loads
+    as dune compiled it: its recorded load path anchored at [cmt]'s build
+    context root ({!compile_dir}); a unit that fails the import filter fails
+    the test. [cmti] names the unit's
     interface artifact for the suites whose rule reads [Litany.Unit.interface];
     [kind] sets the roster entry's stanza kind and [visibility] the owning
     library's visibility, for the suites whose rule gates on them; all default
@@ -121,8 +126,9 @@ val project_report :
   Litany.Engine.Report.t
 (** [project_report rules units] runs the engine with [rules] over the
     multi-entry roster of [units] — [complete] (default [true]) asserted so the
-    roster is project-capable. Resolver search covers every unit's artifact
-    directory, the toolchain's standard library, and its unix otherlib. *)
+    roster is project-capable. The units load as dune compiled them: their
+    recorded load paths anchored at their build context root. A fixture unit
+    that fails admission fails the test. *)
 
 val check_project_marshal : Litany.Rule.t -> project_unit list -> unit
 (** [check_project_marshal r units] loads each unit and runs [r]'s [collect] —

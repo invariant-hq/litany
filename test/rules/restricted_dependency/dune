@@ -3,6 +3,7 @@
  (modules test_restricted_dependency)
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
+  %{lib:str:str.cmi}
+  (glob_files fixtures/.fix_rd.objs/byte/*.cmi)
   fixtures/rd_use.ml
-  fixtures/.fix_rd.objs/byte/rd_use.cmt
-  fixtures/.fix_rd.objs/byte/rd_dep.cmi))
+  fixtures/.fix_rd.objs/byte/rd_use.cmt))
