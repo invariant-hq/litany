@@ -50,7 +50,8 @@ module UserList = struct
   let sample = 1 :: []
 end
 
-(* negative: the if spelling — redundant-if-bool owns that inner if *)
+(* negative: the if spelling — manual-boolean-operator owns that inner if
+   (its fix rewrites to the && form, after which this rule fires) *)
 let rec ifs p = function
   | [] -> true
   | x :: xs -> if p x then ifs p xs else false
@@ -60,3 +61,9 @@ let rec ifs p = function
 let rec usestl p = function
   | [] -> true
   | x :: xs -> (p x || xs = []) && usestl p xs
+
+(* negative: the step reads the scrutinized list parameter, rebound at
+   every call — List.for_all (fun x -> ...) l would read the whole list
+   at every step instead *)
+let rec readsl p l =
+  match l with [] -> true | x :: tl -> (p x || List.length l > 3) && readsl p tl

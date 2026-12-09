@@ -22,14 +22,16 @@ effectful — and `List.exists` says what it does.
 
 Fires when the shape is proved: exactly two guard-less cases by
 predefined-list identity, the nil case the literal `false`, and the
-cons case `E || SELFCALL` where the step `E` uses neither the function
-nor the bound tail and the self-call passes every parameter unchanged
+cons case `E || SELFCALL` where the step `E` uses neither the function,
+the bound tail, nor (in the match form) the scrutinized list parameter,
+which is rebound at every call and so is a different list per
+iteration, and the self-call passes every parameter unchanged
 with the bound tail in list position. A self-call left of `||`
 (evaluation order differs), a `true` nil case (constant, not exists),
 a same-named outer function without `rec`, a recursion argument other
 than the bound tail, guards, extra cases, and user-defined `(::)`/`[]`
 deliberately do not fire. The `if p x then true else self xs` spelling
-is redundant-if-bool's inner `if`. No fix: the rewrite restructures
+is manual-boolean-operator's inner `if`. No fix: the rewrite restructures
 the whole binding.|}
     ()
 
@@ -87,22 +89,30 @@ let rule =
              parameter — its position is where the self-call threads the
              bound tail. The cases form appends the tail as the implicit
              final argument. *)
+          (* The scrutinized parameter comes back too: it is rebound at
+             every recursive call, so a step reading it reads a different
+             list per iteration, which the predicate of the rewrite cannot
+             see. *)
           let expected =
             match scrut with
-            | None -> Some (params @ [ tl ])
+            | None -> Some (params @ [ tl ], None)
             | Some s ->
                 Option.map
                   (fun k ->
-                    List.mapi (fun i p -> if i = k then tl else p) params)
+                    ( List.mapi (fun i p -> if i = k then tl else p) params,
+                      Some (List.nth params k) ))
                   (List_recursion.index_of params s)
           in
           match expected with
           | None -> []
-          | Some expected ->
+          | Some (expected, scrut_param) ->
               let ok =
                 Pat.run step_or_call u rhs (fun step call ->
                     (not (Pat.occurs self step))
                     && (not (Pat.occurs tl step))
+                    && (match scrut_param with
+                       | Some sp -> not (Pat.occurs sp step)
+                       | None -> true)
                     && List_recursion.is_selfcall u ~self ~expected call)
               in
               if ok = Some true then
