@@ -28,6 +28,7 @@ let direct_source = "fixtures/unit/plain/wit_direct.ml"
 let direct_cmt = plain_objs ^ "/fix_wit__Wit_direct.cmt"
 let mli_source = "fixtures/unit/plain/wit_mli.ml"
 let mli_cmt = plain_objs ^ "/fix_wit__Wit_mli.cmt"
+let mli_intf = "fixtures/unit/plain/wit_mli.mli"
 let mli_cmti = plain_objs ^ "/fix_wit__Wit_mli.cmti"
 let incl_source = "fixtures/unit/plain/wit_incl.ml"
 let incl_cmt = plain_objs ^ "/fix_wit__Wit_incl.cmt"
@@ -150,6 +151,28 @@ let skip_tests =
       test "an entry without a cmt is missing-artifact" (fun () ->
           equal skip_t Unit.Skip.Missing_artifact
             (require_skip (Entry.v ~source:mli_source ~cmti:mli_cmti ())));
+      test "an interface-only module with a fresh cmti is no unit, no skip"
+        (fun () ->
+          (* [load] still has no implementation to admit; the engine and
+             the listing ask [interface_only] first and record no row. *)
+          is_true
+            (Unit.interface_only (Entry.v ~source:mli_intf ~cmti:mli_cmti ())
+            = Some (Ok ())));
+      test "an interface-only module's stale or absent cmti is a skip"
+        (fun () ->
+          let dir = temp_dir () in
+          let path = Filename.concat dir (Filename.basename mli_intf) in
+          Out_channel.with_open_bin path (fun oc ->
+              Out_channel.output_string oc
+                (read_file mli_intf ^ "\n(* edited *)\n"));
+          is_true ~msg:"stale"
+            (Unit.interface_only (Entry.v ~source:path ~cmti:mli_cmti ())
+            = Some (Error Unit.Skip.Stale));
+          is_true ~msg:"no cmti"
+            (Unit.interface_only (Entry.v ~source:mli_intf ())
+            = Some (Error Unit.Skip.Missing_artifact));
+          is_true ~msg:"an implementation is not interface-only"
+            (Unit.interface_only (Entry.v ~source:direct_source ()) = None));
       test "a nonexistent cmt path is missing-artifact" (fun () ->
           equal skip_t Unit.Skip.Missing_artifact
             (require_skip

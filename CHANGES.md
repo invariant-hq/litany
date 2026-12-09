@@ -74,6 +74,11 @@
   fails stops the loop and judges once more (exit 1, was 2).
 - The build's own output is captured and printed only when the build
   fails.
+- An interface-only module (an `.mli` without an `.ml`) whose `.cmti` is
+  fresh is no longer skipped as a missing artifact: it is not a unit yet,
+  so it is neither judged nor counted, and it does not make the run
+  unclean. `--list-units` lists it as `intf`. A stale or missing `.cmti`
+  is still not judged.
 - What was not judged is printed after the findings, one
   `Warning 0 [not-judged]` report per cause — located at the file when the
   cause is one file, else a count and the first three paths — each with a

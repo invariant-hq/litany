@@ -81,6 +81,9 @@ module Entry = struct
   let visibility e = e.visibility
   let declared_kind e = e.kind
 
+  let interface_only e =
+    e.cmt = None && Filename.check_suffix e.source ".mli"
+
   (* Kind is a fact of every lane: an adapter that names none still names
      an artifact, and dune's object directory says who owns it. Derived on
      read, so the entry keeps what its adapter declared (the unit-file

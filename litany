@@ -3,14 +3,11 @@
 ;   litany check --select all,pedantic,restriction,nursery
 ;
 ; The fixture trees under test/ hold
-; deliberately bad code (FIRE-marked rule provocations), compiled goldens
-; and deliberately unadmittable units (test/cli/fixture/gamma.mli, an
-; interface-only unit); findings and skips there are the suites' subject,
-; never defects. An ignored path is not asked about, so its skips do not
-; make the gate unclean.
+; deliberately bad code (FIRE-marked rule provocations) and compiled
+; goldens; findings there are the suites' subject, never defects.
 (per-path
  (paths test/rules/**/fixtures/** test/rules/fixture/** test/rules/fixture_allow/**
-        test/unit/fixtures/** test/cli/fixture/**
+        test/unit/fixtures/**
         bench/**/fixtures/** _build/**/fixtures/**)
  (ignore all)
  (reason "rule fixtures are deliberate provocations; the suites own them"))

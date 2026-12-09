@@ -104,6 +104,11 @@ ignored path is only counted. The magic number is checked before any
 decode. The same holds for the one-unit gate (`litany unit`) and for a
 workspace whose artifacts all mismatch this litany's compiler: no
 escalation, no refusal — litany ran, and says what it could not judge.
+An interface-only module (an `.mli` with no `.ml`) is not a unit this
+release lints: when its `.cmti` records the digest of the bytes on disk it
+is neither judged nor skipped — no row, like a companion interface — and
+`--list-units` lists it as `intf`; a stale or missing `.cmti` is a skip
+like any other.
 `Unit.t` has no other constructor: a typed finding on unverified code is
 unrepresentable.
 

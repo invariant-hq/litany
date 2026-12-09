@@ -26,20 +26,16 @@ pinned at the first release — dev until then).
 
 The default check runs the launch catalog over every admitted unit and
 prints the report — findings first (this fixture has none), then what was
-not judged, by cause, then one summary line. Exit 0 needs every selected
-rule to judge every unit: here the interface-only gamma.mli has no cmt to
-admit, so the run is not clean — exit 1. (The walk names no stanza kinds,
-but every artifact sits in dune's object directory, which names them: no
+not judged, by cause, then one summary line. A clean run exits 0: every
+selected rule judged every unit. The interface-only gamma.mli is no unit
+yet — no cmt to lint — and with its cmti fresh it is neither judged nor
+skipped, like any other interface. (The walk names no stanza kinds, but
+every artifact sits in dune's object directory, which names them: no
 kind-gated rule is withheld.) Rule findings are exercised by
 test/rules/check.t.
 
   $ litany check --cmt-root .
-  File "gamma.mli", line 1:
-  Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
-    Hint: build the project, then check again
-  
-  26 rules selected · 3 of 4 units judged · 0 findings · 1 not judged (missing-artifact 1) · 1 facts-only
-  [1]
+  28 rules selected · 3 of 3 units judged · 0 findings · 1 facts-only
 
 A plain check is read-only (pinned by bytes): the workspace
 after it is identical to the copy taken before. The result cache under
@@ -53,10 +49,9 @@ The M2 admission listing lives behind --list-units.
   unit alpha.ml (direct)
   unit beta.ml (direct)
   unit fix_cli.ml-gen (direct, generated: path ends in .ml-gen)
-  skip gamma.mli (missing artifact — no cmt to admit for this unit)
-  summary: 4 entries, 3 admitted, 1 skipped (missing-artifact 1)
+  intf gamma.mli (interface only, not linted as a unit)
+  summary: 4 entries, 3 admitted, 1 interface-only, 0 skipped
   roster: none (project rules unavailable)
-  [1]
 
 Editing a source after the build makes its digest disagree with the one the
 compiler recorded: the unit is stale, named as not judged, and never
@@ -67,19 +62,15 @@ linted — in the run and in the listing alike, both exiting 1.
   File "beta.ml", line 1:
   Warning 0 [not-judged]: stale — the source changed since the compiler read it [stale]
     Hint: build, then check again
-    
-  File "gamma.mli", line 1:
-  Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
-    Hint: build the project, then check again
   
-  26 rules selected · 2 of 4 units judged · 0 findings · 2 not judged (stale 1, missing-artifact 1) · 1 facts-only
+  28 rules selected · 2 of 3 units judged · 0 findings · 1 not judged (stale 1) · 1 facts-only
   [1]
   $ litany check --cmt-root . --list-units
   unit alpha.ml (direct)
   skip beta.ml (stale — the source changed since the compiler read it)
   unit fix_cli.ml-gen (direct, generated: path ends in .ml-gen)
-  skip gamma.mli (missing artifact — no cmt to admit for this unit)
-  summary: 4 entries, 2 admitted, 2 skipped (stale 1, missing-artifact 1)
+  intf gamma.mli (interface only, not linted as a unit)
+  summary: 4 entries, 2 admitted, 1 interface-only, 1 skipped (stale 1)
   roster: none (project rules unavailable)
   [1]
 
@@ -92,9 +83,9 @@ toolchain, so it is masked here.
   unit alpha.ml (direct)
   skip beta.ml (stale — the source changed since the compiler read it)
   unit fix_cli.ml-gen (direct, generated: path ends in .ml-gen)
-  skip gamma.mli (missing artifact — no cmt to admit for this unit)
+  intf gamma.mli (interface only, not linted as a unit)
   skip junk.ml (built with magic "Caml1999T099"; this litany reads OCaml X.Y)
-  summary: 5 entries, 2 admitted, 3 skipped (stale 1, wrong-magic 1, missing-artifact 1)
+  summary: 5 entries, 2 admitted, 1 interface-only, 2 skipped (stale 1, wrong-magic 1)
   roster: none (project rules unavailable)
   $ litany check --cmt-root .
   File "beta.ml", line 1:
@@ -104,12 +95,8 @@ toolchain, so it is masked here.
   File "junk.ml", line 1:
   Warning 0 [not-judged]: built with magic "Caml1999T099"; this litany reads OCaml 5.5 [wrong-magic]
     Hint: install litany in the switch that built these artifacts
-    
-  File "gamma.mli", line 1:
-  Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
-    Hint: build the project, then check again
   
-  26 rules selected · 2 of 5 units judged · 0 findings · 3 not judged (stale 1, wrong-magic 1, missing-artifact 1) · 1 facts-only
+  28 rules selected · 2 of 4 units judged · 0 findings · 2 not judged (stale 1, wrong-magic 1) · 1 facts-only
   [1]
 
 An uncaught renderer failure is an internal error outside any rule: with
@@ -118,6 +105,20 @@ not run, never a silent 0.
 
   $ litany check --cmt-root . 1>&- 2>/dev/null
   [2]
+
+An interface-only module whose source changed since its cmti was written
+is not judged: its cmti is stale, and the page says so. (Without a cmti
+the walk finds no artifact and so no entry; a unit file naming the module
+without one gets a missing-artifact skip.)
+
+  $ printf '(* edited after the build *)\n' >> gamma.mli
+  $ litany check --cmt-root . --list-units | grep gamma
+  skip gamma.mli (stale — the source changed since the compiler read it)
+  $ litany check --cmt-root . > page; echo "exit=$?"
+  exit=1
+  $ grep -B1 gamma page
+  Warning 0 [not-judged]: 2 units: stale — the source changed since the compiler read it [stale]
+    beta.ml, gamma.mli
 
 A missing walk root is a refusal, not a listing.
 

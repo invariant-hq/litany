@@ -572,7 +572,14 @@ module Parallel = struct
 
   let check ~progress ~jobs ~cache ~rules ~catalog ~keep ~roster ~build_current
       =
-    let entries = Roster.entries roster in
+    (* Interface-only modules never reach a worker: they are no unit, the
+       assembly pass below admits or skips them itself (one cmti read each),
+       and every sharded entry keeps exactly one row. *)
+    let entries =
+      List.filter
+        (fun e -> not (Roster.Entry.interface_only e))
+        (Roster.entries roster)
+    in
     let jobs = min jobs (List.length entries) in
     if jobs < 2 then None
     else begin
@@ -704,42 +711,54 @@ let listing roster ~build_current ~build_failed ~rules ~keep =
       (Roster.entries roster)
   in
   let skips = Hashtbl.create 8 in
-  let admitted = ref 0 in
+  let admitted = ref 0 and interfaces = ref 0 in
   let unclean = ref build_failed in
+  let skip entry sk =
+    let key = skip_rank_slug sk in
+    Hashtbl.replace skips key
+      (1 + Option.value (Hashtbl.find_opt skips key) ~default:0);
+    if asked (Roster.Entry.source entry) then unclean := true;
+    Printf.printf "skip %s (%s)\n"
+      (Roster.Entry.source entry)
+      (Unit.Skip.message sk)
+  in
   List.iter
     (fun entry ->
-      match Unit.load ~resolver ~build_current entry with
-      | Ok u ->
-          incr admitted;
-          Printf.printf "unit %s (%s%s)\n" (Unit.path u)
-            (match Unit.Witness.kind (Unit.witness u) with
-            | Direct -> "direct"
-            | Derived -> "derived")
-            (* A unit the generated classifier reclassifies to
-               facts-only is named here, not just counted — the marker is
-               lexical and spoofable, so its consequence must be
-               traceable. *)
-            (match Unit.generated u with
-            | Some why -> ", generated: " ^ why
-            | None -> "")
-      | Error sk ->
-          let key = skip_rank_slug sk in
-          Hashtbl.replace skips key
-            (1 + Option.value (Hashtbl.find_opt skips key) ~default:0);
-          if asked (Roster.Entry.source entry) then unclean := true;
-          Printf.printf "skip %s (%s)\n"
+      match Unit.interface_only entry with
+      | Some (Ok ()) ->
+          incr interfaces;
+          Printf.printf "intf %s (interface only, not linted as a unit)\n"
             (Roster.Entry.source entry)
-            (Unit.Skip.message sk))
+      | Some (Error sk) -> skip entry sk
+      | None -> (
+          match Unit.load ~resolver ~build_current entry with
+          | Ok u ->
+              incr admitted;
+              Printf.printf "unit %s (%s%s)\n" (Unit.path u)
+                (match Unit.Witness.kind (Unit.witness u) with
+                | Direct -> "direct"
+                | Derived -> "derived")
+                (* A unit the generated classifier reclassifies to
+                   facts-only is named here, not just counted — the marker is
+                   lexical and spoofable, so its consequence must be
+                   traceable. *)
+                (match Unit.generated u with
+                | Some why -> ", generated: " ^ why
+                | None -> "")
+          | Error sk -> skip entry sk))
     entries;
   let total = List.length entries in
-  let skipped = total - !admitted in
+  let skipped = total - !admitted - !interfaces in
   let by_reason =
     List.map
       (fun ((_, slug), n) -> Printf.sprintf "%s %d" slug n)
       (List.sort compare (Hashtbl.fold (fun k n acc -> (k, n) :: acc) skips []))
   in
-  Printf.printf "summary: %d entries, %d admitted, %d skipped%s\n" total
-    !admitted skipped
+  Printf.printf "summary: %d entries, %d admitted, %s%d skipped%s\n" total
+    !admitted
+    (if !interfaces = 0 then ""
+     else Printf.sprintf "%d interface-only, " !interfaces)
+    skipped
     (if by_reason = [] then ""
      else Printf.sprintf " (%s)" (String.concat ", " by_reason));
   if build_failed then print_string "build: failed\n";

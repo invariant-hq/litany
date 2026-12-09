@@ -386,6 +386,37 @@ type t = {
    [cmt_initial_env], [cmt_uid_to_decl], the load path — is unreachable once
    [load] returns, so RSS stays bounded when the driver streams units. *)
 
+(* An interface-only module — an [.mli] source with no [.cmt] — is not a
+   unit this design lints yet: like a companion interface, it is neither
+   judged nor skipped, provided its [.cmti] records the digest of the bytes
+   on disk. A missing or stale [.cmti] stays a skip. *)
+let interface_only entry =
+  if not (Roster.Entry.interface_only entry) then None
+  else
+    let source = Roster.Entry.source entry in
+    Some
+      (match Roster.Entry.cmti entry with
+      | None -> Error Skip.Missing_artifact
+      | Some cmti_path -> (
+          match precheck_magic cmti_path with
+          | Error _ as e -> e
+          | Ok () -> (
+              match decode_cmt cmti_path with
+              | Error _ as e -> e
+              | Ok cmti -> (
+                  match cmti.cmt_annots with
+                  | Interface _ -> (
+                      match (cmti.cmt_source_digest, read_file source) with
+                      | _, None -> Error Skip.Missing_source
+                      | None, Some _ ->
+                          Error (Skip.Unreadable "no source digest recorded")
+                      | Some recorded, Some contents ->
+                          if Digest0.matches ~recorded contents then Ok ()
+                          else Error Skip.Stale)
+                  | Packed _ | Implementation _ | Partial_implementation _
+                  | Partial_interface _ ->
+                      Error Skip.Partial_or_packed))))
+
 let load ~resolver ~build_current entry =
   match Roster.Entry.cmt entry with
   | None -> Error Skip.Missing_artifact

@@ -199,6 +199,16 @@ val load :
     [cmt_declaration_dependencies], under the load-bearing filter documented at
     {!Naming.Scope}. *)
 
+val interface_only : Roster.Entry.t -> (unit, Skip.t) result option
+(** [interface_only e] is [None] unless [e] is an interface-only module
+    ({!Roster.Entry.interface_only}: an [.mli] source naming no [.cmt]). Such
+    a module is not a unit this release lints (the engine records no row for
+    it: neither judged nor skipped, like a companion interface) when its
+    [.cmti] exists and records the digest of the source's bytes —
+    [Some (Ok ())]. Otherwise it is the skip that names why: [Some (Error Skip.Missing_artifact)] without a [.cmti],
+    [Skip.Stale] when the digest disagrees, and the magic, decode and
+    missing-source skips as in {!load}. *)
+
 (** {1:queries Queries} *)
 
 val path : t -> string

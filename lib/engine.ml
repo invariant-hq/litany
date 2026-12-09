@@ -1506,7 +1506,7 @@ let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
   in
   (* One entry's whole pass, so the per-entry [progress] tick below fires
      once per entry on every path — replayed, analyzed, or skipped. *)
-  let pass entry =
+  let pass_unit entry =
     let path = Roster.Entry.source entry in
     let replayed =
       match unit_cache with
@@ -1586,6 +1586,15 @@ let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
                 uc.Unit_cache.store entry (Lazy.force bytes)
             | Some _ | None -> ());
             Option.iter (fun cap -> cap entry (Lazy.force bytes)) capture)
+  in
+  (* An interface-only module with a fresh cmti records no row: it is not a
+     unit yet, so neither judged nor skipped ([Unit.interface_only]). *)
+  let pass entry =
+    match Unit.interface_only entry with
+    | Some (Ok ()) -> ()
+    | Some (Error sk) ->
+        rows := (Roster.Entry.source entry, Report.Skip sk) :: !rows
+    | None -> pass_unit entry
   in
   List.iter
     (fun entry ->

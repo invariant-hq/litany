@@ -116,49 +116,30 @@ units are named and the exit is 1 (the measured 67%-foreign shared-store
 case; the admitted-units mix is pinned in check.t).
 
   $ litany check --cmt-root .
-  File "gamma.mli", line 1:
-  Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
-    Hint: build the project, then check again
-    
   Warning 0 [not-judged]: 2 units: stale — the source changed since the compiler read it [stale]
     alpha.ml, beta.ml
     Hint: build, then check again
   
-  26 rules selected · 1 of 4 units judged · 0 findings · 3 not judged (stale 2, missing-artifact 1) · 1 facts-only
+  28 rules selected · 1 of 3 units judged · 0 findings · 2 not judged (stale 2) · 1 facts-only
   [1]
 
-Edit it too and nothing is analyzed: a mixed-skip-kind roster — stale
-implementations beside the interface-only unit's missing cmt — is two
-causes, each with its remedy.
+Edit it too and nothing is analyzed: three stale implementations, one
+cause. (The interface-only gamma.mli is no unit; its cmti is fresh.)
 
   $ printf '(* edited after the build *)\n' >> fix_cli.ml-gen
   $ litany check --cmt-root . > page; echo "exit=$?"
   exit=1
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' page
-  File "gamma.mli", line 1:
-  Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
-    Hint: build the project, then check again
-    
   Warning 0 [not-judged]: 3 units: stale — the source changed since the compiler read it [stale]
     fix_cli.ml-gen, alpha.ml, beta.ml
     Hint: build, then check again
   
-  26 rules selected · 0 of 4 units judged · 0 findings · 4 not judged (stale 3, missing-artifact 1)
+  28 rules selected · 0 of 3 units judged · 0 findings · 3 not judged (stale 3)
 
-Drop the interface-only unit and the store is all-stale: one kind, one
-remedy.
+Drop the interface-only module and --list-units lists the three stale
+implementations, and exits 1.
 
   $ rm gamma.mli .fix_cli.objs/byte/fix_cli__Gamma.cmti
-  $ litany check --cmt-root . > page; echo "exit=$?"
-  exit=1
-  $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' page
-  Warning 0 [not-judged]: 3 units: stale — the source changed since the compiler read it [stale]
-    fix_cli.ml-gen, alpha.ml, beta.ml
-    Hint: build, then check again
-  
-  26 rules selected · 0 of 3 units judged · 0 findings · 3 not judged (stale 3)
-
---list-units says the same, and exits 1.
 
   $ litany check --cmt-root . --list-units
   skip alpha.ml (stale — the source changed since the compiler read it)

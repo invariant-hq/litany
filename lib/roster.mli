@@ -134,6 +134,11 @@ module Entry : sig
       names one: such an entry is silent to kind-gated rules, and a roster
       of only such entries withholds them. *)
 
+  val interface_only : t -> bool
+  (** [interface_only e] is [true] iff [e] is an interface-only module: its
+      source is an [.mli] and it names no [.cmt]. Admission decides whether
+      its [.cmti] is fresh ([Unit.interface_only]). *)
+
   val declared_kind : t -> kind option
   (** [declared_kind e] is the kind the adapter supplied, without
       derivation — what a unit file records. *)
