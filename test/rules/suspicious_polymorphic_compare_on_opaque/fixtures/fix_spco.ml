@@ -61,6 +61,14 @@ let n8 =
   let ( = ) = Spco_lib.IntSet.equal in
   s1 = s2
 
+(* A submodule re-exporting an outer instance: the alias target resolves
+   in the enclosing scope, under the same name (this used to hang the
+   resolver) and under another (this used to resolve to nothing). *)
+let a1 : Spco_alias.Sub.S.t = Spco_alias.Sub.S.empty
+let a2 : Spco_alias.Sub.T.t = Spco_alias.Sub.T.empty
+let p11 = a1 = a1 (* FIRE *)
+let p12 = a2 = a2 (* FIRE *)
+
 (* A foreign type merely spelled Hashtbl.t is its own identity
    (adversarial). *)
 let n9 = Spco_lib.fake = Spco_lib.fake

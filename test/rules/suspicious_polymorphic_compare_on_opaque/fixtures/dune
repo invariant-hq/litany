@@ -5,4 +5,4 @@
 (library
  (name fix_spco)
  (wrapped false)
- (modules fix_spco spco_lib))
+ (modules fix_spco spco_lib spco_alias))

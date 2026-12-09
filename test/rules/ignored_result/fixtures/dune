@@ -1,3 +1,4 @@
 (library
  (name fix_ir)
- (modules fix_ir))
+ (wrapped false)
+ (modules fix_ir ir_alias))

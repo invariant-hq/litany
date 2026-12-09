@@ -315,36 +315,71 @@ module Resolver = struct
         | _ -> None)
       sg
 
-  (* [ctx] is the signature the module type appeared in, used to resolve
-     local ([Pident]) module and module-type references, tagged with where
-     it came from. [Local] — the linted unit's own [str_type], where the
-     typechecker's ident stamps are live and [include] can leave several
-     same-named bindings, so [Pident] lookups must go by [Ident.same]; a
-     stamp miss is an honest opaque step, never a name-lookup
-     guess — a name hit there could only be a *different* binding than the
-     one the use site names. [Loaded] — a signature read from a cmi, where
-     item names are unique by construction (the compiler deduplicates on
-     write) and unmarshalled stamps need not relate to anything the use
-     site carries, so lookups go by name. Signatures found inside a tagged
-     signature inherit its tag; crossing into a persistent unit's cmi is
-     always [Loaded]. [descend_functor] descends into functor results only
-     when a canonical-name component continues into the body; path
-     resolution never does. Opaque steps ([Papply], [Pextra_ty], an
-     abstract module type, an undescended functor, a local head whose
-     target lives in an outer signature [ctx] does not carry) yield
-     [None]: the name matches nothing, per the mli.
+  (* [ctx] is the scope a module type appeared in: the signature that
+     holds it and every enclosing signature, innermost first, tagged with
+     where it came from. [Local] — the linted unit's own [str_type], where
+     the typechecker's ident stamps are live and [include] can leave
+     several same-named bindings. [Loaded] — a signature read from a cmi.
+     Signatures found inside a tagged signature inherit its tag and extend
+     its chain; crossing into a persistent unit's cmi starts a fresh
+     [Loaded] chain at that unit's signature.
+
+     A [Pident] module or module-type reference resolves by ident stamp,
+     innermost signature outward, and the target's own type is then read
+     in the scope of the signature that binds it. Never by name: a
+     signature may hold a same-named item that is not the referent —
+     [module Sub = struct module S = S end] re-exports the outer [S] under
+     its own name, and a by-name lookup in [Sub] finds [Sub.S] itself and
+     goes round forever; with [module T = S] it finds nothing and the
+     name silently matches nothing. Stamps are exact on both tags: in the
+     linted unit they are the typechecker's own, and a cmi is written with
+     binders and their references renamed together, so within one cmi a
+     reference and its binder share a stamp (references never cross cmis
+     through a non-persistent ident). A stamp miss — a functor parameter,
+     a binder outside the chain — is an honest opaque step, never a
+     name-lookup guess.
+
+     [descend_functor] descends into functor results only when a
+     canonical-name component continues into the body; path resolution
+     never does. Opaque steps ([Papply], [Pextra_ty], an abstract module
+     type, an undescended functor, an unbound local head) yield [None]: the
+     name matches nothing, per the mli.
 
      A [Pident] head is a compilation unit only when the ident is
      persistent: a local alias ([module Alias = Base] with [Base] a sibling
      module) records a non-persistent head, and reading a same-named
      foreign unit's cmi for it would resolve to a foreign identity —
-     different bytes than the typechecker read. *)
-  type ctx = Local of Types.signature | Loaded of Types.signature
+     different bytes than the typechecker read.
 
-  let ctx_sig = function Local sg | Loaded sg -> sg
+     Termination does not rest on the cmis being well formed: every
+     [Mty_alias] / [Mty_ident] expansion is recorded on the current
+     resolution stack ([seen], by physical identity of the node and of the
+     signature it is read in), and re-expanding one already on the stack
+     — a cycle, possible only across stale or inconsistent cmis once
+     lookups are scoped — is an opaque step. The signatures are finite and
+     read once, so every walk terminates. *)
+  type ctx = Local of Types.signature list | Loaded of Types.signature list
+
+  let chain = function Local c | Loaded c -> c
+  let ctx_sig ctx = match chain ctx with sg :: _ -> sg | [] -> []
 
   let in_ctx ctx sg =
-    match ctx with Local _ -> Local sg | Loaded _ -> Loaded sg
+    match ctx with Local c -> Local (sg :: c) | Loaded c -> Loaded (sg :: c)
+
+  let with_chain ctx c =
+    match ctx with Local _ -> Local c | Loaded _ -> Loaded c
+
+  (* The binder of [id], innermost enclosing signature outward, with the
+     scope its own type is read in. *)
+  let find_in_scope find id ctx =
+    let rec go = function
+      | [] -> None
+      | sg :: outer as c -> (
+          match find id sg with
+          | Some x -> Some (x, with_chain ctx c)
+          | None -> go outer)
+    in
+    go (chain ctx)
 
   (* Where a name lookup is forced by path shape ([Pdot] carries no
      ident), the search direction must still honor shadowing. Into a [Local] signature — an unascribed local
@@ -359,73 +394,77 @@ module Resolver = struct
       None sg
 
   let find_module_ctx name = function
-    | Loaded sg -> find_module name sg
-    | Local sg ->
+    | Loaded _ as ctx -> find_module name (ctx_sig ctx)
+    | Local _ as ctx ->
         last_match
           (function
             | Types.Sig_module (id, _, md, _, _)
               when String.equal (Ident.name id) name ->
                 Some md.Types.md_type
             | _ -> None)
-          sg
+          (ctx_sig ctx)
 
   let find_modtype_ctx name = function
-    | Loaded sg -> find_modtype name sg
-    | Local sg ->
+    | Loaded _ as ctx -> find_modtype name (ctx_sig ctx)
+    | Local _ as ctx ->
         last_match
           (function
             | Types.Sig_modtype (id, mtd, _)
               when String.equal (Ident.name id) name ->
                 Some mtd.Types.mtd_type
             | _ -> None)
-          sg
+          (ctx_sig ctx)
 
-  let rec signature_of_path t ~ctx path =
+  let rec signature_of_path t ~seen ~ctx path =
     match (path : Path.t) with
     | Pident id ->
         if Ident.persistent id then
-          Option.map (fun sg -> Loaded sg) (signature_of_unit t (Ident.name id))
+          Option.map
+            (fun sg -> Loaded [ sg ])
+            (signature_of_unit t (Ident.name id))
         else
-          let md =
-            match ctx with
-            | Local sg -> find_module_by_ident id sg
-            | Loaded sg -> find_module (Ident.name id) sg
-          in
-          Option.bind md (signature_of_mty t ~descend_functor:false ~ctx)
+          Option.bind (find_in_scope find_module_by_ident id ctx)
+            (fun (mty, ctx) ->
+              signature_of_mty t ~seen ~descend_functor:false ~ctx mty)
     | Pdot (prefix, name) -> (
-        match signature_of_path t ~ctx prefix with
+        match signature_of_path t ~seen ~ctx prefix with
         | None -> None
         | Some tagged ->
             Option.bind
               (find_module_ctx name tagged)
-              (signature_of_mty t ~descend_functor:false ~ctx:tagged))
+              (signature_of_mty t ~seen ~descend_functor:false ~ctx:tagged))
     | Papply _ | Pextra_ty _ -> None
 
-  and signature_of_mty t ~descend_functor ~ctx mty =
+  and signature_of_mty t ~seen ~descend_functor ~ctx mty =
     match (mty : Types.module_type) with
     | Mty_signature sg -> Some (in_ctx ctx sg)
-    | Mty_alias path -> signature_of_path t ~ctx path
+    | Mty_alias _ | Mty_ident _
+      when List.exists
+             (fun (m, sg) -> m == mty && sg == ctx_sig ctx)
+             seen ->
+        None
+    | Mty_alias path ->
+        let seen = (mty, ctx_sig ctx) :: seen in
+        signature_of_path t ~seen ~ctx path
     | Mty_ident path -> (
+        let seen = (mty, ctx_sig ctx) :: seen in
         let mtd =
           match (path : Path.t) with
-          | Pident id -> (
-              (* By stamp in the linted unit's own signature — the path
-                 carries the exact ident; a name hit there could only be a
-                 different binding (module-type namespace). Name lookup
-                 stays correct on [Loaded]. *)
-              match ctx with
-              | Local sg -> find_modtype_by_ident id sg
-              | Loaded sg -> find_modtype (Ident.name id) sg)
+          | Pident id -> find_in_scope find_modtype_by_ident id ctx
           | Pdot (prefix, name) ->
-              Option.bind (signature_of_path t ~ctx prefix) (fun tagged ->
-                  find_modtype_ctx name tagged)
+              Option.bind (signature_of_path t ~seen ~ctx prefix)
+                (fun tagged ->
+                  Option.map
+                    (fun m -> (m, tagged))
+                    (find_modtype_ctx name tagged))
           | Papply _ | Pextra_ty _ -> None
         in
         match mtd with
-        | Some (Some mty) -> signature_of_mty t ~descend_functor:false ~ctx mty
-        | Some None | None -> None)
+        | Some (Some mty, ctx) ->
+            signature_of_mty t ~seen ~descend_functor:false ~ctx mty
+        | Some (None, _) | None -> None)
     | Mty_functor (_, result) when descend_functor ->
-        signature_of_mty t ~descend_functor ~ctx result
+        signature_of_mty t ~seen ~descend_functor ~ctx result
     | Mty_functor _ -> None
 
   (* [find_leaf] is the namespace: [find_value] for the value walk,
@@ -438,23 +477,23 @@ module Resolver = struct
         | None -> []
         | Some root ->
             let leaf = Name.leaf_body n.Name.leaf in
-            let rec walk sg = function
+            let rec walk ctx = function
               | [] -> (
-                  match find_leaf leaf sg with
+                  match find_leaf leaf (ctx_sig ctx) with
                   | Some uid -> [ uid ]
                   | None -> [])
               | m :: rest -> (
-                  match find_module m sg with
+                  match find_module m (ctx_sig ctx) with
                   | None -> []
                   | Some mty -> (
                       match
-                        signature_of_mty t ~descend_functor:true
-                          ~ctx:(Loaded sg) mty
+                        signature_of_mty t ~seen:[] ~descend_functor:true ~ctx
+                          mty
                       with
                       | None -> []
-                      | Some tagged -> walk (ctx_sig tagged) rest))
+                      | Some tagged -> walk tagged rest))
             in
-            walk root inner)
+            walk (Loaded [ root ]) inner)
 
   let memoized tbl t n ~find_leaf =
     let key = Name.to_string n in
@@ -509,12 +548,12 @@ module Resolver = struct
       | Mty_alias (Pident id) when Ident.persistent id ->
           add_unit (Ident.name id)
       | Mty_alias p -> (
-          match signature_of_path t ~ctx p with
+          match signature_of_path t ~seen:[] ~ctx p with
           | None -> ()
           | Some tagged -> of_sig tagged)
       | Mty_functor (_, result) -> of_mty ~ctx result
       | Mty_signature _ | Mty_ident _ -> (
-          match signature_of_mty t ~descend_functor:false ~ctx mty with
+          match signature_of_mty t ~seen:[] ~descend_functor:false ~ctx mty with
           | None -> ()
           | Some tagged -> of_sig tagged)
     and of_sig tagged =
@@ -546,24 +585,24 @@ module Resolver = struct
         match signature_of_unit t unit_name with
         | None -> ([], [])
         | Some root ->
-            let rec descend sg = function
+            let rec descend ctx = function
               | [] -> assert false (* [inner] is non-empty *)
               | [ last ] -> (
-                  match find_module last sg with
+                  match find_module last (ctx_sig ctx) with
                   | None -> ([], [])
-                  | Some mty -> collect_module t ~ctx:(Loaded sg) mty)
+                  | Some mty -> collect_module t ~ctx mty)
               | m :: rest -> (
-                  match find_module m sg with
+                  match find_module m (ctx_sig ctx) with
                   | None -> ([], [])
                   | Some mty -> (
                       match
-                        signature_of_mty t ~descend_functor:true
-                          ~ctx:(Loaded sg) mty
+                        signature_of_mty t ~seen:[] ~descend_functor:true ~ctx
+                          mty
                       with
                       | None -> ([], [])
-                      | Some tagged -> descend (ctx_sig tagged) rest))
+                      | Some tagged -> descend tagged rest))
             in
-            descend root inner)
+            descend (Loaded [ root ]) inner)
 
   let resolve_module t (p : Module_path.t) =
     let key = Module_path.to_string p in
@@ -593,7 +632,8 @@ module Resolver = struct
   let type_uid_of_path t ~local path =
     match (path : Path.t) with
     | Path.Pdot (prefix, leaf) ->
-        Option.bind (signature_of_path t ~ctx:(Local local) prefix)
+        Option.bind
+          (signature_of_path t ~seen:[] ~ctx:(Local [ local ]) prefix)
           (fun tagged -> find_type leaf (ctx_sig tagged))
     | Path.Pident _ | Path.Papply _ | Path.Pextra_ty _ -> None
 end

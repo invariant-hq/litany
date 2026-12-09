@@ -67,3 +67,9 @@ let[@warning "-10"] loop_body () =
   for _i = 1 to 2 do
     make_option ()
   done
+
+(* Type heads through a submodule re-exporting an outer instance, under
+   the same name and under another: a set is neither result nor option.
+   The same-name head used to hang the type walk. *)
+let _ = Ir_alias.Sub.S.empty
+let _ = Ir_alias.Sub.T.empty

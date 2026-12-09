@@ -5,4 +5,5 @@
  (deps
   fixtures/fix_spco.ml
   fixtures/.fix_spco.objs/byte/fix_spco.cmt
-  fixtures/.fix_spco.objs/byte/spco_lib.cmi))
+  fixtures/.fix_spco.objs/byte/spco_lib.cmi
+  fixtures/.fix_spco.objs/byte/spco_alias.cmi))

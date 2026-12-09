@@ -118,5 +118,27 @@ let () =
             (Scope.matches_type sc (name "Stdlib.Set.Make.t") second);
           is_false ~msg:"the second M's use is NOT Stdlib.Hashtbl.t"
             (Scope.matches_type sc (name "Stdlib.Hashtbl.t") second));
+      test "an alias cycle is an opaque step, not a hang" (fun () ->
+          (* No compiler writes [module M = M] with the binder as its own
+             target, but stale or inconsistent cmis can close an alias
+             cycle; the walk must stop on it rather than go round. *)
+          let m = Ident.create_local "M" in
+          let md =
+            {
+              Types.md_type = Types.Mty_alias (Path.Pident m);
+              md_attributes = [];
+              md_loc = Location.none;
+              md_uid = Shape.Uid.internal_not_actually_unique;
+            }
+          in
+          let local =
+            [
+              Types.Sig_module
+                (m, Types.Mp_present, md, Types.Trec_not, Types.Exported);
+            ]
+          in
+          let head = Path.Pdot (Path.Pident m, "t") in
+          is_false ~msg:"the cyclic head resolves to nothing"
+            (Scope.matches_type (scope local) (name "Stdlib.Set.Make.t") head));
     ]
   |> exit
