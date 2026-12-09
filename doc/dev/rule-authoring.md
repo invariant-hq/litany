@@ -15,7 +15,7 @@ These conventions bind every rule:
 - **Name** in the house grammar: kebab-case, defect first — `needless-`,
   `suspicious-`, `redundant-`, `unsafe-`, `manual-`, `quadratic-`,
   `invalid-`, `restricted-`, or a bare defect noun in the
-  `trailing-whitespace` style. `restricted-` is reserved for rules whose
+  `dead-code` style. `restricted-` is reserved for rules whose
   defect is that a restricted thing was referenced or declared
   (`restricted-dependency`, `restricted-public-exception`) — a
   Restriction-group rule flagging a pattern keeps its defect-first name
@@ -23,11 +23,16 @@ These conventions bind every rule:
   is the rule's identity forever; a later rename keeps the old name as a
   tombstone alias.
 - **Group is policy.** `Correctness` renders as an error and is on by
-  default; `Suspicious` and `Perf` warn, on; `Style` and `Pedantic` warn,
-  off; `Restriction` warns, off, *and outside `all`* — house policy over
-  legitimate code, cherry-picked by exact name. Pick the group for what
-  the rule detects, not for how confident you are — confidence is what
-  the stability tier is for.
+  default; `Suspicious` and `Perf` warn, on; `Style` warns, off;
+  `Pedantic` and `Restriction` warn, off, *and outside `all`* —
+  `Restriction` is house policy over legitimate code, cherry-picked by
+  exact name. Pick the group by the definitions in `lib/rule.mli`
+  (`Rule.Group.t`, mirrored in `doc/manual/rules.md`) — for what the rule
+  detects, not for how confident you are; confidence is what the
+  stability tier is for. The `Style`/`Pedantic` line is the record:
+  `Style` rewrites are exact, ship a fix, and are taken when offered;
+  `Pedantic` findings are true but rarely acted on, or encode an
+  opinion.
 - **Every new rule ships `Nursery`**, off regardless of group, until a
   reviewed corpus record graduates it (lifecycle below).
 - **State the negatives in the spec, and give each one a fixture line.**
@@ -403,7 +408,8 @@ landed; state the limit in the rule doc if your rule is in this family.
 ### Letter-correct and worthless: actionability is the bar
 
 Two rules on record fired with zero false positives per spec and zero
-acceptable findings. `manual-case-guard`: 18 production hits on litany's
+acceptable findings (both retired in 2026-12; see the
+[graduation record](graduation-record.md#retirements)). `manual-case-guard`: 18 production hits on litany's
 own tree, 0 of 18 actionable — every `when`-guard rewrite duplicated a
 non-trivial pattern, re-evaluated an effectful condition, or tripled a
 3-way chain. `manual-format-quoting`: 0 of 57
@@ -430,7 +436,8 @@ fact.
 
 ### One site, many findings
 
-`quadratic-string-concat-chain` reported every interior node of a chain:
+`quadratic-string-concat-chain` (since retired) reported every interior
+node of a chain:
 a 9-segment concatenation produced 7 findings on one
 line. Report the outermost matching node
 only; that containment fix cut the rule's
@@ -451,9 +458,17 @@ Three recorded ways a rule reports nothing while measuring nothing:
 - **Gate silence.** Roster-kind-gated rules (`suspicious-exit-in-library`,
   `suspicious-print-debugging`) are structurally idle on every
   `--cmt-root` corpus, because the walk lane has no roster.
-- **Population absence.** Compiler warnings 10 and 39 are on by default,
-  so released code contains neither shape; the corresponding rules can
-  only ever fire on working trees.
+- **Population absence.** A shape a default-enabled compiler warning
+  reports — warning 10's discarded non-unit statement, warning 26's
+  unused `let` — rarely survives into released code, so a rule on that
+  shape fires mostly on working trees. The default-off warnings (27,
+  32–39, 41, 60, 66–70) give no such guarantee, and whether a project
+  enables them depends on its dune language version (see
+  [the compiler-warning boundary](#the-compiler-warning-boundary)): a
+  zero on a corpus built with dune's old strict set, or with
+  `-strict-sequence`, says nothing about a project on
+  `(lang dune >= 3.21)`. Split corpora by recorded flag set before
+  reading a zero.
 
 Before citing a zero as evidence of precision, verify it: grep the
 corpus for the raw shape, or bisect a probe compile until the shape is
@@ -477,7 +492,7 @@ The corpus-review method, as practiced:
 
 1. **Run the corpus lanes** (see
    [compiler-support.md](compiler-support.md)):
-   `--select all,restriction,nursery`, read-only over existing
+   `--select all,pedantic,restriction,nursery`, read-only over existing
    artifacts, per-project roots — store-mode
    walks over multi-project trees are engine evidence, not rule
    evidence. Run twice; require byte-identical output and body count
@@ -491,8 +506,9 @@ The corpus-review method, as practiced:
    correct on its spec but noisy on the corpus is marked as such, not
    miscounted as a false positive.
 4. **Judge would-act**, quoted: would the code's own maintainer take the
-   change? The verdict vocabulary is GRADUATE, HOLD with a named
-   narrowing, or DEMOTE.
+   change? The verdict vocabulary is GRADUATE, NARROW (a named narrowing,
+   then re-sweep), HOLD (a blocker with an exit condition), or RETIRE, as
+   defined in the [graduation record](graduation-record.md#verdict-vocabulary).
 5. **Trial the fixes** if the rule promises any: apply on a real tree;
    the result must reparse, compile, and survive a human diff review.
    The fix-application trial is what found the unsound-splice class.
@@ -510,6 +526,35 @@ from worth-shipping; marker reconciliation validated every suite while
 surfacing nothing new. A clean run is a hygiene signal, not graduation
 evidence — silence must not graduate a rule.
 
+**A rule with zero population is unproven.** A rule that has never fired
+outside its own fixtures — on any corpus in this review or in the record
+— has no evidence about its false positives either way: zero findings
+measure nothing, and three default rules carried a false-positive class
+nobody saw because nothing fired (the 2026-12 review). Such a rule:
+
+- is recorded as **unproven** in the graduation record, with the corpora
+  it was silent on;
+- graduates only after a **probe-based attack**: adversarial fixtures
+  built to break the contract — the near-miss shapes, the aliases and
+  shadowings, the semantically different look-alikes (same operator on
+  another type, a different evaluation order, a comment-only difference)
+  — each compiled, run, and kept as a named negative or a recorded
+  positive;
+- is **not counted when describing the default set's value**: "the
+  default set found N actionable findings on M corpora" counts rules
+  with population, and names the unproven ones separately. A silent rule
+  costs a user nothing, so unproven rules may stay on; they may not be
+  cited as value.
+
+**Retirement.** A RETIRE verdict removes the rule module, its fixtures,
+and its registration, and records the grounds in the graduation record's
+[Retirements](graduation-record.md#retirements) section, the manual's
+"Renames and retirements" table, and a CHANGES line. The name becomes
+unknown — configurations and attributes naming it get the unknown-rule
+error and should delete the entry — and is never reused. A rule folded
+into another is a rename, not a retirement: the survivor declares the
+old name in `renamed_from`.
+
 When a review narrows a rule, the narrowing lands as a fixture line with
 a comment stating the reason. The fixture is the rule's behavioral
 record.
@@ -522,6 +567,25 @@ not a convention: **a rule must be silent wherever a
 default-enabled compiler warning fires; a rule may duplicate a
 default-disabled warning only when its contract names the value-add**
 (fix, cross-unit reach, config-independence, declaration-site judgment).
+
+**Which warnings are "default-enabled" depends on the project's dune
+language.** Up to `(lang dune 3.20)` the dev profile compiled with dune's
+own strict set (`%{dune-warnings}`: most unused-code warnings as errors,
+plus `-strict-sequence`). From `(lang dune 3.21)` the dev profile uses
+the compiler's default set — dune's `doc/concepts/variables.rst`: "in
+version 3.21 of the Dune language the set of warnings used by the dev
+profile was reverted to the default one used by the compiler". The
+compiler's default (OCaml 5.5, `utils/warnings.ml`) is
+`+a-4-7-9-27-29-30-32..42-44-45-48-50-60-66..70-74`: 5, 10, and 26 are
+on; 27 (unused variable or handler binder), 32–39 (unused value, open,
+type, for-index, ancestor, constructor, extension, `rec`), 41, and 60
+are off, and so is `-strict-sequence`. The `.cmt` flags confirm it on
+the review corpora: a 3.21 and a 3.23 project record no `-w` strict set
+and no `-strict-sequence`; a 3.19 project records both. A project
+restores the old set with `(env (dev (flags :standard
+%{dune-warnings})))`. The boundary therefore reads against the
+compiler's default set — the one a new dune project gets — and a rule
+must not assume the unused-code warnings are on.
 
 The catalog already practices both halves. Every rule adjacent to an
 always-on warning is engineered to fire only where that warning is
@@ -538,9 +602,19 @@ through which anyone sees a judgment that is off in every mainstream
 default. A new rule near a warning's concern states its side of this
 boundary in its `~doc`, the way those four do.
 
-One standing caveat from the same review: if the compiler ever promotes
-warnings 39, 60, or 41 into dune's default set,
-`suspicious-rec-without-recursion` and
-`suspicious-ambiguous-constructors` lose most of their case and
-`suspicious-unused-module-binding` part of it — re-examine all three
-whenever the default warning set moves.
+The default set moved in 3.21, in the direction that widens these rules'
+population: `let rec` without recursion (39) is now reported by nobody
+but `suspicious-rec-without-recursion` in a default dune project (before,
+dune's dev profile made it an error), and
+`suspicious-sequence-ignored-value`'s shape type-checks only without
+`-strict-sequence`, so its
+population exists only on 3.21+ projects. The same move opened holes no
+rule covers: warning 27 no longer reports an unused named handler binder
+(`try f () with e -> default`). Do not re-implement warnings 27 and
+32–39 as rules — one line of `(flags)` restores the exact compiler
+analyses — unless the contract names a value-add beyond the warning
+(for the handler binder, the swallowed exception, not the unused
+variable). Re-examine `suspicious-rec-without-recursion`,
+`suspicious-ambiguous-constructors`, `suspicious-unused-module-binding`,
+`suspicious-sequence-ignored-value`, and `suspicious-catch-all-handler`
+whenever the compiler's or dune's default warning set moves again.
