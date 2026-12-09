@@ -12,11 +12,7 @@
  ; stays for the two project-rule support modules ([dead_code_solver],
  ; [project_facts]) whose interfaces deliberately speak raw [Shape.Uid.t]
  ; without the facade.
- (modules
-  :standard
-  \
-  stdlib_repr_53
-  stdlib_repr_54)
+ (modules :standard \ stdlib_repr_53 stdlib_repr_54)
  (libraries compiler-libs.common litany))
 
 ; Stdlib.Repr (OCaml 5.4) declares its own comparison externals, which the
