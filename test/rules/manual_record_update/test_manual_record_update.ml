@@ -36,6 +36,7 @@ let () =
               "copy the base with { r with z = ... }";
               "copy the base with { r with z = ... }";
               "copy the base with { M.default with z = ... }";
+              "this record rebuilds p field by field; it is p itself";
             ]
             messages);
     ]

@@ -49,7 +49,22 @@ let punned x y = { x; y; z = 15 }
 (* Already the remedy: the [with] extension refuses at the view. *)
 let remedy = { r with z = 15 }
 
+(* A phantom parameter that stays the same: the base itself. *)
+type 'a ph = { px : int; py : int }
+
+let same_phantom (p : [ `ro ] ph) : [ `ro ] ph = { px = p.px; py = p.py } (* FIRE *)
+
+(* Negative: the rebuild changes the phantom parameter — [= p] would not
+   type-check. *)
+let retag (p : [ `ro ] ph) : [ `rw ] ph = { px = p.px; py = p.py }
+
+(* Negative: the phantom is left free on each side ('a ph -> 'b ph) —
+   [= p] would narrow the inferred type. *)
+let free_phantom p = { px = p.px; py = p.py }
+
 (* Keep every declaration used. *)
 let sum =
   clone.z + update.z + cross.z + from_m.z + below.z + widened.h + through_call.z
   + (copy_mutable { a = 1; b = 2 }).b + (punned 1 2).z + remedy.z + f0.g
+  + (same_phantom { px = 1; py = 2 }).px + (retag { px = 1; py = 2 }).px
+  + (free_phantom { px = 1; py = 2 }).px
