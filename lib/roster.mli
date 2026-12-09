@@ -139,8 +139,9 @@ val v : ?complete:bool -> ?cmi_dirs:string list -> Entry.t list -> t
       file claiming the same) may pass [true].
     - [cmi_dirs] are the directories the resolver searches for [.cmi] files of
       workspace libraries and installed dependencies, in search order. Defaults
-      to [[]]. The driver appends the toolchain's standard library directory;
-      adapters never include it. *)
+      to [[]]. The driver appends the toolchain's standard library directory
+      and its distribution-library subdirectories
+      ({!Naming.Resolver.toolchain_dirs}); adapters never include them. *)
 
 val entries : t -> Entry.t list
 (** [entries r] is [r]'s entries, in the order given to {!v}. *)

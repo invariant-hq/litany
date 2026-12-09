@@ -169,11 +169,17 @@ module Resolver : sig
   type t
   (** The type for resolvers. *)
 
+  val toolchain_dirs : string list
+  (** [toolchain_dirs] is the toolchain's standard library directory followed
+      by the compiler distribution's library subdirectories of it ([unix],
+      [str], [threads], [dynlink], [runtime_events]; [compiler-libs] is
+      excluded), the [+dir] search dirs a build names per stanza. Absent
+      directories are harmless: lookups test each candidate file. *)
+
   val create : cmi_dirs:string list -> t
   (** [create ~cmi_dirs] is a resolver searching [cmi_dirs], in order, for cmi
       files named [uncapitalize(unit) ^ ".cmi"]. [cmi_dirs] is the roster's
-      [Roster.cmi_dirs] with the toolchain's standard library directory appended
-      by the driver; recorded artifact paths ([cmt_builddir] and kin) are never
+      [Roster.cmi_dirs] with {!toolchain_dirs} appended by the driver; recorded artifact paths ([cmt_builddir] and kin) are never
       consulted. Creation performs no IO. *)
 
   val resolve : t -> Name.t -> Shape.Uid.t list

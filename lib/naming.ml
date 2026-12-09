@@ -206,6 +206,23 @@ module Resolver = struct
 
   let read_failures t = List.rev t.failed_reads
 
+  (* The toolchain's own search dirs: the standard library, then the
+     libraries the compiler distribution installs in [+dir] subdirectories
+     of it since OCaml 5.0 ([unix], [str], [threads], [dynlink],
+     [runtime_events]). A build system names them per stanza
+     ([-I +unix]); a roster that does not carry them — the walk lane, a
+     workspace without a package store, the in-build lane — would leave
+     every name into those libraries unresolved, a silent match-nothing.
+     [compiler-libs] is left out on purpose: its units carry generic names
+     ([Path], [Types], [Location]) that would stand in for a same-named
+     unit missing from the search path. Listing an absent directory costs
+     nothing: [find_cmi] tests each candidate file. *)
+  let toolchain_dirs =
+    Config.standard_library
+    :: List.map
+         (Filename.concat Config.standard_library)
+         [ "unix"; "str"; "threads"; "dynlink"; "runtime_events" ]
+
   let find_cmi t unit_name =
     let file = String.uncapitalize_ascii unit_name ^ ".cmi" in
     List.find_map

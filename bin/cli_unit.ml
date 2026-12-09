@@ -16,7 +16,7 @@ let analyze ~cmt ~source =
   let entry = Litany.Roster.Entry.v ~source ~cmt () in
   let resolver =
     Litany.Naming.Resolver.create
-      ~cmi_dirs:[ Filename.dirname cmt; Config.standard_library ]
+      ~cmi_dirs:(Filename.dirname cmt :: Litany.Naming.Resolver.toolchain_dirs)
   in
   (* Build currency for Derived witnesses: inside dune the [%{cmt:...}]
      dependency edge is dune's own freshness guarantee (the loader's

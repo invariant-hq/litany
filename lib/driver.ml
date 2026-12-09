@@ -365,7 +365,8 @@ module Parallel = struct
   let run_shard ~progress ~cache ~rules ~catalog ~build_current ~cmi_dirs
       entries =
     let resolver =
-      Naming.Resolver.create ~cmi_dirs:(cmi_dirs @ [ Config.standard_library ])
+      Naming.Resolver.create
+        ~cmi_dirs:(cmi_dirs @ Naming.Resolver.toolchain_dirs)
     in
     let roster = Roster.v ~complete:false ~cmi_dirs entries in
     let snapshots = Hashtbl.create 32 in
@@ -678,7 +679,7 @@ end
 
 let resolver_of roster =
   Naming.Resolver.create
-    ~cmi_dirs:(Roster.cmi_dirs roster @ [ Config.standard_library ])
+    ~cmi_dirs:(Roster.cmi_dirs roster @ Naming.Resolver.toolchain_dirs)
 
 (* The by-reason grouping key: [Unit.Skip]'s machine slug, sorted by
    its declaration-order rank — the same key the renderer's summary uses. *)
