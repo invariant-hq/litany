@@ -124,3 +124,11 @@
   fixture/beta.ml
   fixture/beta.mli
   fixture/gamma.mli))
+
+; RFC 0002 step 2: each unit carries its load path — the import filter,
+; per-unit resolution, and the cache's interface reads, over real nested
+; dune builds.
+
+(cram
+ (applies_to world)
+ (deps %{bin:litany} ../vendor_ocamlc_loc/parse.exe))
