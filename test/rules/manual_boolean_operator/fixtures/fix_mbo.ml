@@ -91,3 +91,36 @@ let n11 c = if c then true else raise Not_found
 let cor02 c t =
   let ( || ) a _ = a in
   if c then true (* FIRE *) else t || false
+
+(* A negated cell folds into a condition that already negates: never
+   [not (not c)], and [a = b] for [not (a <> b)], [a == b] for
+   [not (a != b)] — the same functions, nan included. The assertions
+   below run on this file and on the unsafe golden. *)
+let p10 c t = if not c then false else t (* FIRE *)
+let p11 a b t = if a <> b then t else true (* FIRE *)
+let p12 (a : float) b t = if a <> b then t else true (* FIRE *)
+let p13 a b t = if a != b then false else t (* FIRE *)
+
+let () =
+  let bools = [ true; false ] in
+  let floats = [ (nan, nan); (1., 1.); (0., -0.); (1., 2.); (nan, 1.) ] in
+  List.iter
+    (fun t ->
+      List.iter (fun c -> assert (p10 c t = (c && t))) bools;
+      List.iter
+        (fun (a, b) ->
+          assert (p11 a b t = (a = b || t));
+          assert (p12 a b t = (a = b || t)))
+        floats;
+      let r = ref 0 in
+      List.iter
+        (fun (a, b) -> assert (p13 a b t = (a == b && t)))
+        [ (r, r); (r, ref 0) ])
+    bools
+
+(* negative: a diverging arm is control flow, not an operand —
+   [not (x >= 15) || failwith "broken"] reads as a boolean it is not. *)
+let n12 x = if x >= 15 then failwith "broken" else true
+let n13 c = if c then invalid_arg "c" else false
+let n14 c = if c then true else exit 1
+let n15 c = if c then assert false else true

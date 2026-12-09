@@ -23,8 +23,9 @@ Fires when the condition is not itself a boolean literal (that is
 suspicious-literal-condition's finding), exactly one branch is a
 boolean literal by predefined-constructor identity, and the surviving
 branch is an operand. A surviving branch that is control flow — an
-`if`, a `match` or `try`, a `let` of any kind, a sequence, or a
-`raise` — does not fire, and neither does an `if` that is itself the
+`if`, a `match` or `try`, a `let` of any kind, a sequence, or an arm
+that diverges (`raise`, `failwith`, `invalid_arg`, `exit`,
+`assert false`) — does not fire, and neither does an `if` that is itself the
 `else` branch of another `if`: both are the else-if ladder
 (`if i = n then true else if s.[i] = ' ' then false else scan (i + 1)`),
 where the rewrite folds an arm into an operand or respells one rung and
@@ -39,7 +40,11 @@ the operator rewrite is a side-grade that folds match-, let-, and
 multi-line arms into `||`/`&&` operands. Style, off by default: this is
 a house idiom, not a defect. The fix performs the table's rewrite from
 the condition's and surviving branch's source, parenthesizing
-non-atomic operands; every cell writes `not`, `&&`, or `||` — spellings
+non-atomic operands. A negated cell folds the negation into a condition
+that already has one: `not x` gives `x`, never `not (not x)`, and
+`a <> b` gives `a = b` (`a != b` gives `a == b`), the same function on
+every pair, `nan` included. Every cell writes `not`, `&&`, `||`, `=`
+or `==` — spellings
 that resolve in the fix site's scope, which the rule never checked — so
 all fixes are unsafe, applied only under `--fix --unsafe`. The replacement is an infix expression, and an
 `if` may legally sit unparenthesized as the right operand of an infix
@@ -109,27 +114,67 @@ let replacement u (e : Typedtree.expression) text =
     "(" ^ text ^ ")"
   else Unit.delimited u e text
 
-(* A raise in the surviving branch: [c || raise E] is control flow
-   spelled as an operand. *)
-let raises = Pat.(apply (ident "Stdlib.raise") (__ ^:: nil))
-
-let raises_notrace = Pat.(apply (ident "Stdlib.raise_notrace") (__ ^:: nil))
+(* A call that never returns in the surviving branch: [c || failwith
+   "broken"] is control flow spelled as an operand. *)
+let diverges =
+  Pat.(
+    apply
+      (idents
+         [
+           "Stdlib.raise";
+           "Stdlib.raise_notrace";
+           "Stdlib.failwith";
+           "Stdlib.invalid_arg";
+           "Stdlib.exit";
+         ])
+      (__ ^:: nil))
 
 (* [compound u b] is [true] when the surviving branch [b] is control flow
    rather than an operand: another [if] (the else-if ladder), a [match]
-   or [try], a [let] of any kind, a sequence, or a [raise]. Folding such
-   an arm into [||]/[&&] is the side-grade the page describes, so those
-   sightings do not fire. *)
+   or [try], a [let] of any kind, a sequence, or an arm that diverges
+   ([raise], [failwith], [invalid_arg], [exit], [assert false] — the
+   only [assert] that can be a [bool]). Folding such an arm into
+   [||]/[&&] is the side-grade the page describes, so those sightings do
+   not fire. *)
 let compound u (b : Typedtree.expression) =
   match b.exp_desc with
   | Typedtree.Texp_ifthenelse _ | Typedtree.Texp_match _
   | Typedtree.Texp_try _ | Typedtree.Texp_let _ | Typedtree.Texp_letop _
   | Typedtree.Texp_struct_item _ (* let module / exception / open *)
-  | Typedtree.Texp_sequence _ ->
+  | Typedtree.Texp_sequence _ | Typedtree.Texp_assert _ ->
       true
-  | _ ->
-      Pat.run raises u b (fun _ -> ()) <> None
-      || Pat.run raises_notrace u b (fun _ -> ()) <> None
+  | _ -> Pat.run diverges u b (fun _ -> ()) <> None
+
+let negated = Pat.(apply (ident "Stdlib.not") (__ ^:: nil))
+
+(* The two inequalities whose negation is another stdlib operator on
+   the same operands: [not (a <> b)] is [a = b] and [not (a != b)] is
+   [a == b] — the same functions, [nan] included ([<>] and [=] answer
+   opposite on every pair). The orderings are not: [not (x < y)] holds
+   for a [nan] where [x >= y] does not. *)
+let unequal =
+  [
+    (Pat.(apply (ident "Stdlib.(<>)") (__ ^:: __ ^:: nil)), " = ");
+    (Pat.(apply (ident "Stdlib.(!=)") (__ ^:: __ ^:: nil)), " == ");
+  ]
+
+(* [negation u c] is the source of [not c] with the negation folded in —
+   [x] for [not x], the complementary operator for an inequality — and
+   [not c] otherwise. *)
+let negation u c =
+  match Pat.run negated u c Fun.id with
+  | Some x -> Unit.splice u x
+  | None -> (
+      match
+        List.find_map
+          (fun (p, eq) -> Pat.run p u c (fun a b -> (a, eq, b)))
+          unequal
+      with
+      | Some (a, eq, b) -> (
+          match (Unit.splice u a, Unit.splice u b) with
+          | Some a, Some b -> Some (a ^ eq ^ b)
+          | None, _ | _, None -> None)
+      | None -> Option.map (fun c -> "not " ^ c) (Unit.splice u c))
 
 (* [else_rung u target] is [true] iff [target] is the [else] branch of an
    enclosing [if] — a rung of an else-if ladder, whose operator rewrite
@@ -180,38 +225,43 @@ let rule =
                 ( "if c then true else e is longhand for c || e",
                   "combine with ||",
                   els,
-                  fun c b -> c ^ " || " ^ b )
+                  false,
+                  " || " )
           | Some false, None ->
               Some
                 ( "if c then false else e is longhand for not c && e",
                   "combine with &&",
                   els,
-                  fun c b -> "not " ^ c ^ " && " ^ b )
+                  true,
+                  " && " )
           | None, Some true ->
               Some
                 ( "if c then e else true is longhand for not c || e",
                   "combine with ||",
                   t,
-                  fun c b -> "not " ^ c ^ " || " ^ b )
+                  true,
+                  " || " )
           | None, Some false ->
               Some
                 ( "if c then e else false is longhand for c && e",
                   "combine with &&",
                   t,
-                  fun c b -> c ^ " && " ^ b )
+                  false,
+                  " && " )
           | Some _, Some _ | None, None -> None
         in
         match found with
         | None -> []
-        | Some (_, _, branch, _) when compound u branch || else_rung u e ->
+        | Some (_, _, branch, _, _) when compound u branch || else_rung u e ->
             []
-        | Some (m, title, branch, rewrite) ->
+        | Some (m, title, branch, negate, op) ->
+            let cond = if negate then negation u c else Unit.splice u c in
             let fix =
-              match (Unit.splice u c, Unit.splice u branch) with
+              match (cond, Unit.splice u branch) with
               | Some c, Some b ->
                   Some
                     (Fix.unsafe_replace e.exp_loc
-                       (replacement u e (rewrite c b))
+                       (replacement u e (c ^ op ^ b))
                        ~title)
               | None, _ | _, None -> None
             in

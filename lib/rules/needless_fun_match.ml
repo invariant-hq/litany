@@ -26,9 +26,12 @@ that are only part of the body, and matches with `exception` cases
 (`function` cannot carry them) deliberately do not fire. Neither does a
 scrutinee carrying an explicit type constraint or coercion —
 `fun mty -> match (mty : Types.module_type) with …`,
-`fun c -> match (c :> caught) with …` — where the annotation is
-load-bearing (constructor disambiguation, a widened row) and the
-`function` rewrite has nowhere to put it. No automatic fix.
+`fun c -> match (c :> caught) with …` — or a final parameter carrying
+one, `fun (x : M.t) -> match x with A -> … | B -> …`, where the
+annotation is load-bearing (constructor disambiguation, a widened row)
+and the `function` rewrite has nowhere to put it: on OCaml 5.5,
+`function A -> … | B -> …` there is `Unbound constructor A`. No
+automatic fix.
 
 References: zanuda `propose_function`.|}
     ()
@@ -39,7 +42,8 @@ let message =
 (* The final parameter's ident, the body (for anchoring when the merged
    `let f x = match …` sugar leaves the function expression ghost), the
    scrutinee's path, and the cases. *)
-let shape = Pat.(fun_body (last (param pvar)) (as__ (match_ (as__ var) __)))
+let shape =
+  Pat.(fun_body (last (param (as__ pvar))) (as__ (match_ (as__ var) __)))
 
 (* An explicit constraint or coercion on the scrutinee is load-bearing —
    `function` has nowhere to carry it, and a coerced scrutinee is not the
@@ -51,6 +55,14 @@ let constrained (e : Typedtree.expression) =
       | _ -> false)
     e.exp_extra
 
+(* The same for the final parameter: [fun (x : M.t) -> match x with A ->
+   …] needs the annotation to resolve [A], and [function A -> …] does
+   not compile. *)
+let annotated (p : Typedtree.pattern) =
+  List.exists
+    (function Typedtree.Tpat_constraint _, _, _ -> true | _ -> false)
+    p.pat_extra
+
 (* Every case must be a plain value case — `function` cannot carry an
    `exception` arm, even one the match-on-a-variable can never take. *)
 let value_case = Pat.(case (pvalue drop) drop drop)
@@ -58,14 +70,15 @@ let value_case = Pat.(case (pvalue drop) drop drop)
 let rule =
   Rule.expr meta @@ fun u e ->
   match
-    Pat.run shape u e (fun p body scrut_e scrut cases ->
-        (p, body, scrut_e, scrut, cases))
+    Pat.run shape u e (fun param p body scrut_e scrut cases ->
+        (param, p, body, scrut_e, scrut, cases))
   with
   | None -> []
-  | Some (p, (body : Typedtree.expression), scrut_e, scrut, cases) ->
+  | Some (param, p, (body : Typedtree.expression), scrut_e, scrut, cases) ->
       let plain c = Pat.run value_case u c true = Some true in
       if
         Path.same scrut (Path.Pident p)
+        && (not (annotated param))
         && (not (constrained scrut_e))
         && List.for_all plain cases
         && not (List.exists (Pat.case_occurs p) cases)

@@ -147,6 +147,26 @@ let rec unlabeled_prefix n ty =
   | Types.Tarrow (Asttypes.Nolabel, _, ret, _) -> unlabeled_prefix (n - 1) ret
   | _ -> false
 
+(* [spelling callee path] is the callee as the author wrote it, from its
+   longident — the resolved path names the declaration, which may be a
+   spelling nobody wrote ([Litany__.Span.compare] for [Span.compare]).
+   A value longident carries no functor application (the grammar has
+   none), so [Longident.flatten] cannot fail on it. *)
+let spelling (callee : Typedtree.expression) path =
+  match callee.exp_desc with
+  | Typedtree.Texp_ident (_, lid, _) -> (
+      match List.rev (Longident.flatten lid.txt) with
+      | last :: rest
+        when last <> ""
+             && not
+                  (match last.[0] with
+                  | 'a' .. 'z' | 'A' .. 'Z' | '_' -> true
+                  | _ -> false) ->
+          (* an operator is written prefix in parentheses *)
+          String.concat "." (List.rev (("( " ^ last ^ " )") :: rest))
+      | names -> String.concat "." (List.rev names))
+  | _ -> Path.name path
+
 let rule =
   Rule.binding meta @@ fun u vb ->
   match Pat.run Pat.pvar u vb.Typedtree.vb_pat Fun.id with
@@ -181,6 +201,6 @@ let rule =
                   (Printf.sprintf
                      "this binding only forwards its arguments; it is \
                       eta-reducible to %s"
-                     (Path.name path));
+                     (spelling callee path));
               ]
           | Some _ | None -> []))

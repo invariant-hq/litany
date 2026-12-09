@@ -19,7 +19,8 @@ base itself.
     (* good *) { r with z = 15 }
 
 Fires once per extension-less record expression in which some identifier
-base has at least two fields copied verbatim — `l = b.l`, same label by
+base has at least two fields copied verbatim, and more copied fields than
+other fields — `l = b.l`, same label by
 declaration identity: equal name and the same record type, so the
 base necessarily has the constructed type and a cross-type rewrite —
 suggesting `{ b with … }` against a different record type — is
@@ -34,9 +35,10 @@ leaves it free, `'a t -> 'b t`): there the base would not type-check
 in its place, or would narrow the type, and the rule stays silent. A
 base that is not an identifier (`(get r).x`) never counts:
 re-evaluating it under `with` would change
-effects. A one-copy record does not fire — `{ b with ... }` would
-rewrite nearly the whole literal, a deliberate narrowing: one copied
-field is not evidence of an update idiom. No fix: the rewrite deletes
+effects. A one-copy record does not fire, nor one whose other fields
+are as many as its copies (`{ x = r.x; y = r.y; z = 0; w = 0 }`) —
+`{ b with ... }` would respell most of the literal, a deliberate
+narrowing: a rebuild that mostly overrides is not an update idiom. No fix: the rewrite deletes
 and reorders fields;
 the message shows the target form. Fields arrive in the record type's
 declaration order (the typedtree does not record source order), so
@@ -158,7 +160,7 @@ let rule =
   | Some fields -> (
       let sources = List.map (copy_base u) fields in
       match best_base sources with
-      | Some (base, base_ty, n) when n >= 2 ->
+      | Some (base, base_ty, n) when n >= 2 && n > List.length fields - n ->
           let b = Path.name base in
           if n = List.length fields then
             if

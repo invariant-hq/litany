@@ -27,8 +27,12 @@ different findings, owned elsewhere. Guards, exception arms,
 non-variable payload patterns (`Some (a, b)` — a recorded false
 negative), `None` arms returning anything but the predefined `None`
 (`Option.fold` territory), and user-defined option lookalikes
-deliberately do not fire. No fix: the rewrite restructures the whole
-expression into a lambda — the message shows the form.
+deliberately do not fire. When every tail of the `Some` arm — through
+`let`, sequences, `if` branches and `match` arms — is a `Some _`
+construction (`Some s -> let v = draw s in Some v`), the arm never
+yields `None` and the message names `Option.map` instead. No fix: the
+rewrite restructures the whole expression into a lambda — the message
+shows the form.
 
 References: OCaml 5.5 stdlib, `option.mli:42`: "[bind o f] is [f v] if [o]
 is [Some v] and [None] if [o] is [None]." Clippy `question_mark`.|}
@@ -36,6 +40,10 @@ is [Some v] and [None] if [o] is [None]." Clippy `question_mark`.|}
 
 let message =
   "manual match re-implements Option.bind — use Option.bind o (fun y -> …)"
+
+let map_message =
+  "manual match re-implements Option.map — every tail of the Some arm is Some \
+   _: use Option.map o (fun y -> …)"
 
 (* The two computation cases in either order; the function form captures
    its first case's pattern for the ghost-sugar anchor fallback (the
@@ -67,6 +75,19 @@ let fun_none_first =
 
 let some_construction = Pat.(esome drop)
 
+(* [all_tails p e] is [true] when [p] holds at every expression [e] can
+   return through: the body of a [let], the last of a sequence, both
+   branches of an [if], every arm of a [match]. Anything else is a tail
+   of its own. *)
+let rec all_tails p (e : Typedtree.expression) =
+  match e.exp_desc with
+  | Typedtree.Texp_let (_, _, body) | Typedtree.Texp_sequence (_, body) ->
+      all_tails p body
+  | Typedtree.Texp_ifthenelse (_, t, Some f) -> all_tails p t && all_tails p f
+  | Typedtree.Texp_match (_, cases, [], _) ->
+      List.for_all (fun (c : _ Typedtree.case) -> all_tails p c.c_rhs) cases
+  | _ -> p e
+
 (* The predefined [None] constructor expression, by option identity
    ([Pat.enone]) — a
    user lookalike has a different head type and refuses. *)
@@ -85,9 +106,17 @@ let rule =
     | Some _ as hit -> hit
     | None -> Pat.run match_none_first u e (fun n _y s -> (s, n))
   in
+  (* Every tail a [Some _]: the bind never yields [None] from the arm, so
+     it is a map written through a bind. *)
+  let message_for some_rhs =
+    if all_tails (fun t -> Pat.run some_construction u t () <> None) some_rhs
+    then map_message
+    else message
+  in
   match matched with
   | Some (some_rhs, none_rhs) ->
-      if bind_shape some_rhs none_rhs then [ Finding.v ~loc:e.exp_loc message ]
+      if bind_shape some_rhs none_rhs then
+        [ Finding.v ~loc:e.exp_loc (message_for some_rhs) ]
       else []
   | None -> (
       let matched =
@@ -103,5 +132,5 @@ let rule =
           let loc =
             if e.exp_loc.Location.loc_ghost then first.pat_loc else e.exp_loc
           in
-          [ Finding.v ~loc message ]
+          [ Finding.v ~loc (message_for some_rhs) ]
       | Some _ | None -> [])

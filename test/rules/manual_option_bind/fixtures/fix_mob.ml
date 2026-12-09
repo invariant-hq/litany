@@ -22,6 +22,27 @@ let p3 o = match (* FIRE *) o with None -> None | Some n -> validate n
 (* The function form. *)
 let step = function Some st -> advance st | None -> None (* FIRE *)
 
+(* Every tail of the Some arm is a Some _ construction: a map written
+   through a match, and the message names Option.map. *)
+let p4 o =
+  match (* FIRE *) o with
+  | None -> None
+  | Some st ->
+      let v = st + 1 in
+      print_int v;
+      Some v
+
+let p5 o =
+  match (* FIRE *) o with
+  | Some st -> if st > 0 then Some st else Some 0
+  | None -> None
+
+(* One tail is not a Some _: still Option.bind. *)
+let p6 o =
+  match (* FIRE *) o with
+  | Some st -> if st > 0 then Some st else validate st
+  | None -> None
+
 (* negative: the manual-option-map shape — the pinned partition. *)
 let n1 o = match o with Some y -> Some (y + 1) | None -> None
 

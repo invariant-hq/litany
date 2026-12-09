@@ -12,8 +12,8 @@ let source = "fixtures/fix_sgfe.ml"
 let cmt = "fixtures/.fix_sgfe.objs/byte/fix_sgfe.cmt"
 
 let message =
-  "float equality is bit-exact — compare within a margin, or write Float.equal \
-   (or annotate) if exact comparison is intended"
+  "float equality is bit-exact — compare within a margin, or annotate if exact \
+   comparison is intended (Float.equal differs: it holds for nan = nan)"
 
 let () =
   Windtrap.run "suspicious-general-float-equality"

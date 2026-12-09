@@ -27,6 +27,15 @@ let named = make_result ()
 let _named = make_option ()
 let () = ignore named
 
+(* A type-annotated wildcard names what it discards: the deliberate
+   spelling, like ignore. *)
+let _ : (int, string) result = make_result ()
+let (_ : int option) = make_option ()
+
+let annotated_local () =
+  let (_ : int option) = make_option () in
+  ()
+
 (* Unit and every other head type stay clean. *)
 let _ = print_newline ()
 let _ = 1 + 2

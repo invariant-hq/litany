@@ -60,3 +60,13 @@ let n9 (x : narrow) = match (x :> wide) with `A -> 1 | `B | `C -> 2
 
 (* the same shape without the constraint still fires *)
 let p5 x = match x with [] -> 1 | _ -> 2 (* FIRE *)
+
+(* negative: the final parameter carries the annotation — on OCaml 5.5
+   [function A -> 1 | B -> 2] is "Unbound constructor A": the annotation
+   is what resolves the constructors *)
+module M = struct
+  type t = A | B
+end
+
+let n10 (x : M.t) = match x with A -> 1 | B -> 2
+let n11 = fun (x : int list) -> match x with [] -> 1 | _ -> 2

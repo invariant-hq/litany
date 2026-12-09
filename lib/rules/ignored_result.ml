@@ -33,7 +33,9 @@ Fires on a wildcard binding (`let _ = e`, at any depth) whose bound
 expression's head type constructor is canonically `Stdlib.result` or
 `Stdlib.option`. The head is compared as inferred: an abbreviation such
 as `type t = int option` stays clean, as do same-spelling `result` or
-`option` types declared elsewhere. Named bindings (`let _x = …` included),
+`option` types declared elsewhere. A type-annotated wildcard
+(`let (_ : t option) = …`) names what it discards and is the deliberate
+spelling, like `ignore`. Named bindings (`let _x = …` included),
 unit and every other head type, `ignore e` (an application, not a
 binding), and discards that are not bindings — top-level expressions
 (`;; e`), and the sequence left-hand sides and loop bodies that compiler
@@ -46,10 +48,17 @@ References: merlint E107 "Discarded result"; sempatch `Discarded_result`
 
 let result_or_option = Pat.(typ "Stdlib.result" ||| typ "Stdlib.option")
 
+(* [let (_ : t option) = e] names the type it throws away: the
+   annotation is the deliberate discard, as [ignore] is. *)
+let annotated (p : Typedtree.pattern) =
+  List.exists
+    (function Typedtree.Tpat_constraint _, _, _ -> true | _ -> false)
+    p.pat_extra
+
 let rule =
   Rule.binding meta @@ fun u vb ->
   match vb.Typedtree.vb_pat.pat_desc with
-  | Typedtree.Tpat_any -> (
+  | Typedtree.Tpat_any when not (annotated vb.vb_pat) -> (
       match Pat.run result_or_option u vb.vb_expr.exp_type true with
       | Some true ->
           [

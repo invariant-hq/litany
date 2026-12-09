@@ -69,6 +69,21 @@
   `invalid-hashtable-key`, `manual-boolean-operator`,
   `eta-reducible-forwarding` and others drop their false positives (see
   each rule's page).
+- `suspicious-general-float-equality` exempts every float literal that
+  denotes its double exactly (`1.`, `0.5`, `-2.`), not only zero, and no
+  longer recommends `Float.equal`, which holds for `nan = nan`.
+  `needless-fun-match` skips an annotated final parameter, whose
+  `function` rewrite does not compile; `needless-mutually-recursive-types`
+  skips members on a forward reference (a top-down declaration);
+  `manual-record-update` fires only when copied fields outnumber the
+  others; `ignored-result` skips `let (_ : t) = …`;
+  `used-underscore-binding` skips `_UPPER` names.
+- `manual-boolean-operator`'s fix writes `c` for `not (not c)` and
+  `a = b` for `not (a <> b)`, and the rule no longer folds a diverging
+  arm (`failwith`, `invalid_arg`, `exit`, `assert false`) into `||`/`&&`.
+  `manual-option-bind` says `Option.map` when every tail of the `Some`
+  arm is a `Some _`; `eta-reducible-forwarding` names the callee as
+  written, not its resolved path (`Litany__.Span.compare`).
 
 # 1.0.0 (2026-08-21)
 

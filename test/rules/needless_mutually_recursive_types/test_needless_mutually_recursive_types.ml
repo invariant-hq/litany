@@ -47,7 +47,7 @@ let () =
             [
               whole "t1, t2 and t3";
               message "q3";
-              some "g1, g2, g3, g4, g7, g8 and g9";
+              some "g8 and g9";
               whole "na and nb";
               message "sc";
             ]

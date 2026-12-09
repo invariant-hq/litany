@@ -27,6 +27,27 @@ let n2 = x <> -0.0
 let n3 = x = 0.
 let n4 = x = 0x0p0
 
+(* A literal with no exact double, a fraction or an exponent away from
+   one, still fires. *)
+let p5 = x = 6371007.181 (* FIRE *)
+let p6 = x <> 1e-1 (* FIRE *)
+let p7 = x = 0.3333333333333333 (* FIRE *)
+
+(* Past the digits the exemption reads, the rule keeps firing. *)
+let p8 = x = 1234567890123456789. (* FIRE *)
+
+(* negative: every literal that denotes its double exactly is an anchor
+   like zero — integers, dyadic fractions, exponents, hexadecimal. *)
+let n14 = x = 1.
+let n15 = x <> -2.
+let n16 = x = 0.5
+let n17 = x = 0.25
+let n18 = x = 1e3
+let n19 = x = 1_000.0
+let n20 = x = 0x1p-3
+let n21 = x = 2.5e-1
+let n22 = x = 9007199254740992.
+
 (* negative: infinity carve-outs, both modules. *)
 let n5 = x = infinity
 let n6 = x <> Float.neg_infinity

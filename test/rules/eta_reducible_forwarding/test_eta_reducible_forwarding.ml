@@ -36,9 +36,13 @@ let () =
               is_true ~msg:"message carries the eta-reduction claim"
                 (String.starts_with ~prefix m))
             messages;
-          is_true ~msg:"the operator forward names Stdlib.+"
+          is_true ~msg:"the operator forward names ( + ) as written"
             (List.exists
-               (fun m -> m = prefix ^ "eta-reducible to Stdlib.+")
+               (fun m -> m = prefix ^ "eta-reducible to ( + )")
+               messages);
+          is_true ~msg:"an opened callee is named as written"
+            (List.exists
+               (fun m -> m = prefix ^ "eta-reducible to twice")
                messages));
     ]
   |> exit

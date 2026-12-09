@@ -22,8 +22,10 @@ Fires once per binding, at the declaration, when a variable or alias
 pattern binds a name beginning with exactly one underscore and the unit
 uses that declaration anywhere — bare, or qualified through a module
 path. The wildcard `_` binds nothing, names beginning with two
-underscores follow a different convention, and unused underscore
-bindings are the convention working as intended. A use through a
+underscores follow a different convention, a name whose underscore
+precedes an uppercase letter (`_PKG_CONFIG_PATH`) uses it only to make
+an uppercase name a legal variable, and unused underscore bindings are
+the convention working as intended. A use through a
 signature ascription carries the ascription's minted identity, not the
 declaration's, and stays clean.
 
@@ -47,10 +49,13 @@ this rule comes in to help)"; Elvis `no_used_ignored_variables`: it
 human readers".|}
     ()
 
+(* [_PKG_CONFIG_PATH]: an underscore that only makes an uppercase name a
+   legal variable, not a promise that it is unused. *)
 let declares_unused name =
   String.length name > 1
   && Char.equal name.[0] '_'
-  && not (Char.equal name.[1] '_')
+  && (not (Char.equal name.[1] '_'))
+  && not (name.[1] >= 'A' && name.[1] <= 'Z')
 
 let is_digit c = c >= '0' && c <= '9'
 

@@ -21,12 +21,19 @@ dependency structure is hidden.
                type t3 = C of t1
 
 Fires once per multi-declaration group that has a member mutually
-reachable with no sibling over the identity-resolved reference graph,
-at the first such member, the message naming every such member — each
-can stand as its own `type` item (type declarations are recursive by
-default, so even a self-recursive singleton extracts cleanly, unlike
-`let`). Members of a genuine cycle are never named, and a singleton
-group has no `and` to indict. Edges are by
+reachable with no sibling over the identity-resolved reference graph
+and on no forward reference — it references no later sibling, and no
+earlier sibling references it — at the first such member, the message
+naming every such member: each can be taken out of the chain as its
+own `type` item, the rest of the group kept in its order (type
+declarations are recursive by default, so even a self-recursive
+singleton extracts cleanly, unlike `let`). Members of a
+genuine cycle are never named, and a singleton group has no `and` to
+indict. Nor is a member on a forward reference: a top-down declaration
+(`type worker = { job : job option } and job = …`, the main type first
+and its helpers after `and`) is an order the author chose, and
+splitting it would need reordering it — 14 of 15 sampled findings
+before this exclusion were that shape. Edges are by
 declaration identity, so a same-named outer type never confuses the
 graph, and under `nonrec` no sibling edge can exist — every member of
 a multi-declaration `nonrec` group is named. No fix: splitting the
@@ -90,6 +97,19 @@ let rule =
               | _ -> ())
             (Pat.type_refs d))
         arr;
+      (* A forward edge — an earlier member referencing a later one — is
+         a top-down declaration, the main type first and its helpers
+         after [and]: a member on one cannot be split out where it
+         stands. Read before the closure, over direct references. *)
+      let forward i =
+        let found = ref false in
+        for j = 0 to n - 1 do
+          if (j > i && reach.(i).(j)) || (j < i && reach.(j).(i)) then
+            found := true
+        done;
+        !found
+      in
+      let forward = Array.init n forward in
       for k = 0 to n - 1 do
         for i = 0 to n - 1 do
           for j = 0 to n - 1 do
@@ -107,7 +127,9 @@ let rule =
       (* One finding per group, at the first extractable member's name:
          one [and] chain is one decision, however many members it
          carries. *)
-      let extractable = List.filteri (fun i _ -> not (mutual i)) ds in
+      let extractable =
+        List.filteri (fun i _ -> (not (mutual i)) && not forward.(i)) ds
+      in
       match extractable with
       | [] -> []
       | (first : Typedtree.type_declaration) :: _ ->

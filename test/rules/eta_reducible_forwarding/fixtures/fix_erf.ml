@@ -22,6 +22,16 @@ let xx p q r = my_add3 p q r (* FIRE *)
 (* An operator called prefix is a forward like any other. *)
 let my_plus x y = ( + ) x y (* FIRE *)
 
+(* The message names the callee as written: [Inner.twice] resolves
+   through the open, and the message says [twice]. *)
+module Inner = struct
+  let twice x = 2 * x
+end
+
+open Inner
+
+let doubled x = twice x (* FIRE *)
+
 (* negative: an operator applied infix names an operation, it does not
    forward a call. *)
 let my_add x y = x + y
@@ -82,5 +92,5 @@ let all () =
   wrapper 1 + xx 2 3 4 + my_add 5 6 + go 7 + partial 8 9 10 + good_wrapper 11
   + flipper 12 13 14 + labeled_wrapper 15 16 + opt_wrapper 17 + extra 18 19
   + forced 20 + self 21 + omitted 22 23 + my_plus 24 25 + int_id 26
-  + int_id2 27 + step_int 30
+  + int_id2 27 + step_int 30 + doubled 31
   + match widen narrow_a with `A -> 28 | `B -> 29

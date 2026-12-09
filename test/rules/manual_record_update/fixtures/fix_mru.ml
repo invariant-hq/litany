@@ -29,6 +29,12 @@ let from_m = { x = M.default.x; y = M.default.y; z = 0 } (* FIRE *)
 (* No base reaches two copies: the deliberate >= 2 narrowing. *)
 let below = { x = r.x; y = 1; z = r2.z }
 
+(* As many overrides as copies: mostly a new record, not an update. *)
+type q = { q1 : int; q2 : int; q3 : int; q4 : int }
+
+let q0 = { q1 = 1; q2 = 2; q3 = 3; q4 = 4 }
+let tie = { q1 = q0.q1; q2 = q0.q2; q3 = 0; q4 = 0 }
+
 (* Adversarial: same-named labels of a different type. Label identity
    refuses — t0.e and t1.e are different declarations, and a cross-type
    rewrite here would not typecheck. *)

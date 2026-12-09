@@ -38,6 +38,10 @@ let () =
               "if c then true else e is longhand for c || e";
               "if c then true else e is longhand for c || e";
               "if c then true else e is longhand for c || e";
+              "if c then false else e is longhand for not c && e";
+              "if c then e else true is longhand for not c || e";
+              "if c then e else true is longhand for not c || e";
+              "if c then false else e is longhand for not c && e";
             ]
             (List.map
                (fun (_, f) -> Litany.Finding.message f)

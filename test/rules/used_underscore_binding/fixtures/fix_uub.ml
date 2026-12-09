@@ -33,6 +33,11 @@ let uses_double = __internal + 1
 (* Unused underscore bindings are the convention working as intended. *)
 let _unused = 3
 
+(* An underscore before an uppercase letter only makes the name a legal
+   variable ([_PKG_CONFIG_PATH]): it promises nothing about use. *)
+let _PKG_CONFIG_PATH = "PKG_CONFIG_PATH"
+let uses_upper = _PKG_CONFIG_PATH ^ "="
+
 (* Ordinary names are ordinary. *)
 let ordinary = 5
 let uses_ordinary = ordinary + 1
