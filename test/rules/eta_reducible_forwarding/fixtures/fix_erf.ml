@@ -19,8 +19,30 @@ let wrapper x = my_id x (* FIRE *)
 (* Three parameters, in order. *)
 let xx p q r = my_add3 p q r (* FIRE *)
 
-(* An operator forward is still a forward. *)
-let my_add x y = x + y (* FIRE *)
+(* An operator called prefix is a forward like any other. *)
+let my_plus x y = ( + ) x y (* FIRE *)
+
+(* negative: an operator applied infix names an operation, it does not
+   forward a call. *)
+let my_add x y = x + y
+
+(* negative: an annotated parameter pins the type — [my_id] is
+   ['a -> 'a], the wrapper [int -> int]. *)
+let int_id (x : int) = my_id x
+
+(* Against a monomorphic callee the annotation cannot change the type:
+   [step] is [int -> int] already. *)
+let step_int (x : int) = step x (* FIRE *)
+
+(* negative: so does a constraint on the body. *)
+let int_id2 x : int = my_id x
+
+(* negative: and a coercion on an argument. *)
+type narrow = [ `A ]
+type wide = [ `A | `B ]
+
+let widen x = my_id (x :> wide)
+let narrow_a : narrow = `A
 
 (* rec with a distinct callee: the forwarding proof stands. *)
 let rec go x = step x (* FIRE *)
@@ -59,4 +81,6 @@ let omitted a b = labeled_add a b
 let all () =
   wrapper 1 + xx 2 3 4 + my_add 5 6 + go 7 + partial 8 9 10 + good_wrapper 11
   + flipper 12 13 14 + labeled_wrapper 15 16 + opt_wrapper 17 + extra 18 19
-  + forced 20 + self 21 + omitted 22 23
+  + forced 20 + self 21 + omitted 22 23 + my_plus 24 25 + int_id 26
+  + int_id2 27 + step_int 30
+  + match widen narrow_a with `A -> 28 | `B -> 29
