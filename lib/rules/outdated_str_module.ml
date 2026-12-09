@@ -9,10 +9,12 @@ let meta =
   Rule.meta ~name:"outdated-str-module" ~group:Rule.Style ~since:"1.0"
     ~fix:Rule.Never ~summary:"reference into the outdated Str module"
     ~doc:
-      {|`Str` funnels every match through one global state: each
-`Str.string_match` stores its groups in hidden cells that the next match —
-from any thread — silently overwrites, so `Str.matched_group` answers for
-whichever match ran last.
+      {|`Str` funnels every match through one hidden state per domain
+(`Domain.DLS` in `str.ml`): each `Str.string_match` stores its groups in
+a cell that the next match on the same domain — from another thread,
+another fiber, or a function the caller invoked in between — silently
+overwrites, so `Str.matched_group` answers for whichever match ran
+last.
 
     (* bad *)  Str.string_match (Str.regexp "a+") s 0
     (* good *) Re.execp (Re.compile Re.(rep1 (char 'a'))) s

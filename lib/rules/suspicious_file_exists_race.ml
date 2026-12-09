@@ -14,11 +14,19 @@ let meta =
 the world can change between them — a concurrent test run, an `at_exit`
 cleanup, a watch loop — so the guard buys nothing (the guarded
 operation can still raise) while adding a race window. The principled
-form performs the operation and matches its exception; the ops this
-rule watches each have a crisp one-errno rewrite (`ENOENT`/`EEXIST`).
+form performs the operation and matches only the one error the guard
+stood for (`ENOENT` for a removal, `EEXIST` for a creation), so every
+other failure — permission denied, a directory where a file was
+expected — still reaches the caller as it did under the guard. The
+`Unix` operations raise that errno as a constructor; the `Sys` ones
+raise one `Sys_error` string for every cause, so the faithful rewrite
+of a `Sys` call goes through its `Unix` counterpart (catching
+`Sys_error _` would swallow the permission errors the guarded code
+reports).
 
     (* bad *)  if Sys.file_exists path then Sys.remove path
-    (* good *) (try Sys.remove path with Sys_error _ -> ())
+    (* good *) (try Unix.unlink path
+                with Unix.Unix_error (Unix.ENOENT, _, _) -> ())
 
 Why restrict this? The race is real but widely tolerated: in
 single-process test cleanup it never fires, so a report there is

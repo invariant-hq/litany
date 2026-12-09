@@ -10,14 +10,24 @@ let meta =
     ~fix:Rule.Never ~summary:"recursive function that hand-rolls a list map"
     ~doc:
       {|A recursive function whose body is exactly the two-case list
-recursion `[] -> []` / `x :: xs -> E :: self … xs` re-implements
-`List.map (fun x -> E)`: more code, no TRMC, and a reader must
+recursion `[] -> []` / `x :: xs -> E :: self … xs` computes the same
+list as `List.map (fun x -> E)`: more code, no TRMC, and a reader must
 re-verify that the recursion is structural.
 
     (* bad *)  let rec map1 f = function
                  | [] -> []
                  | h :: tl -> f h :: map1 f tl
     (* good *) let map1 f = List.map f
+
+The two are not interchangeable when `E` has an effect. OCaml
+evaluates constructor arguments right to left, so `E :: self … xs`
+makes the recursive call first and runs `E` on the elements last to
+first; `List.map` runs it first to last. With `E` printing its element,
+the function above prints `321` on `[1; 2; 3]` where `List.map` prints
+`123`; with `E` raising, a different element's exception escapes. The
+rule does not check `E` for effects: before taking the rewrite, confirm
+that `E` is pure or that its effects do not depend on order (and if the
+right-to-left order was intended, keep the function and say so).
 
 Fires when the whole shape is proved: the binding is a variable, every
 parameter an unlabeled variable, the two cases guard-less with
@@ -26,12 +36,14 @@ recursion unchanged with the bound tail in the list position (any
 parameter position), and the head expression using neither the tail, the
 function itself, nor — in the match form — the scrutinized list
 parameter, which is rebound at every recursive call and so denotes a
-different list per iteration. Guarded or extra cases, alias patterns,
-heads that read the tail or the scrutinized list, arguments other than
-the bound tail, user-defined
+different list per iteration. Guarded or extra cases, alias patterns
+on the cons cell or the tail (an alias on the head is just another name
+for the element, and fires), heads that read the tail or the
+scrutinized list, arguments other than the bound tail, user-defined
 `(::)`/`[]` constructors, and same-named outer functions (identity, not
 spelling) deliberately do not fire. No fix: the rewrite restructures
-the whole binding; the message names the replacement.|}
+the whole binding, and it changes the order of `E`'s effects; the
+message names the replacement.|}
     ()
 
 let message = "manual list recursion hand-rolls List.map"
