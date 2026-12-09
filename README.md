@@ -134,7 +134,7 @@ eta-reducible-forwarding                  style        nursery  never      off  
 suspicious-lost-backtrace                 suspicious   stable   never      on   work between catching and re-raising can overwrite the backtrace
 suspicious-physical-equality              suspicious   stable   never      on   physical comparison with a non-immediate operand
 ...
-79 rules · 26 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 14 restriction (cherry-picked; outside all) · 14 nursery
+80 rules · 26 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 14 restriction (cherry-picked; outside all) · 15 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it

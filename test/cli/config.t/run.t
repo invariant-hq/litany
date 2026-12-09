@@ -160,7 +160,7 @@ configured policy the audit runs with no (rule ...) form:
   litany: rule "restricted-dependency" is selected but not configured; it reports nothing without a (rule restricted-dependency ...) form
   litany: rule "restricted-export-name" is selected but not configured; it reports nothing without a (rule restricted-export-name ...) form
   $ grep -oE "[0-9]+ rules selected" page
-  79 rules selected
+  80 rules selected
 
 A retired rule's name is an unknown name like any other: the config
 refuses with the usual error, and the entry should be deleted.

@@ -82,6 +82,7 @@ module Suspicious_transposable_arguments = Suspicious_transposable_arguments
 module Suspicious_unused_module_binding = Suspicious_unused_module_binding
 module Suspicious_variant_arity_tuple = Suspicious_variant_arity_tuple
 module Suspicious_wall_clock_elapsed = Suspicious_wall_clock_elapsed
+module Suspicious_write_only_ref = Suspicious_write_only_ref
 module Unsafe_obj_magic = Unsafe_obj_magic
 module Unsafe_obj_repr = Unsafe_obj_repr
 module Unsafe_partial_stdlib = Unsafe_partial_stdlib
@@ -164,6 +165,7 @@ let all =
     Suspicious_unused_module_binding.rule;
     Suspicious_variant_arity_tuple.rule;
     Suspicious_wall_clock_elapsed.rule;
+    Suspicious_write_only_ref.rule;
     Unsafe_obj_magic.rule;
     Unsafe_obj_repr.rule;
     Unsafe_partial_stdlib.rule;

@@ -18,6 +18,10 @@
   or an `unused-allow` audit `unknown rule "..."`); delete the entry.
 - `needless-identity-function`, folded into `manual-eta-lambda`, is now a
   tombstone alias of it instead of an unknown name.
+- New nursery rule `suspicious-write-only-ref`: a local `let r = ref c`
+  with a constant `c` whose every later occurrence is a write (`r := …`,
+  `incr r`, `decr r`) — typically a test flag set in a callback and never
+  asserted.
 
 # 1.0.0 (2026-08-21)
 
