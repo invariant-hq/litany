@@ -587,6 +587,55 @@ let contains_sub s sub ~anchor =
   in
   at anchor
 
+(* [inline_regions text] is the byte spans [(start, stop)] of [text]'s
+   committed ppx output: each runs from a [[@@deriving_inline] attribute to
+   the first end marker after it — [[@@@end]] or one of the spellings
+   ppxlib's code matcher also accepts. The code between is what the ppx
+   generates, checked in so the source builds without it; the ppx only
+   compares it against its own output, so a finding there is a finding
+   against the generator. An opener without an end marker spans nothing.
+   Lexical, like the generated-unit marker scan: a quoted marker pair in a
+   string literal classifies too. *)
+let inline_regions text =
+  let opener = "[@@deriving_inline"
+  and closers =
+    [
+      "[@@@end]";
+      "[@@@deriving.end]";
+      "[@@@inline.end]";
+      "[@@@ppxlib.inline.end]";
+    ]
+  in
+  let rec find sub i =
+    let n = String.length text and m = String.length sub in
+    if i + m > n then None
+    else
+      match String.index_from_opt text i sub.[0] with
+      | None -> None
+      | Some j ->
+          if j + m <= n && String.equal (String.sub text j m) sub then Some j
+          else find sub (j + 1)
+  in
+  let rec from i acc =
+    match find opener i with
+    | None -> List.rev acc
+    | Some start -> (
+        let stop =
+          List.fold_left
+            (fun best c ->
+              match find c start with
+              | Some j
+                when Option.fold ~none:true ~some:(fun (b, _) -> j < b) best ->
+                  Some (j, j + String.length c)
+              | _ -> best)
+            None closers
+        in
+        match stop with
+        | None -> List.rev acc
+        | Some (_, stop) -> from stop ((start, stop) :: acc))
+  in
+  if contains_sub text opener ~anchor:1 then from 0 [] else []
+
 (* {1 Suppression}
 
    The audit rules are engine-owned: no catalog rule may take their names,
@@ -990,6 +1039,26 @@ let analyze ~kinds ~suppress u =
             && Source.consistent isrc l.loc_end
             && l.loc_start.pos_cnum <= l.loc_end.pos_cnum )
   in
+  (* Committed ppx output (e): a finding starting inside a
+     [[@@deriving_inline] … [@@@end]] region of the file it anchors in is
+     dropped — that code is the generator's, regenerated on promotion. Only
+     consistent offsets are tested: they are the bytes the scan read. *)
+  let unit_regions = lazy (inline_regions text)
+  and intf_regions =
+    lazy
+      (match Unit.interface_source u with
+      | None -> []
+      | Some isrc -> inline_regions (Source.contents isrc))
+  in
+  let inline_generated ~lane cons (l : Location.t) =
+    cons
+    &&
+    let regions =
+      Lazy.force (match lane with Intf -> intf_regions | _ -> unit_regions)
+    in
+    let p = l.loc_start.pos_cnum in
+    List.exists (fun (start, stop) -> start <= p && p < stop) regions
+  in
   let seen = Hashtbl.create 32 in
   let kept = ref [] in
   let dropped = ref 0 in
@@ -1010,7 +1079,8 @@ let analyze ~kinds ~suppress u =
            on any position.) *)
         if
           loc.Location.loc_ghost || (not owned_here)
-          || not (corroborated ~typed cons loc)
+          || (not (corroborated ~typed cons loc))
+          || inline_generated ~lane cons loc
         then incr dropped
         else begin
           let fix =

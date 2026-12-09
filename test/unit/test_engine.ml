@@ -410,6 +410,17 @@ let emit_contract_tests =
           let rep = run ~rules:[ r ] [ entry_a () ] in
           equal shape_t [] (shape rep);
           equal int 1 (Report.dropped rep));
+      test "committed ppx output is dropped and counted" (fun () ->
+          (* The [1] sits between [[@@deriving_inline]] and [[@@@end]]: the
+             generator's code, checked in. The [2] after the marker stays. *)
+          let source = "fixtures/engine/plain/inline.ml" in
+          let entry =
+            Entry.v ~source ~cmt:(plain_objs ^ "/fix_engine__Inline.cmt") ()
+          in
+          let rep = run ~rules:[ flag_int () ] [ entry ] in
+          let start, stop = where source "2" in
+          equal shape_t [ ("flag-int", source, start, stop) ] (shape rep);
+          equal int 1 (Report.dropped rep));
       test "locations outside the unit's file are dropped" (fun () ->
           let r =
             on_41 "elsewhere" (fun _ _ ->

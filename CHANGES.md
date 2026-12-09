@@ -108,6 +108,10 @@
   plain operands (`r := Failed e`) and `ignore` of those as inert;
   `suspicious-unused-module-binding` skips a toplevel
   `module M = struct end` shadow.
+- No rule reports inside ppx output committed to the source, between
+  `[@@deriving_inline ...]` and `[@@@end]`; such findings are counted as
+  dropped (366 of 4,193 findings in a store of third-party packages, most
+  in base).
 
 # 1.0.0 (2026-08-21)
 

@@ -41,8 +41,12 @@
     {e at that user span} (deduplicated when the copies agree). In units whose
     editable source does not parse, (d) is waived: findings are kept under
     (a)–(c) alone, degrading as under (c), and the summary notes the reduced
-    guarantee for that unit ({!Report.degraded}). Kept findings are paired with
-    their rule's name and their locations' [pos_fname] rewritten to the unit's
+    guarantee for that unit ({!Report.degraded}). A finding is also dropped (e)
+    when it starts, at a consistent offset, inside committed ppx output — from a
+    [[@@deriving_inline ...]] attribute to the next [[@@@end]] marker (or
+    ppxlib's other spellings of it) in the file it anchors in: code the ppx
+    regenerates is not the user's to edit. Kept findings are paired with their
+    rule's name and their locations' [pos_fname] rewritten to the unit's
     adapter-supplied path ({!Unit.path}); compiler-recorded paths are compared
     only against the unit's own recorded names for ownership check (b) — by
     basename, since recorded names may not be filesystem paths: a same-basename
@@ -258,8 +262,8 @@ module Report : sig
 
   val dropped : t -> int
   (** [dropped rep] is the number of findings the emit contract dropped —
-      unowned or uncorroborated locations. Shown in the summary; a non-zero
-      count is normal under PPX-heavy code. *)
+      unowned or uncorroborated locations, or committed ppx output. Shown in the
+      summary; a non-zero count is normal under PPX-heavy code. *)
 
   val rules_selected : t -> int
   (** [rules_selected rep] is the size of the selected rule set the run was

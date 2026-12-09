@@ -43,8 +43,8 @@ Each law is a demand plus the failure it prevents.
    `open`, shadowing (camelot's `==` check is the recorded precedent).
 3. **Report only owned bytes.** Findings anchor at non-ghost,
    offset-consistent locations in the unit's editable source, corroborated
-   by the pre-PPX parse, or are dropped and counted. Prevents: diagnostics
-   inside PPX output; carets and fixes at wrong offsets under textual
+   by the pre-PPX parse, outside committed PPX output, or are dropped and
+   counted. Prevents: diagnostics inside PPX output; carets and fixes at wrong offsets under textual
    preprocessors.
 4. **Pure core.** `findings = f(units, roster, config)`; all IO in the
    driver. Prevents: the global-mutable-state architecture of prior OCaml
@@ -242,7 +242,11 @@ directives degrade to line-anchored findings, their fixes to Display), and
 corroborated by a node span in the pre-PPX parse — which stops PPXes that
 copy user locations onto generated code. That is the entire PPX story: the
 cmt stores the post-expansion tree, so typed rules see real expanded code,
-and generated nodes cannot produce diagnostics. Findings dedup by (rule,
+and generated nodes cannot produce diagnostics. Generated code committed
+to the source — the region from a `[@@deriving_inline ...]` attribute to
+its `[@@@end]` marker — is real source text, so the four gates admit it; a
+fifth drops findings that start there, located by a byte scan of the file
+like the generated-unit markers. Findings dedup by (rule,
 location, message); drops are counted; order is total (Law 5). A rule
 callback that raises fails that rule on that unit only; everything else
 completes and the exit becomes 3. A rule whose meta promises `fix:Never`
@@ -394,6 +398,7 @@ not a failure.
 | cmt magic mismatch | skip → refusal | counted per-unit skips naming both versions; all-units-same-magic escalates to a refusal with the install-in-this-switch remedy |
 | Preprocessed unit without build currency | skip | `derived witness requires a build` — build first, or pass `--trust-build` |
 | PPX-generated code | — | nothing: unowned locations are dropped and counted |
+| PPX output committed to the source (`[@@deriving_inline]` … `[@@@end]`) | — | nothing: findings starting there are dropped and counted |
 | Generated unit (ocamllex, menhir, `(rule)`) | facts-only | counted in the summary; no findings; project rules unaffected |
 | Rule raises | rule failure | the rule and unit named, a please-report message; everything else completes |
 | Editable source not valid OCaml (cppo) | — | typed rules run; the summary notes parsed rules and attribute suppression unavailable for that unit |

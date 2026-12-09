@@ -183,6 +183,8 @@
   fixtures/engine/plain/.fix_engine.objs/byte/fix_engine__Attr.cmt
   fixtures/engine/plain/kinds.ml
   fixtures/engine/plain/.fix_engine.objs/byte/fix_engine__Kinds.cmt
+  fixtures/engine/plain/inline.ml
+  fixtures/engine/plain/.fix_engine.objs/byte/fix_engine__Inline.cmt
   fixtures/engine/nope/wit_nope.ml
   fixtures/engine/nope/wit_nope.pp.ml
   fixtures/engine/nope/.fix_nope.objs/byte/fix_nope__Wit_nope.cmt
