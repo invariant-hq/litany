@@ -491,6 +491,48 @@ let resolver_tests =
             (Litany.Naming.Interfaces.recheck
                (Litany.Naming.Interfaces.v ())
                ~load_path:[ shadow; dir ] reads));
+      test "a walk shared along one load path answers as the unit's own"
+        (fun () ->
+          (* Two units on one load path, one importing List's interface and
+             one not: whichever resolves first, each gets the answer and
+             records the reads its own walk in a store of its own would. *)
+          let lp = [ stdlib_dir () ] in
+          let crc_of unit_name = List.assoc unit_name (own_crcs lp) in
+          let full =
+            [
+              ("Stdlib", crc_of "Stdlib");
+              ("Stdlib__List", crc_of "Stdlib__List");
+            ]
+          and partial = [ ("Stdlib", crc_of "Stdlib") ] in
+          let n = name "Stdlib.List.length" in
+          let run store imports =
+            let r = Resolver.v store ~load_path:lp ~imports in
+            let answer = Resolver.resolve r n in
+            (answer, Resolver.reads r)
+          in
+          let alone imports = run (Litany.Naming.Interfaces.v ()) imports in
+          let reads_t =
+            list
+              (Testable.make
+                 ~pp:(fun ppf (rd : Litany.Naming.Interfaces.read) ->
+                   Format.pp_print_string ppf rd.unit_name)
+                 ~equal:( = ))
+          in
+          let same ~msg (a, ra) (b, rb) =
+            equal ~msg (list uid_t) a b;
+            equal ~msg reads_t ra rb
+          in
+          is_true ~msg:"the importing unit resolves" (fst (alone full) <> []);
+          equal ~msg:"the other does not" (list uid_t) [] (fst (alone partial));
+          List.iter
+            (fun order ->
+              let store = Litany.Naming.Interfaces.v () in
+              List.iter
+                (fun imports ->
+                  same ~msg:"shared = alone" (run store imports)
+                    (alone imports))
+                order)
+            [ [ full; partial ]; [ partial; full ] ]);
       test "resolutions are memoized" (fun () ->
           let r = resolver () in
           let n = name "Stdlib.List.length" in

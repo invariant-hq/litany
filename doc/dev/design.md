@@ -229,13 +229,18 @@ Every interface lookup a unit performs — the filter's and resolution's — is
 recorded as (unit name, file, CRC) in the unit's report row. Files and
 signatures are memoized by path, never by unit name: two units can name
 the same compilation unit and mean different files (two executables'
-`Dune__exe__Util`). A cached row replays only after its recorded lookups,
-redone along its load path, find the same files with the same CRCs; the
-cache key itself carries everything known before the load, the compile
-directory and a preprocessed unit's `.pp.ml` bytes included. An imported
-cmi that passes the filter but whose signature cannot be read degrades
-every unit whose resolution needs it, each in its own row, and such a row
-is never cached.
+`Dune__exe__Util`). A name's walk is kept per load path, with the files
+it consulted, and units on that load path share it: the lookups are
+replayed into the unit's own row in walk order up to the first file it
+may not consult; with none, it takes the answer, else the name resolves
+to nothing for it (a module path's boundary is walked for itself) — the
+answer and the row its own walk would have given. A cached row replays
+only after its recorded lookups, redone along its load path, find the
+same files with the same CRCs; the cache key itself carries everything
+known before the load, the compile directory and a preprocessed unit's
+`.pp.ml` bytes included. An imported cmi that passes the filter but whose
+signature cannot be read degrades every unit whose resolution needs it,
+each in its own row, and such a row is never cached.
 
 A name that fails to resolve matches nothing at check time and is a hard
 error in the rule's own tests. Documented limits: module ascription mints

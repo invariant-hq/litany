@@ -182,6 +182,16 @@ module Interfaces = struct
     crc : Digest.t option;
   }
 
+  (* A name's walk along one load path, reading the first interface of
+     each unit it consults whether imported or not: its answer, and the
+     (unit name, file, why the file's signature cannot be read) it
+     consulted, in walk order. All are functions of the load path and the
+     name alone. *)
+  type 'a walk = {
+    trail : (string * string option * string option) list;
+    answer : 'a;
+  }
+
   (* Files are keyed by path, never by unit name: one compilation unit name
      maps to a different file in each load path that holds it. *)
   type t = {
@@ -191,6 +201,12 @@ module Interfaces = struct
         (* path -> the CRC the file stores for itself *)
     signatures : (string, (Types.signature, string) result) Hashtbl.t;
         (* path -> signature, or the one-line reason it cannot be read *)
+    load_paths : (string list, int) Hashtbl.t;
+        (* load path -> its number in this store *)
+    values : (int * string, Shape.Uid.t list walk) Hashtbl.t;
+    types : (int * string, Shape.Uid.t list walk) Hashtbl.t;
+    modules : (int * string, (string list * Shape.Uid.t list) walk) Hashtbl.t;
+        (* (load path number, rendering) -> the name's walk *)
   }
 
   let v () =
@@ -198,6 +214,10 @@ module Interfaces = struct
       listings = Hashtbl.create 64;
       crcs = Hashtbl.create 256;
       signatures = Hashtbl.create 64;
+      load_paths = Hashtbl.create 16;
+      values = Hashtbl.create 256;
+      types = Hashtbl.create 64;
+      modules = Hashtbl.create 16;
     }
 
   let memo tbl key f =
@@ -305,20 +325,14 @@ module Resolver = struct
   type state = {
     store : Interfaces.t;
     load_path : string list;
+    load_path_number : int;  (* the store's key for [load_path] *)
     imports : (string, Digest.t option) Hashtbl.t;
     lookups : (string, Interfaces.read) Hashtbl.t;
     mutable failed_reads : (string * string) list;
         (* (cmi path, reason) per interface resolution needed and could not
            read, reversed discovery order *)
-    resolutions : (bool * string, Shape.Uid.t list) Hashtbl.t;
-        (* per (spelled, canonical rendering), value namespace *)
-    type_resolutions : (bool * string, Shape.Uid.t list) Hashtbl.t;
-        (* per (spelled, canonical rendering), type namespace *)
-    module_resolutions :
-      (bool * string, string list * Shape.Uid.t list) Hashtbl.t;
-        (* per (spelled, module-path rendering): the module's identity
-           boundary — compilation-unit names plus collected value
-           declaration UIDs *)
+    mutable trail : (string * string option) list option;
+        (* while a shared walk runs: the interfaces consulted, reversed *)
   }
 
   (* [spelled] selects which interfaces a walk may read. Matching
@@ -328,23 +342,23 @@ module Resolver = struct
      to write the name, and the compiler will then read that file. *)
   type t = { st : state; spelled : bool }
 
-  let v store ~load_path ~imports =
+  let state store ~load_path ~imports =
     let tbl = Hashtbl.create 16 in
     List.iter (fun (name, crc) -> Hashtbl.replace tbl name crc) imports;
     {
-      st =
-        {
-          store;
-          load_path;
-          imports = tbl;
-          lookups = Hashtbl.create 16;
-          failed_reads = [];
-          resolutions = Hashtbl.create 16;
-          type_resolutions = Hashtbl.create 16;
-          module_resolutions = Hashtbl.create 4;
-        };
-      spelled = false;
+      store;
+      load_path;
+      load_path_number =
+        Interfaces.memo store.Interfaces.load_paths load_path (fun _ ->
+            Hashtbl.length store.Interfaces.load_paths);
+      imports = tbl;
+      lookups = Hashtbl.create 16;
+      failed_reads = [];
+      trail = None;
     }
+
+  let v store ~load_path ~imports =
+    { st = state store ~load_path ~imports; spelled = false }
 
   let spelling t = { t with spelled = true }
   let load_path t = t.st.load_path
@@ -404,18 +418,71 @@ module Resolver = struct
      recorded in this unit's [failed_reads]: silently matching nothing
      because of an unreadable file would mute every canonical-name rule of
      the unit with a clean exit ("silence is enumerated"). *)
+  let note_failure t path reason =
+    if not (List.mem_assoc path t.st.failed_reads) then
+      t.st.failed_reads <- (path, reason) :: t.st.failed_reads
+
   let signature_at t = function
     | None -> None
     | Some path -> (
         match Interfaces.signature t.st.store path with
         | Ok sg -> Some sg
         | Error reason ->
-            if not (List.mem_assoc path t.st.failed_reads) then
-              t.st.failed_reads <- (path, reason) :: t.st.failed_reads;
+            note_failure t path reason;
             None)
 
   let signature_of_unit t unit_name =
-    signature_at t (interface_path t unit_name)
+    let path = interface_path t unit_name in
+    (match t.st.trail with
+    | Some trail -> t.st.trail <- Some ((unit_name, path) :: trail)
+    | None -> ());
+    signature_at t path
+
+  (* [shared ?refused tbl t key walk] is [walk t]'s answer, from the
+     store's walk of [key] along [t]'s load path when [t] may consult every
+     interface that walk consulted — then [t]'s own walk would consult the
+     same files in the same order and give the same answer. The
+     consultations are replayed in order, so [t] records the reads and read
+     failures its own walk would. At the first interface [t] may not
+     consult, [t]'s own walk has consulted the same ones before it, and the
+     answer is [refused] when given — for a walk that resolves to nothing
+     once an interface it needs cannot be consulted — else [t] walks for
+     itself. The store's walk runs on a scratch state, so it records
+     nothing for [t]. *)
+  let shared ?refused tbl t key walk =
+    let w =
+      Interfaces.memo tbl (t.st.load_path_number, key) (fun _ ->
+          let scratch =
+            { (state t.st.store ~load_path:t.st.load_path ~imports:[]) with
+              trail = Some [] }
+          in
+          let answer = walk { st = scratch; spelled = true } in
+          let failure = function
+            | None -> None
+            | Some path -> (
+                match Interfaces.signature t.st.store path with
+                | Ok _ -> None
+                | Error reason -> Some reason)
+          in
+          {
+            Interfaces.trail =
+              List.rev_map
+                (fun (unit_name, path) -> (unit_name, path, failure path))
+                (Option.get scratch.trail);
+            answer;
+          })
+    in
+    let rec replay = function
+      | [] -> true
+      | (unit_name, path, failure) :: rest ->
+          Option.equal String.equal (interface_path t unit_name) path
+          && ((match (path, failure) with
+              | Some path, Some reason -> note_failure t path reason
+              | _ -> ());
+              replay rest)
+    in
+    if replay w.trail then w.answer
+    else match refused with Some answer -> answer | None -> walk t
 
   let find_module name sg =
     List.find_map
@@ -634,7 +701,10 @@ module Resolver = struct
     | Mty_functor _ -> None
 
   (* [find_leaf] is the namespace: [find_value] for the value walk,
-     [find_type] for the type walk. The module steps are shared. *)
+     [find_type] for the type walk. The module steps are shared. The walk
+     is one chain of steps, and a step it cannot take — an interface it
+     cannot consult included — ends it with [[]]: the [refused] answer
+     {!shared} gives without walking. *)
   let resolve_uncached t (n : Name.t) ~find_leaf =
     match n.Name.modules with
     | [] -> assert false (* non-empty by construction *)
@@ -661,12 +731,13 @@ module Resolver = struct
             in
             walk (Loaded [ root ]) inner)
 
-  let memoized tbl t n ~find_leaf =
-    Interfaces.memo tbl (t.spelled, Name.to_string n) (fun _ ->
-        resolve_uncached t n ~find_leaf)
+  let resolve t n =
+    shared ~refused:[] t.st.store.values t (Name.to_string n) (fun t ->
+        resolve_uncached t n ~find_leaf:find_value)
 
-  let resolve t n = memoized t.st.resolutions t n ~find_leaf:find_value
-  let resolve_type t n = memoized t.st.type_resolutions t n ~find_leaf:find_type
+  let resolve_type t n =
+    shared ~refused:[] t.st.store.types t (Name.to_string n) (fun t ->
+        resolve_uncached t n ~find_leaf:find_type)
 
   (* The audit classification ([Pat.Registry]'s consumer): a name
      resolving to nothing is a typo signal only when its defining unit's
@@ -769,9 +840,8 @@ module Resolver = struct
             descend (Loaded [ root ]) inner)
 
   let resolve_module t (p : Module_path.t) =
-    Interfaces.memo t.st.module_resolutions
-      (t.spelled, Module_path.to_string p)
-      (fun _ -> resolve_module_uncached t (Module_path.components p))
+    shared t.st.store.modules t (Module_path.to_string p) (fun t ->
+        resolve_module_uncached t (Module_path.components p))
 
   (* Use-site view: a type-constructor path to its declaration uid, by the
      same cmi walk canonical names use. A [Pdot] resolves when its head is

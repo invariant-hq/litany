@@ -168,7 +168,10 @@ end
     multi-module dune executable has its own [Dune__exe]). This store memoizes,
     by path, what the process has read: each load-path directory's listing,
     each interface's stored CRC, and each interface's signature. A file is read
-    at most once per process; later reads are lookups. A store is shared by
+    at most once per process; later reads are lookups. It also keeps each
+    name's resolution walk per load path, with the interfaces the walk
+    consulted, for the units on that load path to share
+    ({!Resolver.resolve}). A store is shared by
     every unit a process judges and is not safe for concurrent use — parallel
     workers each hold their own. *)
 module Interfaces : sig
@@ -280,8 +283,11 @@ module Resolver : sig
       against bytes Litany cannot decode would be a guess — and the failure
       is recorded in {!read_failures} of this resolver, whichever unit read
       the file first: the driver surfaces it as this unit's degradation,
-      never as a clean run. Memoized per resolver; signatures are read once
-      per process ({!Interfaces}). *)
+      never as a clean run. Signatures are read once per process, and a
+      name's walk along one load path is shared by the units on it
+      ({!Interfaces}): a unit that may consult every interface the walk
+      consulted takes its answer, one that may not resolves [n] to [[]],
+      and both record the reads their own walk would have. *)
 
   val read_failures : t -> (string * string) list
   (** [read_failures r] is the (cmi path, reason) pairs of every interface
