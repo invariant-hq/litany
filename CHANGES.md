@@ -1,6 +1,15 @@
 # Unreleased
 
-- **Behaviour change: `all` no longer includes `pedantic` rules.** `all`
+### Behaviour changes
+
+- The default set is 26 rules, down from 30.
+  `suspicious-wall-clock-elapsed` and `suspicious-exit-in-library` move to
+  `restriction`, `redundant-boolean-comparison` to `style`, and
+  `suspicious-physical-equality`, narrowed, to the nursery.
+  `suspicious-variant-arity-tuple` moves to `perf` and stays on.
+  `invalid-function-comparison` moves to `correctness` and reports as an
+  error.
+- **`all` no longer includes `pedantic` rules.** `all`
   is now every stable rule outside `pedantic` and `restriction`; select
   pedantic rules with `pedantic` or by name, and spell the full catalog
   `all,pedantic,restriction,nursery`. `litany rules` counts the pedantic
@@ -18,16 +27,42 @@
   or an `unused-allow` audit `unknown rule "..."`); delete the entry.
 - `needless-identity-function`, folded into `manual-eta-lambda`, is now a
   tombstone alias of it instead of an unknown name.
-- New nursery rule `suspicious-write-only-ref`: a local `let r = ref c`
-  with a constant `c` whose every later occurrence is a write (`r := …`,
-  `incr r`, `decr r`) — typically a test flag set in a callback and never
-  asserted.
-- Three nursery rules: `manual-list-take` (perf; index-only
-  `List.filteri` is `List.take`/`List.drop`), `manual-input-all`
-  (suspicious; `really_input_string ic (in_channel_length ic)` fails on
-  non-regular files where `In_channel.input_all` does not), and
-  `manual-string-prefix` (style; `String.sub s 0 n = p` is
-  `String.starts_with`, and the suffix dual `String.ends_with`).
+- A Safe fix now proves that every name it writes (`Option.map`, `&&`,
+  `List.take`, …) resolves to the intended stdlib declaration at the fix
+  site, and that it deletes no comment; otherwise the rule ships no fix or
+  an Unsafe one. Four rules wrote `Option.`/`Result.` calls by spelling
+  and changed behaviour under a shadowing module.
+
+### New rules (nursery)
+
+- `manual-list-take` (perf), `manual-input-all` (suspicious) and
+  `manual-string-prefix` (style), with fixes.
+- `suspicious-iteration-mutation`, `suspicious-write-only-ref`,
+  `guarded-partial-access` (style), and the restriction rules
+  `unsafe-obj-repr` and `unsafe-unmarshal`.
+- `quadratic-list-append` and `quadratic-string-concat-fold` report
+  accumulation by append inside loops; `unsafe-partial-stdlib` reports the
+  raising string conversions; `suspicious-literal-condition` takes over
+  `e || true` and `e && false` from `redundant-boolean-operator`;
+  `restricted-global-mutable-state` reports toplevel `lazy` values.
+
+### Fixes
+
+- A module alias re-exported under the same name inside a submodule
+  (`module Sub = struct module S = S end`) sent name resolution into an
+  infinite loop, hanging every type-head rule and emptying the report;
+  with a different name it was a silent miss.
+- `Unix`, `Str`, `Threads` and `Dynlink` names resolve in every lane, not
+  only a dune-pkg rooted one (their cmis live in subdirectories of the stdlib
+  directory since OCaml 5).
+- The JSON summary lists withheld rules (`"withheld"`).
+- `suspicious-swallowed-cancellation` recognizes the real Eio library;
+  `suspicious-if-same-branches` and `suspicious-duplicate-condition` no
+  longer treat string literals that differ in whitespace as equal;
+  `suspicious-catch-all-handler`, `suspicious-lost-backtrace`,
+  `invalid-hashtable-key`, `manual-boolean-operator`,
+  `eta-reducible-forwarding` and others drop their false positives (see
+  each rule's page).
 
 # 1.0.0 (2026-08-21)
 
