@@ -12,7 +12,7 @@ ignored-result                            restriction  stable   never      off  
 invalid-function-comparison               correctness  stable   never      on   structural comparison with a function operand
 invalid-hashtable-key                     suspicious   stable   never      on   polymorphic Hashtbl lookup on a key proved functional
 ...
-80 rules · 26 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 14 restriction (cherry-picked; outside all) · 15 nursery
+83 rules · 26 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 14 restriction (cherry-picked; outside all) · 18 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it cannot
@@ -79,7 +79,7 @@ The default set is exactly the stable `correctness`, `suspicious`, and
 
 ```
 $ litany check --select all,pedantic,restriction,nursery 2>&1 | tail -1
-80 rules selected · 1 unit · 5 findings (1 fixable — run `litany check --fix`) · 0 skipped
+83 rules selected · 1 unit · 5 findings (1 fixable — run `litany check --fix`) · 0 skipped
 ```
 
 ## Fix promise

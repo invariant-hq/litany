@@ -1,0 +1,11 @@
+(test
+ (name test_manual_input_all)
+ (modules test_manual_input_all)
+ (libraries windtrap rules_test_support litany litany_rules)
+ (deps
+  fixtures/fix_mia.ml
+  fixtures/.fix_mia.objs/byte/fix_mia.cmt
+  fixtures/fix_mia.fixed.ml
+  fixtures/.fix_mia_fixed.objs/byte/fix_mia_fixed.cmt
+  fixtures/fix_mia.unsafe.ml
+  fixtures/.fix_mia_unsafe.objs/byte/fix_mia_unsafe.cmt))

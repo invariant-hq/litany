@@ -1,0 +1,24 @@
+(library
+ (name fix_mlt)
+ (modules fix_mlt))
+
+; The clippy theorem's compile leg, as a plain dune rule: the committed
+; .fixed golden's bytes, copied to a module name of their own, build as a
+; library; the suite depends on the resulting cmt, so `dune runtest`
+; exercises the golden's compilation.
+
+(rule
+ (copy fix_mlt.fixed.ml fix_mlt_fixed.ml))
+
+(library
+ (name fix_mlt_fixed)
+ (modules fix_mlt_fixed))
+
+; The Unsafe cells' golden (--fix --unsafe), under the same compile leg.
+
+(rule
+ (copy fix_mlt.unsafe.ml fix_mlt_unsafe.ml))
+
+(library
+ (name fix_mlt_unsafe)
+ (modules fix_mlt_unsafe))

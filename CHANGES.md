@@ -11,8 +11,8 @@
   say `style`, as the source always did.
 - Five rules retired: `quadratic-string-concat-chain`, `manual-case-guard`,
   `manual-format-quoting`, `trailing-whitespace`, `missing-final-newline`
-  (grounds in `doc/dev/graduation-record.md`, "Retirements"). The catalog
-  holds 75 rules. A config file, `--select`/`--ignore`, or
+  (grounds in `doc/dev/graduation-record.md`, "Retirements"). A config
+  file, `--select`/`--ignore`, or
   `[@litany.allow]`/`[@litany.expect]` attribute naming one of them now
   gets the existing unknown-rule error (`unknown rule or group "..."`,
   or an `unused-allow` audit `unknown rule "..."`); delete the entry.
@@ -22,6 +22,12 @@
   with a constant `c` whose every later occurrence is a write (`r := …`,
   `incr r`, `decr r`) — typically a test flag set in a callback and never
   asserted.
+- Three nursery rules: `manual-list-take` (perf; index-only
+  `List.filteri` is `List.take`/`List.drop`), `manual-input-all`
+  (suspicious; `really_input_string ic (in_channel_length ic)` fails on
+  non-regular files where `In_channel.input_all` does not), and
+  `manual-string-prefix` (style; `String.sub s 0 n = p` is
+  `String.starts_with`, and the suffix dual `String.ends_with`).
 
 # 1.0.0 (2026-08-21)
 

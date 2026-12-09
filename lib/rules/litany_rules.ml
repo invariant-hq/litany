@@ -13,17 +13,20 @@ module Invalid_hashtable_key = Invalid_hashtable_key
 module Invalid_nan_comparison = Invalid_nan_comparison
 module Manual_boolean_operator = Manual_boolean_operator
 module Manual_eta_lambda = Manual_eta_lambda
+module Manual_input_all = Manual_input_all
 module Manual_list_exists = Manual_list_exists
 module Manual_list_filter_map = Manual_list_filter_map
 module Manual_list_fold = Manual_list_fold
 module Manual_list_forall = Manual_list_forall
 module Manual_list_map = Manual_list_map
+module Manual_list_take = Manual_list_take
 module Manual_option_bind = Manual_option_bind
 module Manual_option_map = Manual_option_map
 module Manual_option_value = Manual_option_value
 module Manual_record_update = Manual_record_update
 module Manual_result_bind = Manual_result_bind
 module Manual_result_map = Manual_result_map
+module Manual_string_prefix = Manual_string_prefix
 module Manual_temp_dir = Manual_temp_dir
 module Manual_tuple_matching = Manual_tuple_matching
 module Missing_printer = Missing_printer
@@ -102,17 +105,20 @@ let all =
     Invalid_nan_comparison.rule;
     Manual_boolean_operator.rule;
     Manual_eta_lambda.rule;
+    Manual_input_all.rule;
     Manual_list_exists.rule;
     Manual_list_filter_map.rule;
     Manual_list_fold.rule;
     Manual_list_forall.rule;
     Manual_list_map.rule;
+    Manual_list_take.rule;
     Manual_option_bind.rule;
     Manual_option_map.rule;
     Manual_option_value.rule;
     Manual_record_update.rule;
     Manual_result_bind.rule;
     Manual_result_map.rule;
+    Manual_string_prefix.rule;
     Manual_temp_dir.rule;
     Manual_tuple_matching.rule;
     Missing_printer.rule;

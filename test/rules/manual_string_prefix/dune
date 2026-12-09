@@ -1,0 +1,11 @@
+(test
+ (name test_manual_string_prefix)
+ (modules test_manual_string_prefix)
+ (libraries windtrap rules_test_support litany litany_rules)
+ (deps
+  fixtures/fix_msp.ml
+  fixtures/.fix_msp.objs/byte/fix_msp.cmt
+  fixtures/fix_msp.fixed.ml
+  fixtures/.fix_msp_fixed.objs/byte/fix_msp_fixed.cmt
+  fixtures/fix_msp.unsafe.ml
+  fixtures/.fix_msp_unsafe.objs/byte/fix_msp_unsafe.cmt))

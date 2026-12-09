@@ -1,0 +1,11 @@
+(test
+ (name test_manual_list_take)
+ (modules test_manual_list_take)
+ (libraries windtrap rules_test_support litany litany_rules)
+ (deps
+  fixtures/fix_mlt.ml
+  fixtures/.fix_mlt.objs/byte/fix_mlt.cmt
+  fixtures/fix_mlt.fixed.ml
+  fixtures/.fix_mlt_fixed.objs/byte/fix_mlt_fixed.cmt
+  fixtures/fix_mlt.unsafe.ml
+  fixtures/.fix_mlt_unsafe.objs/byte/fix_mlt_unsafe.cmt))
