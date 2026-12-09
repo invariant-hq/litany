@@ -37,9 +37,10 @@ let () =
               (Litany.Engine.Report.findings rep)
           in
           (* Report order is source order: p1 (fixed), p2 (inline), p3
-             (fixed), p4 (inline), p5 (fixed). *)
+             (fixed), p4 (inline), p5 (fixed), p6 (inline), p7 (fixed),
+             p8 (inline). *)
           equal (list bool)
-            [ true; false; true; false; true ]
+            [ true; false; true; false; true; false; true; false ]
             (List.map Option.is_some fixes);
           List.iter
             (fun fix ->

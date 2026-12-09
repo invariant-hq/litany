@@ -29,8 +29,14 @@ cancellation and counts; a plain re-raise of the binder, or
 exception through (an alias arm re-raising its own binder,
 `| Eio.Cancel.Cancelled _ as e -> raise e` — the discipline real Eio
 code practices), and the guarded region applies at least one function
-declared in an `Eio`-family compilation unit (`Eio`, `Eio_unix`,
-`Eio_main`, `Eio_posix`) — total handlers around pure code stay silent.
+declared in an Eio-family compilation unit — `Eio`, `Eio_unix`,
+`Eio_main`, `Eio_posix`, `Eio_linux`, `Eio_windows`, and the units dune
+derives from them (`Eio.Path.read_dir` is declared in `Eio__Path`,
+`Eio.Fiber.yield` in `Eio__core`, both reached through module aliases)
+— total handlers around pure code stay silent. Any such application
+counts, suspending or not: a region whose only Eio call cannot suspend
+(`Eio.Path.( / )`, a `Buf_read` parser over a string) still fires, a
+recorded over-approximation.
 The pass-through condition is meant to be `Eio.Cancel.Cancelled`
 constructor identity by UID; pattern-side exception-constructor
 identity has not landed, so the alias-re-raise shape stands in — a bare
@@ -74,11 +80,33 @@ let reraise_bt =
 let any_case = Pat.(case (as__ drop) drop __)
 let m_any_case = Pat.(case (pexception (as__ drop)) drop __)
 
-(* Application heads declared in an Eio-family compilation unit. *)
-let eio_heads =
-  Pat.(
-    from_unit "Eio" ||| from_unit "Eio_unix" ||| from_unit "Eio_main"
-    ||| from_unit "Eio_posix")
+(* Application heads declared in an Eio-family compilation unit. Real
+   Eio is a set of wrapped dune libraries: [Eio.Path] is an alias to the
+   unit [Eio__Path], [Eio.Fiber] and [Eio.Cancel] to modules of the unit
+   [Eio__core] (the [eio.core] library), [Eio_unix.Fd] to [Eio_unix__Fd].
+   A declaration's UID names the unit that declares it, not the alias
+   the caller spelled, so the family is each library root and every unit
+   dune derives from it with the [__] separator. Unit names are
+   link-unique, so this is the same reservation argument as
+   [Pat.from_unit]'s: a vendored copy of Eio matches, a local module
+   named [Eio] mints its own UIDs and does not. *)
+let eio_roots =
+  [ "Eio"; "Eio_unix"; "Eio_main"; "Eio_posix"; "Eio_linux"; "Eio_windows" ]
+
+let eio_unit name =
+  List.exists
+    (fun root ->
+      String.equal name root || String.starts_with ~prefix:(root ^ "__") name)
+    eio_roots
+
+let eio_head (head : Typedtree.expression) =
+  match head.exp_desc with
+  | Typedtree.Texp_ident (_, _, vd) -> (
+      match vd.Types.val_uid with
+      | Shape.Uid.Item { comp_unit; _ } -> eio_unit comp_unit
+      | Shape.Uid.Compilation_unit cu -> eio_unit cu
+      | _ -> false)
+  | _ -> false
 
 let reraise_paths u rhs =
   match Pat.run reraise u rhs (fun arg p -> (arg, p)) with
@@ -110,7 +138,7 @@ let passes_through u (pat : Typedtree.pattern) rhs =
 (* The eio-bearing region test: some application in the subtree has a
    head declared in an Eio-family unit — a bounded sub-walk, run last:
    the cheap structural gates come first. *)
-let eio_bearing u (region : Typedtree.expression) =
+let eio_bearing (region : Typedtree.expression) =
   let found = ref false in
   let default = Tast_iterator.default_iterator in
   let iterator =
@@ -119,8 +147,7 @@ let eio_bearing u (region : Typedtree.expression) =
       Tast_iterator.expr =
         (fun sub (x : Typedtree.expression) ->
           (match x.exp_desc with
-          | Typedtree.Texp_apply (head, _)
-            when Pat.run eio_heads u head () <> None ->
+          | Typedtree.Texp_apply (head, _) when eio_head head ->
               found := true
           | _ -> ());
           if not !found then default.expr sub x);
@@ -198,7 +225,7 @@ let analyze u ~match_form ~region ~cases ~total ~sibling =
             | None -> false)
           cases
       in
-      if guarded || not (eio_bearing u region) then []
+      if guarded || not (eio_bearing region) then []
       else
         let fix = guard_fix u ~match_form ~outer_loc in
         [ Finding.v ?fix ~loc:anchor.pat_loc message ]

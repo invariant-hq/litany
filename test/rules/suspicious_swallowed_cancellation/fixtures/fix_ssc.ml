@@ -1,7 +1,8 @@
 (* Fixture for suspicious-swallowed-cancellation: positives carry the
    FIRE marker; negatives are the spec's disciplined shapes plus
-   adversarial extras. The [Eio] unit is the fixture's vendored stub —
-   [Pat.from_unit] matches by compilation-unit name. *)
+   adversarial extras. [Eio] is the fixture's stub of Eio 1.6's layout:
+   [Eio.Path] aliases the unit [Eio__Path], and [Eio.Cancel] and
+   [Eio.Fiber] alias modules of the unit [Eio__core]. *)
 
 exception Wrapped of exn
 
@@ -42,6 +43,23 @@ let p5 g path =
     | exception e -> Error e (* FIRE *)
   in
   r
+
+(* The page's own bad example, verbatim: [Eio.Path.read_dir] is
+   declared in [Eio__Path], reached through the alias. *)
+let p6 dir = try Ok (Eio.Path.read_dir dir) with exn -> Error exn (* FIRE *)
+
+(* An [eio.core] operation, declared in [Eio__core] and reached through
+   [Eio.Fiber]; plain arm, so the fix applies. *)
+let p7 () =
+  try
+    Eio.Fiber.yield ();
+    true
+  with
+  | Not_found -> false
+  | _ -> false (* FIRE *)
+
+(* An operation declared in the main unit [Eio] itself. *)
+let p8 () = try Ok (Eio.traceln "x") with e -> Error e (* FIRE *)
 
 (* negative: the alias-arm re-raise discipline — the Cancelled guard arm above. *)
 let n1 path =

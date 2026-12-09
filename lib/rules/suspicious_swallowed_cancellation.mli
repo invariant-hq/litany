@@ -10,7 +10,10 @@
     rather than re-raising its binder, when no sibling arm passes the exception
     through (the alias-re-raise discipline,
     [| Eio.Cancel.Cancelled _ as e -> raise e]) and the guarded region applies a
-    function declared in an [Eio]-family compilation unit. The pass-through
+    function declared in an [Eio]-family compilation unit — a library root
+    ([Eio], [Eio_unix], …) or a unit dune derives from one ([Eio__Path],
+    [Eio__core]), since real Eio's [Path], [Fiber] and [Cancel] are module
+    aliases to such units. The pass-through
     condition is meant to be Cancelled-constructor identity by UID; pattern-side
     exception-constructor identity has not landed, so the alias-re-raise shape
     stands in — a recorded gap. The fix inserts the guard arm before the total
