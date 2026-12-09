@@ -10,6 +10,8 @@ module Support = Rules_test_support
 let rule = Litany_rules.Quadratic_string_concat_fold.rule
 let source = "fixtures/fix_qscf.ml"
 let cmt = "fixtures/.fix_qscf.objs/byte/fix_qscf.cmt"
+let loop_source = "fixtures/fix_qscf_loop.ml"
+let loop_cmt = "fixtures/.fix_qscf_loop.objs/byte/fix_qscf_loop.cmt"
 
 let () =
   Windtrap.run "quadratic-string-concat-fold"
@@ -27,5 +29,12 @@ let () =
               "folding (^) copies the accumulator per element; use \
                String.concat"
             ~source ~cmt);
+      test "fires exactly on the marked self-concatenations inside loops"
+        (fun () ->
+          Support.check_markers rule
+            ~message:
+              "(^) copies the accumulated string at every iteration; use a \
+               Buffer or String.concat"
+            ~source:loop_source ~cmt:loop_cmt);
     ]
   |> exit

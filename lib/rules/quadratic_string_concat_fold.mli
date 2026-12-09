@@ -12,10 +12,12 @@
     over 4-byte words, 20k take 0.48 s and 40k take 1.64 s; [String.concat] at
     40k: 0.0005 s (~3500x).
 
+    Also reports the loop accumulator [s := !s ^ x] / [p.f <- p.f ^ x]
+    lexically inside a [for]/[while] body or an iterator's literal callback.
+
     Rebound operators, eta-expanded lambdas, labeled folds, other operators, and
-    Buffer accumulation stay clean; the fully saturated three-argument call is
-    not yet matched. No automatic fix in this release — the promise flips to
-    [Sometimes] when the [String.concat ""] rewrite lands. *)
+    Buffer accumulation stay clean. No automatic fix in this release — the
+    promise flips to [Sometimes] when the [String.concat ""] rewrite lands. *)
 
 val rule : Litany.Rule.t
 (** [rule] is [quadratic-string-concat-fold]. *)

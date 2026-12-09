@@ -25,7 +25,24 @@ rebound `(^)`, the eta-expanded `fun acc s -> acc ^ s`, labeled folds
 (`ListLabels.fold_left ~f:( ^ )`), other operators, and Buffer
 accumulation deliberately do not fire. The `String.concat ""` rewrite
 of the saturated form lands with a later release; no automatic fix
-until then — the promise flips to `Sometimes` with it.|}
+until then — the promise flips to `Sometimes` with it.
+
+A loop that concatenates onto a mutable accumulator is the same fold
+spelled imperatively, and copies the same way:
+
+    (* bad *)  List.iter (fun p -> s := !s ^ p) parts
+    (* good *) let b = Buffer.create 64 in List.iter (Buffer.add_string b) parts
+
+Also fires on `s := !s ^ x` and `p.f <- p.f ^ x` — the same place (a
+variable, or a field path over one) as the left operand of `Stdlib.(^)`
+— lexically inside a `for` or `while` body or inside a literal `fun`
+passed to an iterator (the `iter`/`iteri` of `List`, `Array`, `Seq`,
+`String`, `Bytes`, `Dynarray`, and `Hashtbl.iter`, `Queue.iter`,
+`Stack.iter`, the `iter2`s); this is the shape
+`quadratic-string-concat-chain` cannot see, since each iteration
+concatenates only once. The same assignment outside any loop, the
+accumulator on the right (`s := x ^ !s`), different places on the two
+sides, and a rebound `(^)` deliberately do not fire. No fix.|}
     ()
 
 let folds =
@@ -46,12 +63,59 @@ let folded_concat =
     ||| apply folds (concat_operator ^:: drop ^:: nil)
     ||| apply folds (concat_operator ^:: drop ^:: drop ^:: nil))
 
+(* The loop cell: [s := !s ^ x] or [p.f <- p.f ^ x] — the accumulator
+   the left operand of (^) — lexically inside a loop. *)
+
+let assign = Pat.(apply (ident "Stdlib.(:=)") (__ ^:: __ ^:: nil))
+let deref = Pat.(apply (ident "Stdlib.(!)") (__ ^:: nil))
+let left_operand = Pat.(apply (ident "Stdlib.(^)") (__ ^:: drop ^:: nil))
+
+let self_concat u (e : Typedtree.expression) =
+  let concatenated is_acc rhs =
+    match Pat.run left_operand u rhs Fun.id with
+    | Some l -> is_acc l
+    | None -> false
+  in
+  match e.exp_desc with
+  | Typedtree.Texp_setfield (target, lid, _, rhs) -> (
+      match Place.of_expr u target with
+      | Some p ->
+          concatenated
+            (Place.matches u (Place.dot p (Longident.last lid.txt)))
+            rhs
+      | None -> false)
+  | _ -> (
+      match Pat.run assign u e (fun r rhs -> (r, rhs)) with
+      | Some (r, rhs) -> (
+          match Place.of_expr u r with
+          | Some p ->
+              concatenated
+                (fun x ->
+                  match Pat.run deref u x Fun.id with
+                  | Some y -> Place.matches u p y
+                  | None -> false)
+                rhs
+          | None -> false)
+      | None -> false)
+
+let in_loop u e =
+  match Loop_context.of_expr u e with
+  | Some { in_loop; _ } -> in_loop
+  | None -> false
+
 let rule =
   Rule.expr meta @@ fun u e ->
   match Pat.run folded_concat u e () with
-  | None -> []
   | Some () ->
       [
         Finding.v ~loc:e.exp_loc
           "folding (^) copies the accumulator per element; use String.concat";
       ]
+  | None ->
+      if self_concat u e && in_loop u e then
+        [
+          Finding.v ~loc:e.exp_loc
+            "(^) copies the accumulated string at every iteration; use a \
+             Buffer or String.concat";
+        ]
+      else []

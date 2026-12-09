@@ -1,3 +1,7 @@
 (library
  (name fix_qla)
  (modules fix_qla))
+
+(library
+ (name fix_qla_loop)
+ (modules fix_qla_loop))

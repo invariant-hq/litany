@@ -18,7 +18,10 @@
     stays clean, as do element-on-the-left lambdas, consing, rebound operators,
     and labeled folds. The recursive naive-append spelling is a recorded false
     negative: it needs a second rule kind on one rule, which the engine does not
-    yet allow. No fix: the rewrites restructure the expression. *)
+    yet allow. Also reports the loop accumulator [r := !r @ [e]] /
+    [p.f <- p.f @ [e]] lexically inside a [for]/[while] body or an iterator's
+    literal callback, except under a membership test of the accumulated list.
+    No fix: the rewrites restructure the expression. *)
 
 val rule : Litany.Rule.t
 (** [rule] is [quadratic-list-append]. *)

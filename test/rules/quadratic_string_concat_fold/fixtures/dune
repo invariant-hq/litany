@@ -1,3 +1,7 @@
 (library
  (name fix_qscf)
  (modules fix_qscf))
+
+(library
+ (name fix_qscf_loop)
+ (modules fix_qscf_loop))
