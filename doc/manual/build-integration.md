@@ -203,6 +203,17 @@ under `.NAME.eobjs` to an executable or test stanza, and the kind-gated
 rules gate on that — as they do in an in-dune `litany check` rule and
 under `--cmt-root`. A clean unit exits 0 with the default set.
 
+The unit is checked against the interfaces it was compiled against, found
+the way its compiler found them: along the load path the artifact records,
+anchored at the directory the compiler ran in. For an artifact under a
+dune build context (`_build/<ctx>/...`) that is the context root, where
+dune runs every compile; anywhere else it is the directory `litany unit`
+runs in, so run it from where your build ran the compiler. An interface
+that moved or changed since the compile leaves the unit not judged
+(`missing import`, `stale import`; exit 1), never a guess. A rule that wires one unit per action must
+therefore make the unit's imported `.cmi` files visible to the action —
+under a sandbox, declare them as dependencies.
+
 ## Unit files: any build system
 
 The unit file is the one interface a foreign build system targets. Litany
@@ -227,7 +238,7 @@ format:
 ```
 $ litany units
 (litany-units 1)
-(cmi-dirs _build/default/lib/.inventory.objs/byte)
+(compile-dir _build/default)
 (unit (source lib/inventory.ml) (cmt _build/default/lib/.inventory.objs/byte/inventory.cmt) (library inventory) (public false) (kind lib))
 ```
 
@@ -245,8 +256,12 @@ any path round-trips; `--save` writes csexp, one form per line). In order:
 1. `(litany-units 1)` — required header.
 2. `(complete false)` — optional; state it when the file is not the
    producer's whole universe (project rules need completeness).
-3. `(cmi-dirs <dir>...)` — optional; directories searched for the `.cmi`
-   files of dependencies (identity resolution).
+3. `(compile-dir <dir>)` — optional; the directory the compiler ran in,
+   relative to where litany runs, like every path in the file. Each unit's
+   recorded load path is anchored there to find the interfaces it was
+   compiled against (a unit whose interfaces cannot be found, or have
+   changed, is skipped as `missing import` or `stale import`). Defaults to
+   `.`, the compile-in-place case; dune's is `_build/default`.
 4. One `(unit ...)` form per unit. Fields, all `(key value)` atom pairs,
    in canonical order `source cmt cmti pp-source library public kind`:
    `source` plus at least one of `cmt`/`cmti` are required; `pp-source`
@@ -270,14 +285,19 @@ $ litany check --cmt-root _build/default
 ```
 
 Pairs `.cmt` artifacts under DIR with sources under the workspace root by
-the digest witness alone. No library ownership metadata, so local rules
-only; the admission listing says `roster: none (project rules
-unavailable)`. Stanza kind comes from the artifacts' dune object
-directories (`.NAME.objs` a library, `.NAME.eobjs` an executable), so
-kind-gated rules run over a dune build tree. A store whose artifacts sit
-in no object directory carries no kind: the summary then enumerates the
-selected kind-gated rules, one line each, so their zero findings never
-read as a clean corpus, and the run is not clean:
+the digest witness alone. DIR must be the directory the compiler ran in —
+for dune the context root, `_build/default`, not the workspace root — since
+each unit's recorded load path is anchored there; artifacts walked from
+elsewhere (copied out of the build tree, or a dune tree walked from its
+root) find none of their interfaces and are not judged (`missing
+import`). No library ownership metadata, so local rules only; the
+admission listing says `roster: none (project rules unavailable)`. Stanza
+kind comes from the artifacts' dune object directories (`.NAME.objs` a
+library, `.NAME.eobjs` an executable), so kind-gated rules run over a dune
+build tree. A store whose artifacts sit in no object directory carries no
+kind: the summary then enumerates the selected kind-gated rules, one line
+each, so their zero findings never read as a clean corpus, and the run is
+not clean:
 
 ```
 roster: restricted-global-mutable-state withheld (kind-gated; no unit in this lane carries a stanza kind)
@@ -304,9 +324,12 @@ the per-unit reasons either way.
 
 `litany check` caches per-unit results by default, so an unchanged unit
 replays instead of re-analyzing. The key covers everything that can
-change a unit's result: the artifact and source digests, the unit's
+change a unit's result: the artifact and source digests (a preprocessed
+unit's built `.pp.ml` too), the directory its compiler ran in, the unit's
 roster metadata and interface source, the `litany` file, build currency,
-the selected rules, and the litany binary itself. A changed component is
+the selected rules, and the litany binary itself; the compiled interfaces
+the unit was resolved against are recorded with the result and re-checked
+before it replays. A changed component is
 a miss and a recompute — never a stale replay — and a corrupt entry
 counts as a miss and heals on the next store. Output never varies with
 cache state: pages are byte-identical warm or cold.

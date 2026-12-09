@@ -493,7 +493,13 @@ Three recorded ways a rule reports nothing while measuring nothing:
 
 - **Resolver muting.** One version-incompatible `stdlib.cmi` on the walk
   path made every canonical-name rule return nothing — no failure, no
-  degradation, exit 0; verified with an A/B repro.
+  degradation, exit 0; verified with an A/B repro. Resolution now reads only
+  the interfaces a unit imported, along its own load path, after the import
+  filter checked their CRCs: such a file skips the unit (`stale import`),
+  and one whose signature still cannot be read degrades every unit needing
+  it, each in its own row. A unit that imports nothing of a name's defining
+  unit matches nothing for that name, by design — check that a fixture
+  meant to fire actually uses the library.
 - **Gate silence.** Roster-kind-gated rules (`suspicious-exit-in-library`,
   `suspicious-print-debugging`) are structurally idle on every
   `--cmt-root` corpus, because the walk lane has no roster.

@@ -95,20 +95,41 @@ is captured at join time either way; it is the write baseline for fixes. A
 unit is *preprocessed* iff its witness is Derived or its `cmt_args` carry
 `-pp`/`-ppx`; fixes there downgrade Safe → Unsafe.
 
+**The unit carries its world.** The witness covers the unit's bytes; the
+*import filter* covers the interfaces it was typed against. A unit's load
+path is its own `cmt_loadpath`, visible entries then hidden — the
+compiler's search order — each relative entry (the empty one is the
+compiler's working directory) anchored at the directory the compiler ran
+in. The artifact does not record that directory (`cmt_builddir` is
+fictitious under dune, and the recorded `-o` is never read as a path), so
+the lane states it: dune's context root `_build/<ctx>` (dune runs every
+compile there), the `--cmt-root` directory, a unit file's `(compile-dir
+DIR)` form (default `.`), and for `litany unit` the innermost
+`_build/<ctx>` ancestor of the artifact, else the working directory. For
+every `(name, Some crc)` of `cmt_imports` — the unit's own interface aside:
+the compiler writes or reads it beside its output, never along the path —
+the first `name.cmi` along that path must exist and carry `crc`, else the
+unit skips as `missing import` or `stale import`, naming the import. The
+stored CRC is read without unmarshalling the signature; directory listings
+and CRCs are memoized per process. What the two checks do not prove — the
+command line (`-open`, flags), the set of modules the build made visible,
+the preprocessor edge — stays the build's to keep current.
+
 **Skips.** A unit that fails admission is a skip with an enumerated reason
-(stale, missing source or artifact, wrong magic, unreadable or corrupt
-artifact, derived-needs-build). A skipped unit the run was asked about —
-one outside the paths the configuration ignores — is *not judged*: the
-page names it by cause and the run is not clean (exit 1); a skip under an
-ignored path is only counted. The magic number is checked before any
-decode. The same holds for the one-unit gate (`litany unit`) and for a
-workspace whose artifacts all mismatch this litany's compiler: no
-escalation, no refusal — litany ran, and says what it could not judge.
-An interface-only module (an `.mli` with no `.ml`) is not a unit this
-release lints: when its `.cmti` records the digest of the bytes on disk it
-is neither judged nor skipped — no row, like a companion interface — and
-`--list-units` lists it as `intf`; a stale or missing `.cmti` is a skip
-like any other.
+(stale, stale or missing import, missing source or artifact, wrong magic,
+unreadable or corrupt artifact, derived-needs-build). A skipped unit the
+run was asked about — one outside the paths the configuration ignores — is
+*not judged*: the page names it by cause and the run is not clean (exit
+1); a skip under an ignored path is only counted. The magic number is
+checked before any decode. The same holds for the one-unit gate (`litany
+unit`) and for a workspace whose artifacts all mismatch this litany's
+compiler: no escalation, no refusal — litany ran, and says what it could
+not judge. An interface-only module (an `.mli` with no `.ml`) is not a
+unit this release lints: when its `.cmti` records the digest of the bytes
+on disk it is neither judged nor skipped — no row, like a companion
+interface — and `--list-units` lists it as `intf`; a stale or missing
+`.cmti` is a skip like any other. Its freshness is that digest alone: no
+import filter runs over a `.cmti`.
 `Unit.t` has no other constructor: a typed finding on unverified code is
 unrepresentable.
 
@@ -124,12 +145,12 @@ every reclassification is auditable; line directives naming `.ml` files
 stands in until build systems declare producers through the roster.
 
 **Roster.** The trusted enumeration that unlocks project rules: the
-complete unit list, per-unit library/visibility/kind, cmi search dirs.
-Lanes without one run local rules only. Stanza kind is a fact of every
-lane: where an adapter declares none, it is read from the artifact's dune
-object directory (`.NAME.objs` a library, `.NAME.eobjs` the executable
-family), so kind-gated rules run wherever the artifacts sit in a dune
-tree. Unknown visibility defaults to
+complete unit list, per-unit library/visibility/kind, and the directory the
+compiler ran in. Lanes without one run local rules only. Stanza kind is a
+fact of every lane: where an adapter declares none, it is read from the
+artifact's dune object directory (`.NAME.objs` a library, `.NAME.eobjs`
+the executable family), so kind-gated rules run wherever the artifacts sit
+in a dune tree. Unknown visibility defaults to
 public (a root), never to dead-code candidate.
 
 ## Adapters
@@ -188,14 +209,33 @@ architecture: the linter never drives a foreign build, and there is no
 `Pat`'s one semantic primitive: `Pat.ident "Stdlib.List.length"` matches an
 identifier whose declaration UID (`Shape.Uid.t`, carried by the typedtree
 on values, constructors, and labels) equals the UID the canonical name
-denotes. Resolution happens once per run by **signature walking**: read the
-defining compilation unit's `.cmi` and walk its signature by name,
+denotes. Resolution is per unit, by **signature walking**: read the
+defining compilation unit's `.cmi` — the first along *this unit's* load
+path, and only if the unit imported it with a CRC (an interface that passed
+the import filter); a unit that does not import the defining unit matches
+nothing and no file is read for it — and walk its signature by name,
 descending submodules, hopping `Mty_alias` to the aliased unit, expanding
 `Mty_ident`, descending functor results. Inside the defining unit itself,
 use sites carry implementation UIDs, so each canonical UID with that unit's
 name is extended by the unit's own `cmt_declaration_dependencies` reverse
 image (Impl→Intf item pairs only). Per-node work is UID equality against a
 1–2 element set; no `Env`/`Load_path` state is touched on the match path.
+One exception reads beyond the imports: a fix's spelling check
+(`Scope.resolves`) asks what an identifier it is about to write will denote,
+so it reads the first interface along the load path whether imported or
+not — the file the compiler will read once the fix lands.
+
+Every interface lookup a unit performs — the filter's and resolution's — is
+recorded as (unit name, file, CRC) in the unit's report row. Files and
+signatures are memoized by path, never by unit name: two units can name
+the same compilation unit and mean different files (two executables'
+`Dune__exe__Util`). A cached row replays only after its recorded lookups,
+redone along its load path, find the same files with the same CRCs; the
+cache key itself carries everything known before the load, the compile
+directory and a preprocessed unit's `.pp.ml` bytes included. An imported
+cmi that passes the filter but whose signature cannot be read degrades
+every unit whose resolution needs it, each in its own row, and such a row
+is never cached.
 
 A name that fails to resolve matches nothing at check time and is a hard
 error in the rule's own tests. Documented limits: module ascription mints
@@ -507,8 +547,8 @@ the namespace:
 | `apply` | `plan`, `outcome` | Single-file fix application: pure planning and patching under an IO shell that verifies before it writes. |
 | `finding` | `Finding.t` | One diagnostic at one owned location; carries the dedup key and the total order. |
 | `source` | `Source.t` | The editable source snapshot: bytes, line index, slicing, offset-consistency. |
-| `naming` | `Name.t`, `Resolver.t` | Canonical names resolved to declaration UIDs by signature walking over `.cmi`s. |
-| `roster` | `Roster.t`, `Entry.t` | The adapter-supplied enumeration of units, with ownership metadata, completeness, and the cmi search path. |
+| `naming` | `Name.t`, `Interfaces.t`, `Resolver.t` | Canonical names resolved to declaration UIDs by signature walking over the `.cmi`s along one unit's load path; the import filter. |
+| `roster` | `Roster.t`, `Entry.t` | The adapter-supplied enumeration of units, with ownership metadata, completeness, and the directory the compiler ran in. |
 | `unit` | `Unit.t`, `Witness.t`, `Skip.t` | The admitted join of source and artifact; the loader; the skip taxonomy; demand-gated substrates. |
 | `pat` | `('m,'k,'r) Pat.t` | CPS typed-pattern combinators; `ident` by resolved UID is the one semantic primitive. |
 | `rule` | `Rule.t`, `meta` | One declaration per rule; kind-fixing constructors; `Group`/`Stability`/`Severity` policy; selection. |
