@@ -317,18 +317,41 @@ let check root cmt_root units no_build trust_build list_units select ignore fix
                 (Cli_common.refuse "cannot enter the workspace root %s: %s"
                    source_root msg)
         in
+        (* The dune lane's roster is root-relative — and so are the config
+           file's path globs and every finding path — so a terminal run
+           enters [--root] first, exactly as the in-action lane enters its
+           source root: the same units, from any working directory. An
+           explicit [--cache-dir] was authored against the caller's
+           directory and is anchored there before the move. *)
+        let cache_dir =
+          Option.map
+            (fun d ->
+              if Filename.is_relative d then Filename.concat (Sys.getcwd ()) d
+              else d)
+            cache_dir
+        in
         match
           match vantage with
           | Action { source_root; context; subdir }
             when cmt_root = None && units = None ->
-              rebase source_root (context, subdir, None)
+              Result.map (fun ctx -> (root, ctx))
+                (rebase source_root (context, subdir, None))
           | Sandboxed { source_root; context; sandbox; subdir }
             when cmt_root = None && units = None ->
-              rebase source_root (context, subdir, Some sandbox)
-          | Action _ | Sandboxed _ | Shell | Exec -> Ok None
+              Result.map (fun ctx -> (root, ctx))
+                (rebase source_root (context, subdir, Some sandbox))
+          | (Shell | Exec)
+            when cmt_root = None && units = None && root <> "." -> (
+              match Sys.chdir root with
+              | () -> Ok (".", None)
+              | exception Sys_error msg ->
+                  Error
+                    (Cli_common.refuse "cannot enter the workspace root %s: %s"
+                       root msg))
+          | Action _ | Sandboxed _ | Shell | Exec -> Ok (root, None)
         with
         | Error code -> code
-        | Ok in_action_ctx -> (
+        | Ok (root, in_action_ctx) -> (
             match
               (* Explicit machine formats refuse the two text-surface modes; the
                  GITHUB_ACTIONS auto-selection is a default, not a mandate, and

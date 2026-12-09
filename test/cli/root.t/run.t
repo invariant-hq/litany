@@ -38,3 +38,27 @@ The one argv carried --root:
 
   $ cat args.log
   build --root . @check
+
+--root admits the same units from any working directory: the run from
+the parent and the run from inside the project read the same tree and
+print the same page (paths stay relative to the project root).
+
+  $ mkdir real && cd real
+  $ cat > dune-project <<'EOP'
+  > (lang dune 3.20)
+  > EOP
+  $ cat > dune <<'EOP'
+  > (library (name rootlib))
+  > EOP
+  $ cat > length.ml <<'EOP'
+  > let is_empty xs = List.length xs = 0
+  > EOP
+  $ env -u INSIDE_DUNE litany check > ../inside.out; echo "exit=$?"
+  exit=1
+  $ cd ..
+  $ env -u INSIDE_DUNE litany check --root real > outside.out; echo "exit=$?"
+  exit=1
+  $ env -u INSIDE_DUNE litany check --root real --no-build > nobuild.out; echo "exit=$?"
+  exit=1
+  $ cmp inside.out outside.out && cmp inside.out nobuild.out && grep "rules selected" outside.out
+  28 rules selected · 2 of 2 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
