@@ -21,6 +21,12 @@ let inert_message name =
   Printf.sprintf
     "%s references no binding of its group — extract it as a plain let" name
 
+let acyclic_message name =
+  Printf.sprintf
+    "%s is in no cycle with its group and does not call itself — extract it \
+     as a plain let after the bindings it uses"
+    name
+
 let () =
   Windtrap.run "needless-and-binding"
     [
@@ -45,8 +51,8 @@ let () =
               self_message "go_around";
               inert_message "go_label";
               inert_message "ida";
-              inert_message "idb";
-              inert_message "pea";
+              acyclic_message "idb";
+              acyclic_message "pea";
               inert_message "qea";
             ]
             (List.map

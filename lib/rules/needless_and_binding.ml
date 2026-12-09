@@ -26,7 +26,8 @@ split or moved.
 Fires once per binding of a recursive multi-binding group that is
 mutually reachable with no sibling over the identity-resolved
 reference graph — self-recursive-only bindings extract as their own
-`let rec`, inert bindings as a plain `let`; the message says which.
+`let rec`, the others as a plain `let` (after the siblings they use,
+when they use any); the message says which.
 Members of a genuine cycle never fire, and groups where no binding
 references the group at all are suspicious-rec-without-recursion's
 finding, never this rule's — an exact partition. Edges are proved from
@@ -47,6 +48,14 @@ let self_message name =
 let inert_message name =
   Printf.sprintf
     "%s references no binding of its group — extract it as a plain let" name
+
+(* Not recursive, in no cycle, but it does use siblings (an acyclic
+   member): it extracts as a plain [let] placed after what it uses. *)
+let acyclic_message name =
+  Printf.sprintf
+    "%s is in no cycle with its group and does not call itself — extract it \
+     as a plain let after the bindings it uses"
+    name
 
 let span_of_loc (loc : Location.t) =
   let start = loc.Location.loc_start.Lexing.pos_cnum
@@ -97,6 +106,14 @@ let rule =
           if (not !placeable) || not any_edge then []
           else begin
             let self = Array.init n (fun i -> reach.(i).(i)) in
+            let uses_sibling =
+              Array.init n (fun i ->
+                  let found = ref false in
+                  for j = 0 to n - 1 do
+                    if j <> i && reach.(i).(j) then found := true
+                  done;
+                  !found)
+            in
             for k = 0 to n - 1 do
               for i = 0 to n - 1 do
                 for j = 0 to n - 1 do
@@ -118,6 +135,8 @@ let rule =
                      let name, _, _, anchor = rows.(i) in
                      let message =
                        if self.(i) then self_message name.Location.txt
+                       else if uses_sibling.(i) then
+                         acyclic_message name.Location.txt
                        else inert_message name.Location.txt
                      in
                      [ Finding.v ~loc:anchor message ]))

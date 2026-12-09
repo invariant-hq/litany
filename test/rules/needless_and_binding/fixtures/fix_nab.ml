@@ -30,7 +30,9 @@ let expr_level () =
 
 (* Spec positive 5, the decided case: a one-directional chain passes
    the partition gate, yet neither binding sits in a cycle — both
-   report, since a plain sequence needs no chain at all. *)
+   report, since a plain sequence needs no chain at all. idb uses ida, so
+   its message says it goes after what it uses rather than that it
+   references nothing. *)
 let rec ida (* FIRE *) x = x
 and idb (* FIRE *) y = ida y
 
