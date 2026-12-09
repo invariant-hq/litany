@@ -8,49 +8,47 @@ open Litany
 let meta =
   Rule.meta ~name:"invalid-hashtable-key" ~group:Rule.Suspicious ~since:"1.0"
     ~fix:Rule.Never
-    ~summary:"polymorphic Hashtbl operation on a value proved functional"
+    ~summary:"polymorphic Hashtbl lookup on a key proved functional"
     ~doc:
       {|`Stdlib.Hashtbl`'s default operations hash and compare keys with the
-polymorphic primitives. A functional key is broken at runtime, but not
-by hashing: hashing a closure returns a value — different on every run
-— and a lookup raises `Invalid_argument` only when a distinct
-functional key shares its bucket, misses silently otherwise, and
-succeeds only on physical identity.
+polymorphic primitives. A functional key breaks the lookups: comparing
+two distinct closures raises `Invalid_argument`, so `find`, `mem`,
+`remove`, and `replace` raise when a distinct functional key shares the
+bucket, miss when none does, and succeed only on the very same closure.
+Adding and hashing do not compare: a table filled with `add` and read
+with `iter` or `fold` works, and `Hashtbl.hash` of a closure is stable
+within a run (it changes between runs).
 
     (* bad *)  Hashtbl.mem callbacks handler
     (* good *) Hashtbl.mem callbacks (Handler.id handler)
 
-Fires when `Hashtbl.find`, `find_opt`, `find_all`, `mem`, `remove`,
-`seeded_hash`, `hash`, `hash_param`, `add`, or `replace` resolves to its
-`Stdlib` declaration at exact arity and the hashed argument's type
-proves a function: an arrow, or a `list`, `array`, or `option` of one. The proof never guesses — type
-variables and abbreviations (`type callback = int -> int`) stay clean,
-as do shadowed `Hashtbl` modules, partial applications, and
-`Hashtbl.Make` instances, whose operations carry the functor's own
-identities and whose custom hash is exactly the remedy. No fix: choosing
-a hashable key needs domain intent.|}
+Fires when `Hashtbl.find`, `find_opt`, `find_all`, `mem`, `remove`, or
+`replace` resolves to its `Stdlib` declaration at exact arity and the
+key argument's type proves a function: an arrow, or a `list`, `array`,
+or `option` of one. The proof never guesses — type variables and
+abbreviations (`type callback = int -> int`) stay clean, as do shadowed
+`Hashtbl` modules, partial applications, and `Hashtbl.Make` instances,
+whose operations carry the functor's own identities and whose custom
+hash is exactly the remedy. `Hashtbl.add`, `hash`, `seeded_hash`, and
+`hash_param` deliberately do not fire: they never compare keys. No fix:
+choosing a hashable key needs domain intent.|}
     ()
 
 (* Tuple components still await a version-stable Ttuple seam — a
    recorded false negative. *)
 let keyed =
   Pat.(
-    apply (ident "Stdlib.Hashtbl.hash") (__ ^:: nil)
-    ||| apply
-          (idents
-             [
-               "Stdlib.Hashtbl.find";
-               "Stdlib.Hashtbl.find_opt";
-               "Stdlib.Hashtbl.find_all";
-               "Stdlib.Hashtbl.mem";
-               "Stdlib.Hashtbl.remove";
-               "Stdlib.Hashtbl.seeded_hash";
-             ])
-          (drop ^:: __ ^:: nil)
-    ||| apply
-          (idents [ "Stdlib.Hashtbl.add"; "Stdlib.Hashtbl.replace" ])
-          (drop ^:: __ ^:: drop ^:: nil)
-    ||| apply (ident "Stdlib.Hashtbl.hash_param") (drop ^:: drop ^:: __ ^:: nil))
+    apply
+      (idents
+         [
+           "Stdlib.Hashtbl.find";
+           "Stdlib.Hashtbl.find_opt";
+           "Stdlib.Hashtbl.find_all";
+           "Stdlib.Hashtbl.mem";
+           "Stdlib.Hashtbl.remove";
+         ])
+      (drop ^:: __ ^:: nil)
+    ||| apply (ident "Stdlib.Hashtbl.replace") (drop ^:: __ ^:: drop ^:: nil))
 
 (* Predefined containers whose elements the polymorphic hash walks. *)
 let container_paths = Predef.[ path_list; path_array; path_option ]
@@ -73,7 +71,7 @@ let rule =
   | Some true ->
       [
         Finding.v ~loc:e.exp_loc
-          "Hashtbl's polymorphic hash is unreliable on functional values: \
-           nondeterministic per run, and lookups miss or raise";
+          "Hashtbl lookup on a functional key raises Invalid_argument when \
+           a distinct closure shares the bucket";
       ]
   | Some false | None -> []

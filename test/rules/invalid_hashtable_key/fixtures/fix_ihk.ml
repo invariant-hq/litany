@@ -10,8 +10,14 @@ let p2 = Hashtbl.find tbl f (* FIRE *)
 let p3 = Hashtbl.find_opt tbl f (* FIRE *)
 let p4 = Hashtbl.find_all tbl f (* FIRE *)
 let p5 = Hashtbl.remove tbl f (* FIRE *)
-let p6 = Hashtbl.hash f (* FIRE *)
-let p7 = Hashtbl.seeded_hash 42 f (* FIRE *)
+
+(* Hashing never compares: [Hashtbl.hash f] is stable within a run, and a
+   table filled with [add] and read by [iter]/[fold] works (probe: 40
+   closures added and folded without error). *)
+let n8 = Hashtbl.hash f
+let n9 = Hashtbl.seeded_hash 42 f
+let n10 = Hashtbl.hash_param 10 100 f
+let n11 = Hashtbl.add tbl f "kept"
 
 (* Containers of functions prove a function through list/array/option. *)
 let tbl_list : ((int -> int) list, string) Hashtbl.t = Hashtbl.create 7
@@ -36,11 +42,8 @@ let g : callback = fun x -> x
 let tbl_cb : (callback, string) Hashtbl.t = Hashtbl.create 7
 let n2 = Hashtbl.mem tbl_cb g
 
-(* The arity-3 legs (the apply3 leg): add and
-   replace hash their key argument, hash_param its third. *)
-let p11 = Hashtbl.add tbl f "kept" (* FIRE *)
+(* The arity-3 leg: replace looks its key up before it writes. *)
 let p12 = Hashtbl.replace tbl f "kept" (* FIRE *)
-let p13 = Hashtbl.hash_param 10 100 f (* FIRE *)
 
 (* A *value* that is a function is fine; only the key position is
    hashed and compared. *)
