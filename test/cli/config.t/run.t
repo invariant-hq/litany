@@ -23,8 +23,8 @@ whole session.)
   $ cat > length.ml <<'EOP'
   > let is_empty xs = List.length xs = 0
   > EOP
-  $ cat > chain.ml <<'EOP'
-  > let path = "a" ^ "b" ^ "c" ^ "d"
+  $ cat > deny.ml <<'EOP'
+  > let refuse () = invalid_arg "refused"
   > EOP
   $ cat > vendor/vlen.ml <<'EOP'
   > let vendored xs = List.length xs = 0
@@ -62,27 +62,28 @@ The file's lint block feeds the same selection as the flags. select
 replaces the default set; extend adds to it.
 
   $ cat > litany <<'EOP'
-  > (lint (select quadratic-string-concat-chain))
-  > (rule quadratic-string-concat-chain
-  >  (max-segments 3))
+  > (lint (select restricted-dependency))
+  > (rule restricted-dependency
+  >  (forbid Stdlib.invalid_arg
+  >   (use "Import.invalid_arg'")))
   > EOP
   $ env -u INSIDE_DUNE litany check
-  File "chain.ml", line 1, characters 11-32:
-  1 | let path = "a" ^ "b" ^ "c" ^ "d"
-                 ^^^^^^^^^^^^^^^^^^^^^
-  Warning 0 [quadratic-string-concat-chain]: chained (^) recopies later segments; use String.concat
+  File "deny.ml", line 1, characters 16-27:
+  1 | let refuse () = invalid_arg "refused"
+                      ^^^^^^^^^^^
+  Warning 0 [restricted-dependency]: Stdlib.invalid_arg is a restricted value; use Import.invalid_arg'
   
   1 rule selected · 5 units · 1 finding · 0 skipped · 2 facts-only
   [1]
 
-The per-rule option is live: at the default threshold the four-segment
-chain fires (above, via (max-segments 3)); raising it to 4 tolerates the
-chain and the run is clean.
+The per-rule option is live: the forbid above fires on deny.ml; forbidding
+another value instead leaves the run clean.
 
   $ cat > litany <<'EOP'
-  > (lint (select quadratic-string-concat-chain))
-  > (rule quadratic-string-concat-chain
-  >  (max-segments 4))
+  > (lint (select restricted-dependency))
+  > (rule restricted-dependency
+  >  (forbid Stdlib.failwith
+  >   (use "Import.failwith'")))
   > EOP
   $ env -u INSIDE_DUNE litany check 2>&1 | head -1
   1 rule selected · 5 units · 0 findings · 0 skipped · 2 facts-only
@@ -93,8 +94,8 @@ Flags override the file — a given --select replaces the file's select and
 extend together (the file still validates first; the flag does not turn
 errors off), and a given --ignore replaces the file's ignore.
 
-  $ env -u INSIDE_DUNE litany check --select default 2>&1 | grep -E "rules selected|quadratic"
-  litany: rule "quadratic-string-concat-chain" is configured but not selected
+  $ env -u INSIDE_DUNE litany check --select default 2>&1 | grep -E "rules selected|restricted"
+  litany: rule "restricted-dependency" is configured but not selected
   27 rules selected · 5 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 2 facts-only
   $ cat > litany <<'EOP'
   > (lint (ignore needless-list-length))
@@ -102,7 +103,7 @@ errors off), and a given --ignore replaces the file's ignore.
   $ env -u INSIDE_DUNE litany check 2>&1 | grep -c needless-list-length
   0
   [1]
-  $ env -u INSIDE_DUNE litany check --ignore trailing-whitespace 2>&1 | grep -c needless-list-length
+  $ env -u INSIDE_DUNE litany check --ignore manual-list-map 2>&1 | grep -c needless-list-length
   2
 
 A typo is an error with a position and a suggestion, never a silent
@@ -121,9 +122,9 @@ selection vocabulary), and a malformed rule option all refuse with exit 2.
   $ env -u INSIDE_DUNE litany check
   litany: litany:1:15: "unused-allow" is engine-owned hygiene, not a selectable rule
   [2]
-  $ printf '(rule quadratic-string-concat-chain (max-segments zero))\n' > litany
+  $ printf '(rule restricted-dependency (forbid Legacy))\n' > litany
   $ env -u INSIDE_DUNE litany check
-  litany: litany:1:51: option "max-segments" wants an integer, not "zero"
+  litany: litany:1:29: forbid Legacy wants a (use "<replacement>") remedy — every ban names its replacement
   [2]
   $ printf '(rule needless-list-length (max 3))\n' > litany
   $ env -u INSIDE_DUNE litany check
@@ -146,17 +147,25 @@ once; exact-name selection warns nothing.
   exit=1
   0
 
-all excludes the restriction tier, so the full-catalog audit spells
-all,restriction,nursery. It still carries the one cherry-picking note,
-plus the selected-but-unconfigured note for each configured policy the
-audit runs with no (rule ...) form:
+all excludes the pedantic and restriction tiers, so the full-catalog
+audit spells all,pedantic,restriction,nursery. It still carries the one
+cherry-picking note, plus the selected-but-unconfigured note for each
+configured policy the audit runs with no (rule ...) form:
 
   $ rm litany
-  $ env -u INSIDE_DUNE litany check --select all,restriction,nursery > page 2> warn; echo "exit=$?"
+  $ env -u INSIDE_DUNE litany check --select all,pedantic,restriction,nursery > page 2> warn; echo "exit=$?"
   exit=1
   $ cat warn
   litany: restriction rules are independent house policies, and some contradict each other — adopt each by exact name; the group token enables 12 of 12 restriction rules (group tokens cover stable rules only; nursery members need "nursery" or their exact name)
   litany: rule "restricted-dependency" is selected but not configured; it reports nothing without a (rule restricted-dependency ...) form
   litany: rule "restricted-export-name" is selected but not configured; it reports nothing without a (rule restricted-export-name ...) form
   $ grep -oE "[0-9]+ rules selected" page
-  80 rules selected
+  75 rules selected
+
+A retired rule's name is an unknown name like any other: the config
+refuses with the usual error, and the entry should be deleted.
+
+  $ printf '(lint (ignore trailing-whitespace))\n' > litany
+  $ env -u INSIDE_DUNE litany check
+  litany: litany:1:15: unknown rule or group "trailing-whitespace"
+  [2]

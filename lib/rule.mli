@@ -32,13 +32,29 @@
 module Group : sig
   (** The type for rule groups — the semantic category of what a rule detects.
       Selection by group name ([select = ["style"]]) and severity both derive
-      from it. *)
+      from it. Each definition is the test a reviewer applies when a rule is
+      added or regrouped; [doc/manual/rules.md] mirrors this list. *)
   type t =
-    | Correctness  (** The code is wrong. Error, on by default. *)
-    | Suspicious  (** Probably wrong or misleading. Warning, on. *)
-    | Perf  (** Needlessly expensive. Warning, on. *)
-    | Style  (** Contrary to house idiom. Warning, off by default. *)
-    | Pedantic  (** Defensible but strict. Warning, off by default. *)
+    | Correctness
+        (** Code that is wrong as written: it raises, answers a constant, or
+            computes something other than what it spells, whatever the
+            program around it intends. Error, on by default. *)
+    | Suspicious
+        (** Code that is probably not what was meant: legal, sometimes
+            intended, but misleading enough that a maintainer reading the
+            finding usually changes it. Warning, on by default. *)
+    | Perf
+        (** Needless work: an equivalent spelling allocates, traverses, or
+            copies less. Warning, on by default. *)
+    | Style
+        (** A simpler exact spelling exists: the rewrite is exact (shipped as
+            a fix where it can be), and maintainers take it when offered.
+            Warning, off by default; inside [all]. *)
+    | Pedantic
+        (** True by contract, but maintainers rarely act on the finding
+            (would-act near zero in the record) or the rule encodes an
+            opinion. Warning, off by default, and outside [all]: selected by
+            [pedantic] or by name. *)
     | Restriction
         (** Legitimate code, restricted by house policy. Warning, off — and
             outside [all]; cherry-picked. *)
@@ -421,11 +437,13 @@ val select :
 
     A token is a set name ([all], [default]), a stability tier ([nursery]), a
     group name ({!Group.to_string}), a rule name, or a tombstone alias
-    ({!renamed_from}, resolved to its rule with a warning). Each token mentions
-    rules: [all] every [Stable] rule outside [Restriction] — {e not} the whole
-    catalog: [Nursery] rules are off under every group and set until they
-    graduate, and [Restriction] rules are house policies meant to be
-    cherry-picked, so the full-catalog audit spells [all,restriction,nursery];
+    ({!renamed_from}, resolved to its rule with a warning). Each token
+    mentions rules: [all] every [Stable] rule outside [Pedantic] and
+    [Restriction] — {e not} the whole catalog: [Nursery] rules are off under
+    every group and set until they graduate, [Pedantic] rules are true but
+    rarely acted on, and [Restriction] rules are house policies meant to be
+    cherry-picked, so the full-catalog audit spells
+    [all,pedantic,restriction,nursery];
     [default] the on-by-default set — [Stable] rules of [Correctness],
     [Suspicious], and [Perf] (group is policy); [nursery] every [Nursery] rule;
     a group name its [Stable] rules (nursery rules join only by tier or exact

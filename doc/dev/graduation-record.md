@@ -70,7 +70,7 @@ zero as grounds to graduate:
 | Rules in the catalog | 80 | 79 | 1 retired |
 | Stable | 13 | 68 | +55 |
 | — in the default set (stable correctness, suspicious, perf) | 7 | 30 | +23 (1 correctness, 17 suspicious, 5 perf) |
-| — stable, opt-in (style, pedantic) | 6 | 28 | +18 style, +4 pedantic |
+| — stable, opt-in (style, pedantic) | 6 | 28 | +19 style, +3 pedantic |
 | — stable restriction (cherry-pick only, outside `all`) | 0 | 10 | +10 |
 | `all` (every stable rule outside restriction) | 13 | 58 | +45 |
 | Nursery | 67 | 11 | 10 NARROW, 1 HOLD |
@@ -78,8 +78,18 @@ zero as grounds to graduate:
 
 Verdicts over the 67 nursery rules: 55 GRADUATE, 10 NARROW, 1 HOLD,
 1 RETIRE. By group: correctness 1/1 graduate; suspicious 17 graduate,
-4 narrow; perf 5/5 graduate; style 18 graduate, 4 narrow; pedantic 4
-graduate, 2 narrow, 1 hold, 1 retire; restriction 10/10 graduate.
+4 narrow; perf 5/5 graduate; style 19 graduate, 5 narrow; pedantic 3
+graduate, 1 narrow, 1 hold, 1 retire; restriction 10/10 graduate.
+(Corrected 2026-12: this record first filed `manual-boolean-operator` and
+`eta-reducible-forwarding` as pedantic; both have been `style` in source
+since before this review.)
+
+As shipped, the arithmetic above did not hold: the retirement of
+`manual-format-quoting` never landed, so 1.0 (and the tree through
+`d5bc72c`) carried 80 rules, 12 of them nursery. Folding
+`needless-identity-function` into `manual-eta-lambda` later kept both
+counts. The removal landed with the 2026-12 retirements
+([Retirements](#retirements)), which also give the current arithmetic.
 
 ## Consistency check
 
@@ -221,7 +231,7 @@ fires on it.
 | `redundant-nested-if` | style | nursery → stable | no | 0 / 5 (2 distinct) / 0; ocaml `format.ml:772`, ocamlformat `format_.ml:882` else-less nests; fix withheld on `begin` in the gap, per spec |
 | `redundant-not-not` | style | nursery → stable | no | 0 / 0 / 0 (self zero structural: the workspace config ignores fixtures); suite 5 FIRE incl. `Bool.not`/`@@`, 7 negatives; corpus grep finds only the rule's own doc string |
 | `redundant-return-bind` | style | nursery → stable | no | 0 / 0 / 0; suite 5 FIRE over Option/Result/Lwt, 5 negatives; grep for `Option.bind (Some`, `Result.bind (Ok`, `Lwt.return _ >>=` empty |
-| `manual-boolean-operator` | pedantic | nursery → stable | no | 6 / 578 / 61; 18 sampled across litany, astring, cmdliner, eqaf, fmt, fpath, lsp, merlin, stdlib, ocamlformat, odoc: 18/18 true, would-act non-zero (eqaf, lsp, merlin); stdlib scanning ladders are why it is pedantic; fix Unsafe-gated |
+| `manual-boolean-operator` | style | nursery → stable | no | 6 / 578 / 61; 18 sampled across litany, astring, cmdliner, eqaf, fmt, fpath, lsp, merlin, stdlib, ocamlformat, odoc: 18/18 true, would-act non-zero (eqaf, lsp, merlin); stdlib scanning ladders are why it is pedantic; fix Unsafe-gated |
 | `quadratic-string-concat-chain` | pedantic | nursery → stable | no | 49 / 355 / 552; 15 sampled right-associated ≥3-segment `Stdlib.(^)` chains, no parenthesised or rebound-operator misfire; mostly 3-segment messages — contained by group and `(max-segments <n>)` |
 | `suspicious-general-float-equality` | pedantic | nursery → stable | no | 0 / 38 (22 distinct) / 2; all 24 sites deliberate (shortest round-trip tests, NaN self-tests, `is_integer`, epsilon fast path, sentinels) and contract-true; the "annotate" remedy is always valid |
 | `suspicious-transposable-arguments` | pedantic | nursery → stable | no | kind-gated; 0 over the in-place build, verified (no `T -> T -> T` spine in any `lib/*.mli`); suite 5/5 incl. derived-export and mli-backed gates; single-corpus evidence noted |
@@ -256,7 +266,7 @@ workspace's call. None enters `default` or `all`.
 | `needless-fun-match` | style | nursery (unchanged) | no | NARROW — 15 / 1409 / 97; ~10% have a type-annotated final parameter that `function` cannot carry, the class the spec already excludes for scrutinee constraints |
 | `needless-identity-function` | style | nursery (unchanged) | no | NARROW — 2 / 52 / 13; fires on a coerced argument (`fun env -> f (env :> …)`) and on an annotated parameter despite the spec's exclusion |
 | `missing-final-newline` | style | nursery (unchanged) | no | NARROW — 110 / 1 / 70; 180/181 are dune-generated empty-interface stubs under `_build`, every one with a Safe fix that would write into `_build`; the generated-unit gate misses them |
-| `eta-reducible-forwarding` | pedantic | nursery (unchanged) | no | NARROW — 4 / 1269 / 145; coerced arguments (odoc `Ident.compare (a :> Ident.any) …`, 22 sites) and annotated parameters/returns (39% of pkg) where the reduction changes the type |
+| `eta-reducible-forwarding` | style | nursery (unchanged) | no | NARROW — 4 / 1269 / 145; coerced arguments (odoc `Ident.compare (a :> Ident.any) …`, 22 sites) and annotated parameters/returns (39% of pkg) where the reduction changes the type |
 | `missing-printer` | pedantic | nursery (unchanged) | no | NARROW — 0 / 40 / 11; re `category.ml`/`cset.ml` declare `val pp : t Fmt.t` yet fire (6/40): the printer shape is matched without expanding the abbreviation |
 | `manual-case-guard` | pedantic | nursery (unchanged) | no | HOLD — 59 / 1406 / 313; 34 sites read over two reviews, 34 contract-true, 0 would-act: every `when` rewrite duplicates a non-trivial pattern or lengthens a two-way match; no narrowing rescues a subset |
 
@@ -335,11 +345,12 @@ an exit condition and a retirement.
    condition: a narrowing that yields at least one would-act site on
    re-sweep graduates it opt-in; absent that by the next sweep, retire on
    actionability. This is the only rule held without a known mechanism
-   to change.
+   to change. (Retired 2026-12: [Retirements](#retirements).)
 9. **`manual-format-quoting` — retired.** Removal from the catalog and the
    registry, with the fixture directory; a CHANGES line naming the
    grounds. A config that selects it by exact name fails validation as an
-   unknown rule, which is the intended loud failure.
+   unknown rule, which is the intended loud failure. (Landed 2026-12,
+   [Retirements](#retirements).)
 
 ## Acting on this record
 
@@ -367,3 +378,48 @@ What the graduating commit carries, so the record and the tree agree:
 - Land each narrowing in the worklist as a fixture line with a comment
   stating the reason, as the lifecycle requires; the next sweep re-reads
   the eleven held rules against this record.
+
+## Retirements
+
+A retired rule leaves the catalog and registry with its fixtures. Its
+name becomes unknown: a config or flag naming it is refused with the
+usual unknown-rule error, and a suppression attribute naming it audits as
+`unknown rule`; the user deletes the entry. The name is never reused.
+
+### 2026-12-09 — rules review (5 rules)
+
+From the 2026-12 review of the 80 implemented rules, measured on litany's
+own tree, a small test-runner library (windtrap), and a TUI application
+(mosaic). Counts are `litany / windtrap / mosaic`.
+
+| Rule | Group, stability | Counts | Grounds |
+| --- | --- | --- | --- |
+| `quadratic-string-concat-chain` | pedantic, stable | 54 / 51 / 37 | 0 of 51 windtrap sites actionable: every one is a fixed chain of 3 to 7 segments, where "quadratic" overclaims and no maintainer rewrites. A fixed chain cannot be narrowed to a loop; accumulation in a loop is `quadratic-string-concat-fold`'s shape. |
+| `manual-case-guard` | pedantic, nursery | 58 / 25 / 137 | The HOLD exit condition above ("retire on actionability by next sweep") is met: 0 of 15 would-act here, after 0 of 34 in this record. It also advises the opposite of `manual-boolean-operator` on the same node. |
+| `manual-format-quoting` | pedantic, nursery | 7 / 7 / 0 | RETIRE verdict above, now landed: 1 of 7 actionable; the `%S` rewrite applies OCaml escaping to text in another syntax. |
+| `trailing-whitespace` | style, stable | 1 / 0 / 0 | Layout is the formatter's: all three corpora carry `.ocamlformat`, and the one finding was a fixture. ESLint retired its formatting rules on the same grounds ("We recommend using a source code formatter instead of ESLint for formatting your code", https://eslint.org/blog/2023/10/deprecating-formatting-rules/). |
+| `missing-final-newline` | style, nursery | 1 / 0 / 0 | Same grounds as `trailing-whitespace`; its open worklist item (generated stubs, item 4) closes with it. |
+
+The two text rules were the built-in catalog's only `Rule.source`
+tenants. The text lane stays in the SDK for custom catalogs and keeps
+its engine-level tests (`test/unit/test_engine.ml`, including the paired
+interface source); the CLI cram that exercised it end to end through
+`--fix` on an `.mli` (`test/rules/mli.t`) left with them.
+
+Missing tombstone repaired at the same time: `manual-eta-lambda` replaced
+`needless-identity-function` without declaring it, so the old name had
+become an unknown-rule error; it is now a `renamed_from` alias.
+
+Arithmetic after these retirements (and with `pedantic` out of `all`,
+changed in the same release):
+
+| Quantity | Before (`d5bc72c`) | After |
+| --- | --- | --- |
+| Rules in the catalog | 80 | 75 |
+| Stable | 68 | 66 |
+| — in the default set | 30 | 30 |
+| — stable style | 24 | 23 |
+| — stable pedantic | 4 | 3 |
+| — stable restriction | 10 | 10 |
+| `all` | 58 (stable, outside restriction) | 53 (stable, outside pedantic and restriction) |
+| Nursery | 12 | 9 |

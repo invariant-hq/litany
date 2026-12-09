@@ -1,7 +1,7 @@
 litany check with the default rule set over a workspace holding one positive
-per rule. Group is policy: trailing-whitespace (Style) is off by default, so
-ws.ml stays quiet here — the rule is exercised engine-side by its own suite
-and becomes CLI-reachable with selection (M4). The fixture is copied out
+per rule. Group is policy: redundant-not-not (Style) is off by default, so
+negneg.ml stays quiet here — the rule is exercised engine-side by its own
+suite and becomes CLI-reachable with selection (select.t). The fixture is copied out
 (dereferencing the sandbox's links) so nothing writes through dep copies.
 
 (Under a GitHub Actions job litany check auto-selects the github report

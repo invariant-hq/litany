@@ -218,7 +218,7 @@ let selection_tests =
             (pair (list string) (list string))
             ([ "broken-thing"; "odd-thing"; "slow-thing"; "renamed-thing" ], [])
             (selected ()));
-      test "all is every stable rule; nursery and restriction stay out"
+      test "all is every stable rule; nursery, pedantic and restriction stay out"
         (fun () ->
           equal
             (pair (list string) (list string))
@@ -227,11 +227,18 @@ let selection_tests =
                 "odd-thing";
                 "slow-thing";
                 "ugly-thing";
-                "fussy-thing";
                 "renamed-thing";
               ],
               [] )
             (selected ~select:[ "all" ] ()));
+      test "a pedantic rule joins by group token or exact name, never by all"
+        (fun () ->
+          equal (list string) [ "fussy-thing" ]
+            (fst (selected ~select:[ "pedantic" ] ()));
+          equal (list string) [ "fussy-thing" ]
+            (fst (selected ~select:[ "fussy-thing" ] ()));
+          equal (list string) []
+            (snd (selected ~select:[ "pedantic" ] ())));
       test "a group name selects its stable rules alone" (fun () ->
           equal (list string)
             [ "ugly-thing"; "young-thing" ]
@@ -246,7 +253,7 @@ let selection_tests =
             (fst (selected ~select:[ "slow-thing" ] ~ignore:[ "perf" ] ())));
       test "a group outranks all in ignore" (fun () ->
           equal (list string)
-            [ "broken-thing"; "odd-thing"; "ugly-thing"; "fussy-thing" ]
+            [ "broken-thing"; "odd-thing"; "ugly-thing" ]
             (fst (selected ~select:[ "all" ] ~ignore:[ "perf" ] ())));
       test "at equal specificity ignore wins" (fun () ->
           equal (list string) []
@@ -286,13 +293,19 @@ let selection_tests =
           equal (list string) [ warning ]
             (snd (selected ~select:[ "restriction" ] ()));
           equal (list string) [ warning ]
-            (snd (selected ~select:[ "all"; "restriction"; "nursery" ] ()));
+            (snd
+               (selected
+                  ~select:[ "all"; "pedantic"; "restriction"; "nursery" ]
+                  ()));
           equal (list string) [] (snd (selected ~select:[ "banned-thing" ] ()));
           equal (list string) [] (snd (selected ~ignore:[ "restriction" ] ())));
       test "the full-catalog audit spelling selects the whole catalog"
         (fun () ->
           equal (list string) (names catalog)
-            (fst (selected ~select:[ "all"; "restriction"; "nursery" ] ())));
+            (fst
+               (selected
+                  ~select:[ "all"; "pedantic"; "restriction"; "nursery" ]
+                  ())));
       test "a tombstone alias resolves with a rename warning" (fun () ->
           equal
             (pair (list string) (list string))

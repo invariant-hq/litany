@@ -30,25 +30,25 @@ let rules () =
     catalog;
   let n = List.length catalog in
   let on = List.length (List.filter Litany.Rule.on_by_default catalog) in
-  let restriction =
-    List.length
-      (List.filter
-         (fun r -> Litany.Rule.group r = Litany.Rule.Restriction)
-         catalog)
+  let in_group g =
+    List.length (List.filter (fun r -> Litany.Rule.group r = g) catalog)
   in
+  let pedantic = in_group Litany.Rule.Pedantic in
+  let restriction = in_group Litany.Rule.Restriction in
   let nursery =
     List.length
       (List.filter
          (fun r -> Litany.Rule.stability r = Litany.Rule.Stability.Nursery)
          catalog)
   in
-  (* The census names the tier's one distinguishing fact — outside [all],
-     cherry-picked — so a reader without the manual can see it from the
-     table alone. *)
+  (* The census names the two shelves' one distinguishing fact — outside
+     [all]; restriction is cherry-picked — so a reader without the manual
+     can see it from the table alone. *)
   Printf.printf
     "%d rules · %d on by default (stable correctness, suspicious, perf) · %d \
-     restriction (cherry-picked; outside all) · %d nursery\n"
-    n on restriction nursery;
+     pedantic (outside all) · %d restriction (cherry-picked; outside all) · \
+     %d nursery\n"
+    n on pedantic restriction nursery;
   Cli_common.exit_ok
 
 let man =
@@ -66,6 +66,8 @@ let man =
        as warnings; stable correctness, suspicious, and perf rules are the \
        default set. Nursery rules are off under every group and set until \
        graduated — select them with $(b,--select nursery) or by exact name. \
+       Pedantic rules are true but rarely acted on, or encode an opinion — \
+       outside $(b,all), selected by $(b,--select pedantic) or by name. \
        Restriction rules are house policies over legitimate code — outside \
        $(b,all), cherry-picked by exact name. $(b,litany explain) $(i,RULE) \
        prints one rule's full story.";

@@ -95,9 +95,9 @@ The standing corpus lanes: litany's own tree (the dogfood lane); the
 as dune builds it); and a large application codebase.
 
 The practiced run shape: `litany check --root DIR --cmt-root DIR
---no-build --select all,restriction,nursery` — the full-catalog audit
-spelling, not `all`, because nursery and restriction rules are the ones
-needing evidence — read-only over the corpus's
+--no-build --select all,pedantic,restriction,nursery` — the full-catalog
+audit spelling, not `all`, because nursery, pedantic, and restriction
+rules are the ones needing evidence — read-only over the corpus's
 existing artifacts, run twice to confirm byte-identical output. Every
 finding batch is triaged; the records travel in git history, and a
 nursery rule graduates only on a reviewed corpus record (see

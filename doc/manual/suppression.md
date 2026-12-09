@@ -75,8 +75,12 @@ The auditors answer to no directive: nothing suppresses `unused-allow` or
   covers from its position to the end of the file.
 - **Former rule names** (tombstone aliases) match, with a rename note in
   the summary.
-- **Text rules** (`trailing-whitespace`, `missing-final-newline`) are
-  never attribute-suppressed; their findings are not tied to a parse node.
+- **Retired rule names** are unknown names: the attribute audits as
+  `unknown rule` and should be deleted
+  ([rules.md](rules.md#renames-and-retirements)).
+- **Text rules** (`Rule.source`, for custom catalogs; the built-in
+  catalog has none since `trailing-whitespace` and `missing-final-newline`
+  retired) are never attribute-suppressed; their findings are not tied to a parse node.
   Configuration's `per-path` selects their reports away instead
   ([configuration.md](configuration.md)).
 - **In a unit whose source does not parse** (cppo and kin), attribute

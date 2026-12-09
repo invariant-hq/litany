@@ -255,12 +255,17 @@ let on_by_default r =
 
 let mentions tok r =
   match tok with
-  | All ->
-      (* [all] is every stable rule outside [Restriction]: a house policy
-         enabled by a workspace that has not adopted it produces
-         contract-true noise, so policy rules join an audit only by group
+  | All -> (
+      (* [all] is every stable rule outside [Pedantic] and [Restriction]:
+         a house policy enabled by a workspace that has not adopted it, and
+         a pedantic rule whose findings maintainers rarely act on, both
+         produce contract-true noise — so they join an audit only by group
          token or exact name. *)
-      r.meta.stability = Stability.Stable && r.meta.group <> Group.Restriction
+      r.meta.stability = Stability.Stable
+      &&
+      match r.meta.group with
+      | Correctness | Suspicious | Perf | Style -> true
+      | Pedantic | Restriction -> false)
   | Default -> on_by_default r
   | Nursery -> r.meta.stability = Stability.Nursery
   | In_group g -> r.meta.group = g && r.meta.stability = Stability.Stable

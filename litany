@@ -1,6 +1,6 @@
 ; litany's own workspace config. The default set is the gate (runtest);
 ; the full catalog is the audit spelling, run deliberately:
-;   litany check --select all,restriction,nursery
+;   litany check --select all,pedantic,restriction,nursery
 ;
 ; The fixture trees under test/ hold
 ; deliberately bad code (FIRE-marked rule provocations) and compiled

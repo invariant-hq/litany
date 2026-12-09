@@ -11,8 +11,8 @@ stable AND a default group (correctness, suspicious, perf):
 
 A stable rule outside the default groups is off:
 
-  $ litany rules | grep -E "^trailing-whitespace "
-  trailing-whitespace                       style        stable   always     off  trailing spaces or tabs at end of line
+  $ litany rules | grep -E "^redundant-not-not "
+  redundant-not-not                         style        stable   sometimes  off  double boolean negation
 
 And a nursery rule is off even inside a default group:
 
@@ -26,16 +26,17 @@ all, cherry-picked by exact name:
   ignored-result                            restriction  stable   never      off  result or option value is discarded by a wildcard binding
 
 The summary counts the whole catalog, names the default-set law, and
-names the cherry-picked tier (restriction is outside all):
+names the two shelves outside all (pedantic, and the cherry-picked
+restriction tier):
 
   $ litany rules | tail -1
-  80 rules · 27 on by default (stable correctness, suspicious, perf) · 12 restriction (cherry-picked; outside all) · 12 nursery
+  75 rules · 27 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 12 restriction (cherry-picked; outside all) · 9 nursery
 
 One line per rule plus the summary — the table and the count cannot
 disagree:
 
   $ litany rules | wc -l | tr -d ' '
-  81
+  76
   $ litany rules > /dev/null 2> rules.err; echo "exit=$?"; wc -c < rules.err | tr -d ' '
   exit=0
   0

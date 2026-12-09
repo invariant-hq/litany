@@ -554,12 +554,14 @@ let select_arg =
     "Select the rules to run: rule names, group names (correctness, \
      suspicious, perf, style, pedantic, restriction), the nursery stability \
      tier, or the sets all and default. $(b,all) is every $(i,stable) rule \
-     outside the restriction group — not the full catalog: nursery rules stay \
-     off under every group and set except $(b,nursery), and restriction rules \
-     are house policies meant to be cherry-picked by name (a bare \
+     outside the pedantic and restriction groups — not the full catalog: \
+     nursery rules stay off under every group and set except $(b,nursery), \
+     pedantic rules are true but rarely acted on, and restriction rules are \
+     house policies meant to be cherry-picked by name (a bare \
      $(b,restriction) warns), so the full-catalog audit is $(b,--select \
-     all,restriction,nursery). The summary line's leading count says how many \
-     rules a run selected. Repeatable, comma-separated. Precedence against \
+     all,pedantic,restriction,nursery). The summary line's leading count says \
+     how many rules a run selected. Repeatable, comma-separated. Precedence \
+     against \
      $(b,--ignore) is specificity: an exact rule name outranks a group or \
      tier, which outranks all/default; at equal specificity $(b,--ignore) \
      wins. A given $(b,--select) replaces the config file's select and extend \

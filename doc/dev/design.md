@@ -201,11 +201,13 @@ callback's node type (`expr`, `pattern`, `binding`, `type_decl`,
 `project`); callbacks are pure.
 
 **Group is policy**: `Correctness` → error, on by default; `Suspicious` and
-`Perf` → warning, on; `Style` and `Pedantic` → warning, off; `Restriction`
-→ warning, off *and outside `all`* — legitimate code restricted by house
-policy, cherry-picked by exact name (a bare whole-group `restriction` in
+`Perf` → warning, on; `Style` → warning, off; `Pedantic` → warning, off
+*and outside `all`* (true but rarely acted on); `Restriction` → warning,
+off *and outside `all`* — legitimate code restricted by house policy,
+cherry-picked by exact name (a bare whole-group `restriction` in
 select/extend warns; the full-catalog audit spells
-`all,restriction,nursery`). Severity is the group's, applied at render
+`all,pedantic,restriction,nursery`). The groups' definitions live in
+`lib/rule.mli`. Severity is the group's, applied at render
 time. Stability is orthogonal: `Nursery` rules are off regardless of group
 and graduate on corpus evidence without changing name or group — a
 `Restriction` rule graduates on precision, desirability being the adopting

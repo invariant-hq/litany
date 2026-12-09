@@ -99,9 +99,8 @@ let rec members u e acc =
 
 (* [link_operand u target] is [true] iff [target] is a direct operand of
    a chain link somewhere in [u]'s typedtree — the parent context the
-   dispatch callback does not carry (quadratic-string-concat-chain
-   decides by count; this rule needs the parent itself), recovered by a
-   [Tast_iterator]
+   dispatch callback does not carry (a segment count would not do; this
+   rule needs the parent itself), recovered by a [Tast_iterator]
    walk of the same tree the engine dispatches ([Unit.implementation]),
    so physical identity decides. Pruned to expressions whose span
    encloses [target]'s — a ghost span cannot prune — and run only at the

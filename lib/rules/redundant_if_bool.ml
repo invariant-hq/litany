@@ -28,7 +28,7 @@ one-literal family (`then true else e` ≡ `c || e`, and kin) lived here
 until field evidence split it out: a shape census over real code
 measured 296 of 342 sightings as
 scanning-loop ladders where the operator rewrite is a side-grade, so
-that family is `manual-boolean-operator` — Pedantic, opt-in — while
+that family is `manual-boolean-operator` — Style, opt-in — while
 the unambiguous two-literal shapes keep this name. The fix performs
 the rewrite from the condition's source slice (`Unit.splice`),
 parenthesizing a non-atomic slice; preprocessed units ship without

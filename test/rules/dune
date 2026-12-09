@@ -20,14 +20,14 @@
   fixture/length.ml
   fixture/phys.ml
   fixture/warnattr.ml
-  fixture/ws.ml
+  fixture/negneg.ml
   fixture/fix_rules_cli.ml-gen
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Funcmp.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Length.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Phys.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Warnattr.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Ws.cmt))
+  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Negneg.cmt))
 
 ; The selection/suppression cram test: both fixture libraries' artifacts
 ; and sources are its deps.
@@ -40,14 +40,14 @@
   fixture/length.ml
   fixture/phys.ml
   fixture/warnattr.ml
-  fixture/ws.ml
+  fixture/negneg.ml
   fixture/fix_rules_cli.ml-gen
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Funcmp.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Length.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Phys.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Warnattr.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Ws.cmt
+  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Negneg.cmt
   fixture_allow/allowed.ml
   fixture_allow/fix_rules_allow.ml-gen
   fixture_allow/.fix_rules_allow.objs/byte/fix_rules_allow.cmt
@@ -64,32 +64,18 @@
   fixture/length.ml
   fixture/phys.ml
   fixture/warnattr.ml
-  fixture/ws.ml
+  fixture/negneg.ml
   fixture/fix_rules_cli.ml-gen
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Funcmp.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Length.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Phys.cmt
   fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Warnattr.cmt
-  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Ws.cmt
+  fixture/.fix_rules_cli.objs/byte/fix_rules_cli__Negneg.cmt
   fixture_allow/allowed.ml
   fixture_allow/fix_rules_allow.ml-gen
   fixture_allow/.fix_rules_allow.objs/byte/fix_rules_allow.cmt
   fixture_allow/.fix_rules_allow.objs/byte/fix_rules_allow__Allowed.cmt))
-
-; The interface text-lane cram: a paired mli
-; carrying text findings, walked from its unit's artifacts.
-
-(cram
- (applies_to mli)
- (deps
-  %{bin:litany}
-  fixture_mli/iface.ml
-  fixture_mli/iface.mli
-  fixture_mli/fix_rules_mli.ml-gen
-  fixture_mli/.fix_rules_mli.objs/byte/fix_rules_mli.cmt
-  fixture_mli/.fix_rules_mli.objs/byte/fix_rules_mli__Iface.cmt
-  fixture_mli/.fix_rules_mli.objs/byte/fix_rules_mli__Iface.cmti))
 
 ; The restricted-dependency cram: the configured deny-list end to end —
 ; a nested dune project built for real inside the sandbox.

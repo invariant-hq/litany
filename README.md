@@ -134,7 +134,7 @@ eta-reducible-forwarding                  style        nursery  never      off  
 suspicious-lost-backtrace                 suspicious   stable   never      on   work between catching and re-raising can overwrite the backtrace
 suspicious-physical-equality              suspicious   stable   never      on   physical comparison with a non-immediate operand
 ...
-80 rules · 27 on by default (stable correctness, suspicious, perf) · 12 restriction (cherry-picked; outside all) · 12 nursery
+75 rules · 27 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 12 restriction (cherry-picked; outside all) · 9 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it
@@ -143,11 +143,11 @@ rule detects, and policy follows from it:
 
 | Group | Detects | Severity | Default |
 | --- | --- | --- | --- |
-| `correctness` | code that is wrong | error | on |
+| `correctness` | code that is wrong as written | error | on |
 | `suspicious` | code that is probably not what you meant | warning | on |
 | `perf` | needless work | warning | on |
-| `style` | a clearer spelling exists | warning | off |
-| `pedantic` | opt-in strictness | warning | off |
+| `style` | a simpler exact spelling, with a fix | warning | off |
+| `pedantic` | true, but rarely acted on, or an opinion | warning | off — and outside `all` |
 | `restriction` | legitimate code, restricted by house policy | warning | off — and outside `all` |
 
 New rules start in the `nursery` tier and graduate to `stable` on
@@ -156,8 +156,9 @@ token except `nursery` or its exact name. `restriction` rules are
 different in kind: they flag code that is fine in general — partiality,
 `Obj.magic`, printing from libraries — and is a finding only because
 your workspace adopted the policy. They are cherry-picked by exact name
-and sit outside `all`; the full-catalog audit spelling is
-`--select all,restriction,nursery`.
+and sit outside `all`, as do `pedantic` rules; the full-catalog audit
+spelling is `--select all,pedantic,restriction,nursery`. Each group's
+full definition is in [doc/manual/rules.md](doc/manual/rules.md).
 
 `litany explain <rule>` prints one rule's full documentation — what it
 fires on and what it deliberately does not fire on; both halves are

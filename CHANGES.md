@@ -1,3 +1,24 @@
+# Unreleased
+
+- **Behaviour change: `all` no longer includes `pedantic` rules.** `all`
+  is now every stable rule outside `pedantic` and `restriction`; select
+  pedantic rules with `pedantic` or by name, and spell the full catalog
+  `all,pedantic,restriction,nursery`. `litany rules` counts the pedantic
+  shelf in its summary line.
+- Each group has one written definition, a test a reviewer can apply
+  (`lib/rule.mli`, `doc/manual/rules.md`); pages that filed
+  `manual-boolean-operator` and `eta-reducible-forwarding` as pedantic now
+  say `style`, as the source always did.
+- Five rules retired: `quadratic-string-concat-chain`, `manual-case-guard`,
+  `manual-format-quoting`, `trailing-whitespace`, `missing-final-newline`
+  (grounds in `doc/dev/graduation-record.md`, "Retirements"). The catalog
+  holds 75 rules. A config file, `--select`/`--ignore`, or
+  `[@litany.allow]`/`[@litany.expect]` attribute naming one of them now
+  gets the existing unknown-rule error (`unknown rule or group "..."`,
+  or an `unused-allow` audit `unknown rule "..."`); delete the entry.
+- `needless-identity-function`, folded into `manual-eta-lambda`, is now a
+  tombstone alias of it instead of an unknown name.
+
 # 1.0.0 (2026-08-21)
 
 First release.

@@ -7,12 +7,12 @@ stability, fix promise, default state, summary:
 $ litany rules
 dead-code                                 suspicious   nursery  never      off  exported value unreachable from any root
 disable-all-warnings                      suspicious   stable   never      on   a warning attribute disables every warning
-eta-reducible-forwarding                  pedantic     nursery  never      off  binding that only forwards its arguments
+eta-reducible-forwarding                  style        nursery  never      off  binding that only forwards its arguments
 ignored-result                            restriction  stable   never      off  result or option value is discarded by a wildcard binding
 invalid-function-comparison               suspicious   stable   never      on   structural comparison with a function operand
 invalid-hashtable-key                     suspicious   stable   never      on   polymorphic Hashtbl operation on a value proved functional
 ...
-80 rules · 27 on by default (stable correctness, suspicious, perf) · 12 restriction (cherry-picked; outside all) · 12 nursery
+75 rules · 27 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 12 restriction (cherry-picked; outside all) · 9 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it cannot
@@ -25,19 +25,39 @@ follows from it:
 
 | Group | Detects | Severity | Default |
 | --- | --- | --- | --- |
-| `correctness` | code that is wrong | error | on |
+| `correctness` | code that is wrong as written | error | on |
 | `suspicious` | code that is probably not what you meant | warning | on |
 | `perf` | needless work | warning | on |
-| `style` | a clearer spelling exists | warning | off |
-| `pedantic` | opt-in strictness | warning | off |
+| `style` | a simpler exact spelling, with a fix | warning | off |
+| `pedantic` | true, but rarely acted on, or an opinion | warning | off — and outside `all` |
 | `restriction` | legitimate code, restricted by house policy | warning | off — and outside `all` |
+
+Each group has one definition, the test a reviewer applies when a rule
+is added or regrouped (the same text is in `lib/rule.mli`):
+
+- `correctness` — code that is wrong as written: it raises, answers a
+  constant, or computes something other than what it spells, whatever
+  the program around it intends.
+- `suspicious` — code that is probably not what was meant: legal,
+  sometimes intended, but misleading enough that a maintainer reading
+  the finding usually changes it.
+- `perf` — needless work: an equivalent spelling allocates, traverses,
+  or copies less.
+- `style` — a simpler exact spelling exists: the rewrite is exact
+  (shipped as a fix where it can be), and maintainers take it when
+  offered.
+- `pedantic` — true by contract, but maintainers rarely act on the
+  finding (would-act near zero in the
+  [graduation record](../dev/graduation-record.md)) or the rule encodes
+  an opinion. Selected by `pedantic` or by name only.
+- `restriction` — legitimate code, restricted by house policy.
 
 Severity is never per-finding data; it is the group's, applied at render
 time. No severity escalation surface exists yet.
 
 `restriction` is different in kind from the tiers above it: a pedantic
-finding claims almost any code improves without it, while a restriction
-finding flags code that is fine in general — partiality, `Obj.magic`,
+finding is true of the code but seldom worth the change, while a
+restriction finding flags code that is fine in general — partiality, `Obj.magic`,
 printing — and is a finding only because the workspace adopted the
 policy. Each rule's doc answers *Why restrict this?* rather than *Why is
 this bad?*. Restriction rules are cherry-picked by exact name; a bare
@@ -53,12 +73,13 @@ whole-group `restriction` in select/extend works but warns once
   changing its name or group.
 
 The default set is exactly the stable `correctness`, `suspicious`, and
-`perf` rules; `all` is every stable rule outside `restriction`. The full
-catalog is `--select all,restriction,nursery`:
+`perf` rules; `all` is every stable rule outside `pedantic` and
+`restriction`. The full catalog is
+`--select all,pedantic,restriction,nursery`:
 
 ```
-$ litany check --select all,restriction,nursery 2>&1 | tail -1
-80 rules selected · 1 unit · 5 findings (1 fixable — run `litany check --fix`) · 0 skipped
+$ litany check --select all,pedantic,restriction,nursery 2>&1 | tail -1
+75 rules selected · 1 unit · 5 findings (1 fixable — run `litany check --fix`) · 0 skipped
 ```
 
 ## Fix promise
@@ -186,19 +207,34 @@ ownership metadata — never run project rules; the admission listing says
 `roster: none (project rules unavailable)`. See
 [build-integration.md](build-integration.md).
 
-## Renames
+## Renames and retirements
 
 A renamed rule keeps its former names as tombstone aliases. The old name
 still works in selection, configuration, and `allow`/`expect` attributes,
 with a rename warning naming the new spelling.
 
+A retired rule has left the catalog. Its name is then unknown like any
+other: a configuration or flag naming it is refused with the usual
+`unknown rule or group` error, and an `allow`/`expect` attribute naming
+it is an `unused-allow` audit finding (`unknown rule`). Delete the entry.
+Retired so far:
+
+| Rule | Reason |
+| --- | --- |
+| `manual-case-guard` | no reviewed finding was acted on, and its advice contradicted `manual-boolean-operator` on the same code |
+| `manual-format-quoting` | its `%S` rewrite applied OCaml escaping to text in another syntax |
+| `missing-final-newline` | layout is the formatter's job; use ocamlformat |
+| `quadratic-string-concat-chain` | a fixed chain of `^` is not quadratic, and no reviewed finding was acted on |
+| `trailing-whitespace` | layout is the formatter's job; use ocamlformat |
+
+The evidence for each is in the
+[graduation record](../dev/graduation-record.md#retirements).
+
 ## Per-rule options
 
 A rule may declare options, set in the config file's `(rule <name> ...)`
-form and documented on its `explain` page. Three rules take options:
+form and documented on its `explain` page. Two rules take options:
 
-- `quadratic-string-concat-chain (max-segments <n>)` — n ≥ 2, default 2,
-  the number of tolerated `^` segments;
 - `restricted-dependency (forbid <path> (use "<replacement>")) ...` — the
   configured deny-list; each ban names its replacement, and the remedy
   appears verbatim in the finding;

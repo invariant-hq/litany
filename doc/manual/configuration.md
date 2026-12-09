@@ -23,12 +23,12 @@ litany: litany:1:15: unknown rule or group "styel" (did you mean "style"?)
 
 (lint
  (select default)             ; rule names, group names, nursery, all, default
- (extend trailing-whitespace) ; add to select without replacing it
+ (extend redundant-not-not)   ; add to select without replacing it
  (ignore needless-list-length)
  (closed-world false))        ; project-rule root policy (see below)
 
-(rule quadratic-string-concat-chain
- (max-segments 4))            ; options are the named rule's own
+(rule restricted-dependency   ; options are the named rule's own
+ (forbid Str (use "Re")))
 
 (per-path
  (paths vendor/** third-party/*.ml)
@@ -46,14 +46,16 @@ The selection vocabulary, used everywhere a rule set is named (file and
 flags):
 
 - a rule name (`needless-list-length`) or a former name (tombstone alias);
+  a retired rule's name is unknown and refused
+  ([rules.md](rules.md#renames-and-retirements));
 - a group name: `correctness`, `suspicious`, `perf`, `style`, `pedantic`,
   `restriction`. A group token selects its *stable* rules;
 - `nursery` — the stability tier. Nursery rules are off under every group
   and set except this one;
 - `default` — the default set: stable `correctness`, `suspicious`, and
   `perf` rules;
-- `all` — every stable rule outside `restriction`. The full catalog is
-  `all,restriction,nursery`.
+- `all` — every stable rule outside `pedantic` and `restriction`. The
+  full catalog is `all,pedantic,restriction,nursery`.
 
 An unselected rule does not run at all; selection happens before analysis.
 To silence one finding while the rule keeps running, use an attribute
@@ -92,13 +94,14 @@ with no file at all:
 | `correctness` | only what is wrong |
 | `default` | the default set: stable `correctness`, `suspicious`, `perf` |
 | `default` plus `(extend style)` | house idiom on top |
-| `all` | every stable rule outside `restriction` |
-| `all,restriction,nursery` | the full catalog — the audit spelling |
+| `all` | every stable rule outside `pedantic` and `restriction` |
+| `all,pedantic` | also the rules that are true but rarely acted on |
+| `all,pedantic,restriction,nursery` | the full catalog — the audit spelling |
 
 `restriction` rules differ in kind from everything above them: they flag
 *legitimate* code that a workspace has chosen to restrict — partiality,
-`Obj.magic`, printing from libraries. A pedantic finding claims almost
-any code improves without it; a restriction finding is a finding only
+`Obj.magic`, printing from libraries. A pedantic finding is true of the
+code but seldom worth the change; a restriction finding is a finding only
 because your house said so. The tier is therefore cherry-picked:
 
 - restriction rules are off by default *and outside `all`* — an audit
@@ -143,7 +146,7 @@ keeps them opaque and the owning rule validates them, with the same
 positioned errors:
 
 ```
-litany: litany:1:51: option "max-segments" wants an integer, not "zero"
+litany: litany:1:29: forbid Legacy wants a (use "<replacement>") remedy — every ban names its replacement
 litany: litany:1:28: rule "needless-list-length" takes no options
 ```
 
@@ -153,7 +156,7 @@ rule ends the run unselected warns — configured-but-silent is otherwise
 invisible:
 
 ```
-litany: rule "quadratic-string-concat-chain" is configured but not selected
+litany: rule "restricted-dependency" is configured but not selected
 ```
 
 The mirror trap warns too: a rule that is inert until configured, selected
@@ -163,11 +166,9 @@ with no `(rule …)` form, runs and reports nothing —
 litany: rule "restricted-dependency" is selected but not configured; it reports nothing without a (rule restricted-dependency ...) form
 ```
 
-Each rule's options are documented on its `litany explain` page. Three
+Each rule's options are documented on its `litany explain` page. Two
 rules take options:
 
-- `quadratic-string-concat-chain (max-segments <n>)` — n ≥ 2, default 2,
-  the number of tolerated `^` segments;
 - `restricted-dependency (forbid <path> (use "<replacement>")) ...` — the
   configured deny-list; each ban names its replacement, and the remedy
   appears verbatim in the finding;
@@ -190,8 +191,8 @@ documents intent.
   cherry-picked nursery rules, today the whole `restriction` tier, must
   be named exactly.
 
-Text-substrate rules (for example `trailing-whitespace`) are silenced only
-this way; attributes cannot cover them.
+Text-substrate rules (`Rule.source`; none ships in the built-in catalog
+today) are silenced only this way; attributes cannot cover them.
 
 ### Glob grammar
 

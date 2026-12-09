@@ -11,9 +11,7 @@ module Invalid_function_comparison = Invalid_function_comparison
 module Invalid_hashtable_key = Invalid_hashtable_key
 module Invalid_nan_comparison = Invalid_nan_comparison
 module Manual_boolean_operator = Manual_boolean_operator
-module Manual_case_guard = Manual_case_guard
 module Manual_eta_lambda = Manual_eta_lambda
-module Manual_format_quoting = Manual_format_quoting
 module Manual_list_exists = Manual_list_exists
 module Manual_list_filter_map = Manual_list_filter_map
 module Manual_list_fold = Manual_list_fold
@@ -27,7 +25,6 @@ module Manual_result_bind = Manual_result_bind
 module Manual_result_map = Manual_result_map
 module Manual_temp_dir = Manual_temp_dir
 module Manual_tuple_matching = Manual_tuple_matching
-module Missing_final_newline = Missing_final_newline
 module Missing_printer = Missing_printer
 module Needless_and_binding = Needless_and_binding
 module Needless_append_empty = Needless_append_empty
@@ -37,7 +34,6 @@ module Needless_list_map_before_concat = Needless_list_map_before_concat
 module Needless_mutually_recursive_types = Needless_mutually_recursive_types
 module Outdated_str_module = Outdated_str_module
 module Quadratic_list_append = Quadratic_list_append
-module Quadratic_string_concat_chain = Quadratic_string_concat_chain
 module Quadratic_string_concat_fold = Quadratic_string_concat_fold
 module Redundant_bind_return = Redundant_bind_return
 module Redundant_boolean_comparison = Redundant_boolean_comparison
@@ -84,7 +80,6 @@ module Suspicious_transposable_arguments = Suspicious_transposable_arguments
 module Suspicious_unused_module_binding = Suspicious_unused_module_binding
 module Suspicious_variant_arity_tuple = Suspicious_variant_arity_tuple
 module Suspicious_wall_clock_elapsed = Suspicious_wall_clock_elapsed
-module Trailing_whitespace = Trailing_whitespace
 module Unsafe_obj_magic = Unsafe_obj_magic
 module Unsafe_partial_stdlib = Unsafe_partial_stdlib
 module Unused_export = Unused_export
@@ -100,9 +95,7 @@ let all =
     Invalid_hashtable_key.rule;
     Invalid_nan_comparison.rule;
     Manual_boolean_operator.rule;
-    Manual_case_guard.rule;
     Manual_eta_lambda.rule;
-    Manual_format_quoting.rule;
     Manual_list_exists.rule;
     Manual_list_filter_map.rule;
     Manual_list_fold.rule;
@@ -116,7 +109,6 @@ let all =
     Manual_result_map.rule;
     Manual_temp_dir.rule;
     Manual_tuple_matching.rule;
-    Missing_final_newline.rule;
     Missing_printer.rule;
     Needless_and_binding.rule;
     Needless_append_empty.rule;
@@ -126,7 +118,6 @@ let all =
     Needless_mutually_recursive_types.rule;
     Outdated_str_module.rule;
     Quadratic_list_append.rule;
-    Quadratic_string_concat_chain.rule;
     Quadratic_string_concat_fold.rule;
     Redundant_bind_return.rule;
     Redundant_boolean_comparison.rule;
@@ -167,7 +158,6 @@ let all =
     Suspicious_unused_module_binding.rule;
     Suspicious_variant_arity_tuple.rule;
     Suspicious_wall_clock_elapsed.rule;
-    Trailing_whitespace.rule;
     Unsafe_obj_magic.rule;
     Unsafe_partial_stdlib.rule;
     Unused_export.rule;

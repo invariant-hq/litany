@@ -12,13 +12,13 @@ whole session.)
   $ cp -RL ../fixture proj && chmod -R u+w proj && cd proj
 
   $ litany check --cmt-root . --select style
-  File "ws.ml", line 1, characters 14-16:
-  1 | let padded = 1  
-                    ^^
-  Warning 0 [trailing-whitespace]: trailing whitespace
-    fix (safe): delete the trailing whitespace
+  File "negneg.ml", line 1, characters 16-27:
+  1 | let flipped x = not (not x)
+                      ^^^^^^^^^^^
+  Warning 0 [redundant-not-not]: double negation is redundant
+    fix (safe): drop the double negation
   
-  25 rules selected · 6 units · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  24 rules selected · 6 units · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
   [1]
 
   $ litany check --cmt-root . --select needless-list-length
@@ -79,9 +79,8 @@ of claiming the name is unknown.
       ^^^^^^^^^^^^^^^^^
   Warning 0 [disable-all-warnings]: attribute disables all compiler warnings
   
-  23 rules selected · 6 units · 3 findings · 0 skipped · 1 facts-only
+  19 rules selected · 6 units · 3 findings · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
-  roster: suspicious-transposable-arguments withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
 
 Now the allow-carrying fixture: the working allow hides its finding but

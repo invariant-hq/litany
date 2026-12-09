@@ -3,4 +3,4 @@
 
 (library
  (name fix_rules_cli)
- (modules funcmp length phys warnattr ws))
+ (modules funcmp length negneg phys warnattr))
