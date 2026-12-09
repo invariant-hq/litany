@@ -6,11 +6,9 @@ let effect_bool () =
   print_string "";
   Sys.word_size > 32
 
-(* A left constant always preserves evaluation: short-circuiting already
-   decided whether the right operand runs. *)
+(* A left neutral constant: short-circuiting already decided that the
+   right operand runs, and its value is the result. *)
 let p1 x = true && x (* FIRE *)
-let p2 x = false && x (* FIRE *)
-let p3 x = true || x (* FIRE *)
 let p4 x = false || x (* FIRE *)
 let p5 () = true && effect_bool () (* FIRE *)
 let p6 () = false || effect_bool () (* FIRE *)
@@ -21,13 +19,13 @@ let p7 x = x && true (* FIRE *)
 let p8 x = x || false (* FIRE *)
 let p9 () = effect_bool () && true (* FIRE *)
 
-(* An absorbing right constant discards the left operand's evaluation:
-   fires only when that operand is provably pure — a bare identifier. *)
-let p10 x = x && false (* FIRE *)
-let p11 x = x || true (* FIRE *)
-
-(* The same absorbing shapes over a possibly effectful operand stay
-   clean: no purity evidence, no finding. *)
+(* negative: the absorbing literal makes the operation a constant —
+   suspicious-literal-condition's finding, on either side and whatever
+   the other operand is. *)
+let n6 x = false && x
+let n7 x = true || x
+let n8 x = x && false
+let n9 x = x || true
 let n1 () = effect_bool () && false
 let n2 () = effect_bool () || true
 

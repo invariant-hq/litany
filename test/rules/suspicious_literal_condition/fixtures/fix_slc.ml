@@ -11,6 +11,24 @@ let p1 = if true then 1 else 2 (* FIRE *)
 let p2 () = if false then step () (* FIRE *)
 let p3 = 3 |> if true then f else g (* FIRE *)
 
+(* The absorbing operand: the operation is a constant, on either side,
+   whatever the other operand is or does. *)
+let p4 ready = if ready || true then 1 else 2 (* FIRE *)
+let p5 ready = true || ready (* FIRE *)
+let p6 ready = ready && false (* FIRE *)
+let p7 ready = false && ready (* FIRE *)
+let p8 () = f 1 > 0 && false (* FIRE *)
+let p9 () = Sys.unix || true (* FIRE *)
+
+(* negative: the neutral operand is redundant-boolean-operator's. *)
+let n6 ready = ready && true
+let n7 ready = false || ready
+
+(* negative (adversarial): a shadowing ( || ) is not Stdlib.(||). *)
+let n8 ready =
+  let ( || ) a b = a && b in
+  ready || true
+
 (* negative: a named constant is not a literal — no constant propagation *)
 let debug = true
 let n1 = if debug then 1 else 2
