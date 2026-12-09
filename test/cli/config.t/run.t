@@ -53,7 +53,7 @@ move — vendor/vlen.ml was analyzed, its report deselected.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  30 rules selected · 5 units · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped · 2 facts-only
+  27 rules selected · 5 units · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped · 2 facts-only
   [1]
   $ env -u INSIDE_DUNE litany check --list-units | grep vendor/vlen.ml
   unit vendor/vlen.ml (direct)
@@ -95,7 +95,7 @@ errors off), and a given --ignore replaces the file's ignore.
 
   $ env -u INSIDE_DUNE litany check --select default 2>&1 | grep -E "rules selected|quadratic"
   litany: rule "quadratic-string-concat-chain" is configured but not selected
-  30 rules selected · 5 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 2 facts-only
+  27 rules selected · 5 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 2 facts-only
   $ cat > litany <<'EOP'
   > (lint (ignore needless-list-length))
   > EOP
@@ -138,7 +138,7 @@ once; exact-name selection warns nothing.
   $ printf '(lint (extend restriction))\n' > litany
   $ env -u INSIDE_DUNE litany check > /dev/null 2> warn; echo "exit=$?"; cat warn
   exit=1
-  litany: restriction rules are independent house policies, and some contradict each other — adopt each by exact name; the group token enables 10 of 10 restriction rules (group tokens cover stable rules only; nursery members need "nursery" or their exact name)
+  litany: restriction rules are independent house policies, and some contradict each other — adopt each by exact name; the group token enables 12 of 12 restriction rules (group tokens cover stable rules only; nursery members need "nursery" or their exact name)
   litany: rule "restricted-dependency" is selected but not configured; it reports nothing without a (rule restricted-dependency ...) form
   litany: rule "restricted-export-name" is selected but not configured; it reports nothing without a (rule restricted-export-name ...) form
   $ printf '(lint (extend unsafe-obj-magic))\n' > litany
@@ -155,7 +155,7 @@ audit runs with no (rule ...) form:
   $ env -u INSIDE_DUNE litany check --select all,restriction,nursery > page 2> warn; echo "exit=$?"
   exit=1
   $ cat warn
-  litany: restriction rules are independent house policies, and some contradict each other — adopt each by exact name; the group token enables 10 of 10 restriction rules (group tokens cover stable rules only; nursery members need "nursery" or their exact name)
+  litany: restriction rules are independent house policies, and some contradict each other — adopt each by exact name; the group token enables 12 of 12 restriction rules (group tokens cover stable rules only; nursery members need "nursery" or their exact name)
   litany: rule "restricted-dependency" is selected but not configured; it reports nothing without a (rule restricted-dependency ...) form
   litany: rule "restricted-export-name" is selected but not configured; it reports nothing without a (rule restricted-export-name ...) form
   $ grep -oE "[0-9]+ rules selected" page

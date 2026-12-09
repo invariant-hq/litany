@@ -6,7 +6,7 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"redundant-boolean-comparison" ~group:Rule.Suspicious
+  Rule.meta ~name:"redundant-boolean-comparison" ~group:Rule.Style
     ~since:"1.0" ~fix:Rule.Sometimes
     ~summary:"comparison with a boolean constant"
     ~doc:

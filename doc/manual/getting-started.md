@@ -40,7 +40,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-30 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
+27 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
 $ echo $?
 1
 ```
@@ -55,7 +55,7 @@ then surfaces as a skip:
 
 ```
 $ litany check --no-build
-30 rules selected · 0 units · 0 findings · 1 skipped (stale 1)
+27 rules selected · 0 units · 0 findings · 1 skipped (stale 1)
 ```
 
 `litany check --list-units` prints the admission listing — which units
@@ -119,7 +119,7 @@ $ litany check --fix
 fix lib/inventory.ml: 1 applied
 pass 1: 1 fix applied (1 file)
 pass 2 (rebuild + re-lint): clean
-30 rules selected · 1 unit · 0 findings · 1 fix applied · 0 skipped
+27 rules selected · 1 unit · 0 findings · 1 fix applied · 0 skipped
 $ echo $?
 0
 ```

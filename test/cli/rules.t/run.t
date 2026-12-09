@@ -29,7 +29,7 @@ The summary counts the whole catalog, names the default-set law, and
 names the cherry-picked tier (restriction is outside all):
 
   $ litany rules | tail -1
-  80 rules · 30 on by default (stable correctness, suspicious, perf) · 10 restriction (cherry-picked; outside all) · 12 nursery
+  80 rules · 27 on by default (stable correctness, suspicious, perf) · 12 restriction (cherry-picked; outside all) · 12 nursery
 
 One line per rule plus the summary — the table and the count cannot
 disagree:

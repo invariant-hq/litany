@@ -16,7 +16,7 @@ let () =
     [
       test "declares its one metadata record" (fun () ->
           equal string "redundant-boolean-comparison" (Rule.name rule);
-          is_true ~msg:"group is Suspicious" (Rule.group rule = Rule.Suspicious);
+          is_true ~msg:"group is Style" (Rule.group rule = Rule.Style);
           is_true ~msg:"fix promise is Sometimes"
             (Rule.fix rule = Rule.Sometimes);
           is_true ~msg:"local rule" (not (Rule.is_project rule));

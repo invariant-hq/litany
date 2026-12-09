@@ -6,7 +6,7 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"suspicious-variant-arity-tuple" ~group:Rule.Suspicious
+  Rule.meta ~name:"suspicious-variant-arity-tuple" ~group:Rule.Perf
     ~since:"1.0" ~fix:Rule.Never
     ~summary:"constructor whose one argument is a parenthesized tuple"
     ~doc:

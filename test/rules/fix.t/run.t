@@ -52,8 +52,7 @@ The applying runs below simulate the user's shell with env -u INSIDE_DUNE
       ^^^^^^^^^^^^^^^^^
   Warning 0 [disable-all-warnings]: attribute disables all compiler warnings
   
-  30 rules selected · 6 units · 4 findings (1 fixable) · 1 fix applied · 0 skipped · 1 facts-only
-  roster: suspicious-exit-in-library withheld (kind-gated; no unit in this lane carries a stanza kind)
+  27 rules selected · 6 units · 4 findings (1 fixable) · 1 fix applied · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
   $ cat length.ml
@@ -64,7 +63,7 @@ a plain re-run skips the fixed unit rather than lint bytes the compiler
 never saw.
 
   $ litany check --cmt-root . 2>&1 | grep "rules selected"
-  30 rules selected · 5 units · 3 findings · 1 skipped (stale 1) · 1 facts-only
+  27 rules selected · 5 units · 3 findings · 1 skipped (stale 1) · 1 facts-only
 
 Byte-determinism: two fresh copies fix to identical bytes with identical
 pages.
@@ -94,8 +93,7 @@ deletion fix and --fix removes the attribute.
   Warning 0 [unused-allow]: allow "needless-list-length" matched no finding
     fix (safe): delete the unused allow
   
-  30 rules selected · 2 units · 2 findings (2 fixable) · 2 fixes applied · 0 skipped · 1 facts-only · 1 suppressed
-  roster: suspicious-exit-in-library withheld (kind-gated; no unit in this lane carries a stanza kind)
+  27 rules selected · 2 units · 2 findings (2 fixable) · 2 fixes applied · 0 skipped · 1 facts-only · 1 suppressed
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
   $ cat allowed.ml
@@ -111,6 +109,6 @@ worst. The write is refused, loudly, and the file keeps its bytes.
   $ cd .. && mkdir -p projb/_build && cp -RL ../fixture projb/_build/default && chmod -R u+w projb && cd projb
   $ env -u INSIDE_DUNE litany check --cmt-root . --fix 2>&1 | grep -E "^fix |rules selected"
   fix _build/default/length.ml: refused — build-tree path (litany never writes into _build)
-  30 rules selected · 6 units · 4 findings (1 fixable) · 0 fixes applied · 0 skipped · 1 facts-only
+  27 rules selected · 6 units · 4 findings (1 fixable) · 0 fixes applied · 0 skipped · 1 facts-only
   $ cat _build/default/length.ml
   let is_empty xs = List.length xs = 0

@@ -34,8 +34,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-30 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
-roster: suspicious-exit-in-library withheld (kind-gated; no unit in this lane carries a stanza kind)
+27 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
 roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 $ echo $?
 1
@@ -115,8 +114,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-30 rules selected · 1 unit · 1 finding (1 fixable) · 1 fix proposed · 0 skipped
-roster: suspicious-exit-in-library withheld (kind-gated; no unit in this lane carries a stanza kind)
+27 rules selected · 1 unit · 1 finding (1 fixable) · 1 fix proposed · 0 skipped
 roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 File "lib/inventory.ml", line 1, characters 0-0:
 --- lib/inventory.ml
@@ -185,8 +183,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-30 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
-roster: suspicious-exit-in-library withheld (kind-gated; no unit in this lane carries a stanza kind)
+27 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
 roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 $ echo $?
 1
@@ -216,7 +213,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-30 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
+27 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
 ```
 
 `litany units --dump` (the default action) prints the same document as
@@ -328,7 +325,7 @@ costs its shard as counted skips naming the signal, never a silent hole:
 
 ```
 litany: worker lost (killed by SIGKILL); 1 unit of its shard skipped
-30 rules selected · 2 units · 0 findings · 1 skipped (unreadable 1)
+27 rules selected · 2 units · 0 findings · 1 skipped (unreadable 1)
 ```
 
 `--fix` runs single-process this release — the write lane and
@@ -363,7 +360,7 @@ changes consume the `json` format, which carries each finding's fix.
 ```
 $ litany check --format json
 {"rule":"needless-list-length","severity":"warning","file":"lib/inventory.ml","line":5,"col":17,"end_line":5,"end_col":40,"message":"comparison through List.length is a needless emptiness test","fix":{"title":"compare with []","applicability":"safe","edits":[{"start":78,"stop":101,"text":"t.stock = []"}]}}
-{"summary":{"schema":1,"rules_selected":30,"findings":1,"fixable":1,"units":1,"linted":1,"facts_only":0,"suppressed":0,"skipped":[],"failures":[],"degraded":[],"notes":[],"dropped":0,"roster":[],"exit":1}}
+{"summary":{"schema":1,"rules_selected":27,"findings":1,"fixable":1,"units":1,"linted":1,"facts_only":0,"suppressed":0,"skipped":[],"failures":[],"degraded":[],"notes":[],"dropped":0,"roster":[],"exit":1}}
 ```
 
 Positions: `text` and `json` use the compiler's own convention (0-based,

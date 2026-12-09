@@ -6,7 +6,7 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"suspicious-exit-in-library" ~group:Rule.Suspicious
+  Rule.meta ~name:"suspicious-exit-in-library" ~group:Rule.Restriction
     ~since:"1.0" ~fix:Rule.Never ~summary:"exit referenced in library code"
     ~doc:
       {|`Stdlib.exit` terminates the process, runs the `at_exit` handlers,
@@ -17,6 +17,16 @@ libraries raise.
 
     (* bad *)  let load path = if bad path then exit 1 else parse path
     (* good *) let load path = if bad path then invalid_arg "load" else parse path
+
+Why restrict this? Exiting is the right call for some libraries: an
+inline-test runner whose job is to end the process, a CLI-support
+library, a signal handler that re-raises the signal's default action
+and exits if it returns. The claim is a boundary policy about which
+layer owns the process, and the rule is kind-gated to libraries — the
+gate is the tell that it is policy, not defect detection (the
+suspicious-print-debugging page's test) — so it sits in the
+`restriction` tier: off even under `--select all`, cherry-picked by a
+workspace that has adopted the boundary.
 
 Fires once per resolved reference to `Stdlib.exit` — aliasing an exit
 is an exit — and only in units whose roster kind is `Library`; a unit

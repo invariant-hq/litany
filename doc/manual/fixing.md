@@ -29,7 +29,7 @@ $ litany check --fix
 fix lib/inventory.ml: 1 applied
 pass 1: 1 fix applied (1 file)
 pass 2 (rebuild + re-lint): clean
-30 rules selected · 1 unit · 0 findings · 1 fix applied · 0 skipped
+27 rules selected · 1 unit · 0 findings · 1 fix applied · 0 skipped
 $ echo $?
 0
 ```

@@ -6,7 +6,7 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"suspicious-wall-clock-elapsed" ~group:Rule.Suspicious
+  Rule.meta ~name:"suspicious-wall-clock-elapsed" ~group:Rule.Restriction
     ~since:"1.0" ~fix:Rule.Never
     ~summary:"duration computed from wall-clock reads"
     ~doc:
@@ -21,6 +21,16 @@ choosing one is a dependency decision — no fix.
 
     (* bad *)  let deadline = Unix.gettimeofday () +. timeout in …
     (* good *) let deadline = Mtime.add_span (Mtime_clock.now ()) span in …
+
+Why restrict this? The hazard is real, but the remedy is not in reach of
+most projects: neither the standard library nor `unix` exposes a
+monotonic clock, so acting on a finding means adding a dependency
+(`mtime`) or writing a C stub. Most sightings are benchmark timing,
+progress lines, and test-helper polling deadlines, where a rare clock
+step costs nothing that matters. A finding is worth having only in a
+workspace that has already decided its timeouts must survive clock
+steps — so the rule sits in the `restriction` tier, cherry-picked by
+such a workspace.
 
 Fires on float `+.`/`-.` (and `Float.add`/`Float.sub`) applications
 where either argument is directly a `Unix.gettimeofday ()` or

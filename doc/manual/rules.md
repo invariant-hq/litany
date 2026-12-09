@@ -12,7 +12,7 @@ ignored-result                            restriction  stable   never      off  
 invalid-function-comparison               suspicious   stable   never      on   structural comparison with a function operand
 invalid-hashtable-key                     suspicious   stable   never      on   polymorphic Hashtbl operation on a value proved functional
 ...
-80 rules · 30 on by default (stable correctness, suspicious, perf) · 10 restriction (cherry-picked; outside all) · 12 nursery
+80 rules · 27 on by default (stable correctness, suspicious, perf) · 12 restriction (cherry-picked; outside all) · 12 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it cannot

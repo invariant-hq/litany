@@ -72,7 +72,7 @@ File "lib/inventory.ml", line 7, characters 43-52:
                                                ^^^^^^^^^
 Warning 0 [suspicious-physical-equality]: physical comparison has a non-immediate operand
 
-30 rules selected · 1 unit · 2 findings (1 fixable — run `litany check --fix`) · 0 skipped
+27 rules selected · 1 unit · 2 findings (1 fixable — run `litany check --fix`) · 0 skipped
 ```
 
 What happened: litany ran `dune build @check` (which compiles every
@@ -107,7 +107,7 @@ File "lib/inventory.ml", line 7, characters 43-52:
                                                ^^^^^^^^^
 Warning 0 [suspicious-physical-equality]: physical comparison has a non-immediate operand
 
-30 rules selected · 1 unit · 1 finding · 1 fix applied · 0 skipped
+27 rules selected · 1 unit · 1 finding · 1 fix applied · 0 skipped
 ```
 
 The `List.length` comparison is now `t.stock = []`; the physical
@@ -134,7 +134,7 @@ eta-reducible-forwarding                  style        nursery  never      off  
 suspicious-lost-backtrace                 suspicious   stable   never      on   work between catching and re-raising can overwrite the backtrace
 suspicious-physical-equality              suspicious   stable   never      on   physical comparison with a non-immediate operand
 ...
-80 rules · 30 on by default (stable correctness, suspicious, perf) · 10 restriction (cherry-picked; outside all) · 12 nursery
+80 rules · 27 on by default (stable correctness, suspicious, perf) · 12 restriction (cherry-picked; outside all) · 12 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it
@@ -220,7 +220,7 @@ let check t =
 
 ```
 $ litany check
-30 rules selected · 1 unit · 0 findings · 0 skipped · 1 suppressed
+27 rules selected · 1 unit · 0 findings · 0 skipped · 1 suppressed
 ```
 
 An `allow` that no longer hides anything is itself a finding

@@ -18,7 +18,7 @@ whole session.)
   Warning 0 [trailing-whitespace]: trailing whitespace
     fix (safe): delete the trailing whitespace
   
-  24 rules selected · 6 units · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  25 rules selected · 6 units · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
   [1]
 
   $ litany check --cmt-root . --select needless-list-length
@@ -47,8 +47,7 @@ whole session.)
       ^^^^^^^^^^^^^^^^^
   Warning 0 [disable-all-warnings]: attribute disables all compiler warnings
   
-  29 rules selected · 6 units · 3 findings · 0 skipped · 1 facts-only
-  roster: suspicious-exit-in-library withheld (kind-gated; no unit in this lane carries a stanza kind)
+  26 rules selected · 6 units · 3 findings · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
 
@@ -80,8 +79,7 @@ of claiming the name is unknown.
       ^^^^^^^^^^^^^^^^^
   Warning 0 [disable-all-warnings]: attribute disables all compiler warnings
   
-  27 rules selected · 6 units · 3 findings · 0 skipped · 1 facts-only
-  roster: suspicious-exit-in-library withheld (kind-gated; no unit in this lane carries a stanza kind)
+  23 rules selected · 6 units · 3 findings · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   roster: suspicious-transposable-arguments withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
@@ -106,14 +104,12 @@ run, so absence proves nothing).
   Warning 0 [unused-allow]: allow "needless-list-length" matched no finding
     fix (safe): delete the unused allow
   
-  30 rules selected · 2 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only · 1 suppressed
-  roster: suspicious-exit-in-library withheld (kind-gated; no unit in this lane carries a stanza kind)
+  27 rules selected · 2 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only · 1 suppressed
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
 
   $ litany check --cmt-root . --ignore needless-list-length
-  29 rules selected · 2 units · 0 findings · 0 skipped · 1 facts-only
-  roster: suspicious-exit-in-library withheld (kind-gated; no unit in this lane carries a stanza kind)
+  26 rules selected · 2 units · 0 findings · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 
 Byte-determinism: the same run twice is the same page.

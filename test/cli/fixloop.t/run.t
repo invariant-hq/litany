@@ -35,7 +35,7 @@ the third pass proving convergence.
   fix chain.ml: 1 applied
   pass 2 (rebuild + re-lint): 1 fix applied (1 file)
   pass 3 (rebuild + re-lint): clean
-  31 rules selected · 2 units · 0 findings · 2 fixes applied · 0 skipped · 1 facts-only
+  28 rules selected · 2 units · 0 findings · 2 fixes applied · 0 skipped · 1 facts-only
   $ cat chain.ml
   let f xs = (xs = [])
 
@@ -68,7 +68,7 @@ The re-run picks up where the cap stopped and converges.
   fix chain.ml: 1 applied
   pass 1: 1 fix applied (1 file)
   pass 2 (rebuild + re-lint): clean
-  31 rules selected · 2 units · 0 findings · 1 fix applied · 0 skipped · 1 facts-only
+  28 rules selected · 2 units · 0 findings · 1 fix applied · 0 skipped · 1 facts-only
   $ cat chain.ml
   let f xs = (xs = [])
 
@@ -119,7 +119,7 @@ bytes, so the fixed unit now skips stale — the message's very point.)
   Warning 0 [redundant-not-not]: double negation is redundant
     fix (safe): drop the double negation
   
-  31 rules selected · 2 units · 1 finding (1 fixable) · 1 fix applied · 0 skipped · 1 facts-only
+  28 rules selected · 2 units · 1 finding (1 fixable) · 1 fix applied · 0 skipped · 1 facts-only
   [1]
   $ cat chain.ml
   let f xs = (xs = [])
@@ -143,11 +143,11 @@ and the pass line counts it.
   > EOP
   $ env -u INSIDE_DUNE litany check --fix 2>&1 | sed -n '1p;$p'
   fix app.ml: 0 applied, 1 more with --unsafe
-  31 rules selected · 2 units · 1 finding (1 fixable) · 0 fixes applied · 0 skipped · 1 facts-only
+  28 rules selected · 2 units · 1 finding (1 fixable) · 0 fixes applied · 0 skipped · 1 facts-only
   $ env -u INSIDE_DUNE litany check --fix --unsafe
   fix app.ml: 1 applied
   pass 1: 1 fix applied (1 file, 1 unsafe)
   pass 2 (rebuild + re-lint): clean
-  31 rules selected · 2 units · 0 findings · 1 fix applied · 0 skipped · 1 facts-only
+  28 rules selected · 2 units · 0 findings · 1 fix applied · 0 skipped · 1 facts-only
   $ cat app.ml
   let g xs = xs
