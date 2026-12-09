@@ -13,10 +13,11 @@ let meta =
       {|A `let rec` whose bindings never reference the group is wearing a
 costume: the reader budgets for recursion that never happens, and the
 `rec` silently changes which same-named outer bindings the bodies see.
-The compiler's warning 39 makes the same judgment — off in the vanilla
-compiler, an error under dune's dev profile, so this rule's yield is
-non-dune workspaces and permissive configurations — but cannot repair
-it.
+The compiler's warning 39 makes the same judgment but cannot repair
+it, and it is off in the compiler's default warning set — which is
+also what dune's dev profile uses from `(lang dune 3.21)`; only older
+dune languages' dev profile (or an explicit `%{dune-warnings}`) makes
+it an error. In a default dune project this rule is the only report.
 
     (* bad *)  let rec parse s = lex s in parse input
     (* good *) let parse s = lex s in parse input
