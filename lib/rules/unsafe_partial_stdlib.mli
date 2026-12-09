@@ -8,7 +8,9 @@
     Reports every reference resolving to [Stdlib]'s [List.hd], [List.tl],
     [List.nth], [Option.get], [Result.get_ok], or [Result.get_error] — the
     eliminators that raise on the case their type admits but their contract
-    excludes. Reference-level: saturated calls, partial applications, and
+    excludes — and to the raising string conversions that have an [_opt]
+    sibling ([int_of_string], [float_of_string], [bool_of_string],
+    [Int32]/[Int64]/[Nativeint]/[Float.of_string]). Reference-level: saturated calls, partial applications, and
     first-class uses fire alike, through aliases and [open].
 
     Shadowed modules, same-named local values, the total [_opt]/[value]

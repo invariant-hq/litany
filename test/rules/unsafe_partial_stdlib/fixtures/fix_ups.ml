@@ -29,6 +29,31 @@ module L = List
 
 let p9 = L.tl xs (* FIRE *)
 
+(* The raising string conversions that have an _opt sibling. *)
+let c1 = int_of_string "1" (* FIRE *)
+let c2 = float_of_string "1." (* FIRE *)
+let c3 = bool_of_string "true" (* FIRE *)
+let c4 = Int32.of_string "1" (* FIRE *)
+let c5 = Int64.of_string "1" (* FIRE *)
+let c6 = Nativeint.of_string "1" (* FIRE *)
+let c7 = Float.of_string "1." (* FIRE *)
+let c8 = List.map int_of_string [ "1" ] (* FIRE *)
+let c9 = Stdlib.int_of_string "1" (* FIRE *)
+
+(* The conversions' total siblings stay clean. *)
+let t1 = int_of_string_opt "1"
+let t2 = float_of_string_opt "1."
+let t3 = bool_of_string_opt "true"
+let t4 = Int32.of_string_opt "1"
+let t5 = Int64.of_string_opt "1"
+let t6 = Nativeint.of_string_opt "1"
+let t7 = Float.of_string_opt "1."
+
+(* A local value merely named int_of_string. *)
+let t10 =
+  let int_of_string s = String.length s in
+  int_of_string "abc"
+
 (* Total siblings and the match remedy. *)
 let n1 = List.nth_opt xs 0
 let n2 = Option.value o ~default:0

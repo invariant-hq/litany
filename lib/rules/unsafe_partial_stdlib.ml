@@ -13,9 +13,12 @@ let meta =
 but their contract excludes: `List.hd` and `List.tl` raise `Failure` on
 `[]`, `List.nth` raises on short lists and negative indices, `Option.get`
 raises `Invalid_argument` on `None`, and `Result.get_ok`/`get_error`
-raise on the other constructor. Each has a total spelling — a match,
-`List.nth_opt`, `Option.value`, or `Result.get_ok'` with its carried
-message.
+raise on the other constructor. The string conversions
+`int_of_string`, `float_of_string`, `bool_of_string`, and
+`Int32`/`Int64`/`Nativeint`/`Float.of_string` raise on malformed input.
+Each has a total spelling — a match, `List.nth_opt`, `Option.value`,
+`Result.get_ok'` with its carried message, or the conversion's `_opt`
+sibling.
 
     (* bad *)  Option.get (find_user id)
     (* good *) match find_user id with Some u -> … | None -> …
@@ -55,6 +58,21 @@ let table =
         "Result.get_ok raises on Error; match or use Result.get_ok'" );
       ( "Stdlib.Result.get_error",
         "Result.get_error raises on Ok; match on the result" );
+      ( "Stdlib.int_of_string",
+        "int_of_string raises on malformed input; use int_of_string_opt" );
+      ( "Stdlib.float_of_string",
+        "float_of_string raises on malformed input; use float_of_string_opt" );
+      ( "Stdlib.bool_of_string",
+        "bool_of_string raises on malformed input; use bool_of_string_opt" );
+      ( "Stdlib.Int32.of_string",
+        "Int32.of_string raises on malformed input; use Int32.of_string_opt" );
+      ( "Stdlib.Int64.of_string",
+        "Int64.of_string raises on malformed input; use Int64.of_string_opt" );
+      ( "Stdlib.Nativeint.of_string",
+        "Nativeint.of_string raises on malformed input; use \
+         Nativeint.of_string_opt" );
+      ( "Stdlib.Float.of_string",
+        "Float.of_string raises on malformed input; use Float.of_string_opt" );
     ]
 
 let rule =
