@@ -28,17 +28,17 @@ The default check runs the launch catalog over every admitted unit and
 prints the report — findings first (this fixture has none), then what was
 not judged, by cause, then one summary line. Exit 0 needs every selected
 rule to judge every unit: here the interface-only gamma.mli has no cmt to
-admit and this lane carries no stanza kinds (the kind-gated rule is
-withheld), so the run is not clean — exit 1. Rule findings are exercised
-by test/rules/check.t.
+admit, so the run is not clean — exit 1. (The walk names no stanza kinds,
+but every artifact sits in dune's object directory, which names them: no
+kind-gated rule is withheld.) Rule findings are exercised by
+test/rules/check.t.
 
   $ litany check --cmt-root .
   File "gamma.mli", line 1:
   Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
     Hint: build the project, then check again
   
-  26 rules selected · 3 of 4 units judged · 0 findings · 1 not judged (missing-artifact 1) · 1 rule withheld · 1 facts-only
-  roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  26 rules selected · 3 of 4 units judged · 0 findings · 1 not judged (missing-artifact 1) · 1 facts-only
   [1]
 
 A plain check is read-only (pinned by bytes): the workspace
@@ -72,8 +72,7 @@ linted — in the run and in the listing alike, both exiting 1.
   Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
     Hint: build the project, then check again
   
-  26 rules selected · 2 of 4 units judged · 0 findings · 2 not judged (stale 1, missing-artifact 1) · 1 rule withheld · 1 facts-only
-  roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  26 rules selected · 2 of 4 units judged · 0 findings · 2 not judged (stale 1, missing-artifact 1) · 1 facts-only
   [1]
   $ litany check --cmt-root . --list-units
   unit alpha.ml (direct)
@@ -110,8 +109,7 @@ toolchain, so it is masked here.
   Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
     Hint: build the project, then check again
   
-  26 rules selected · 2 of 5 units judged · 0 findings · 3 not judged (stale 1, wrong-magic 1, missing-artifact 1) · 1 rule withheld · 1 facts-only
-  roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  26 rules selected · 2 of 5 units judged · 0 findings · 3 not judged (stale 1, wrong-magic 1, missing-artifact 1) · 1 facts-only
   [1]
 
 An uncaught renderer failure is an internal error outside any rule: with

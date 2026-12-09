@@ -14,9 +14,3 @@
         bench/**/fixtures/** _build/**/fixtures/**)
  (ignore all)
  (reason "rule fixtures are deliberate provocations; the suites own them"))
-
-; The gate runs inside dune, where no unit carries a stanza kind: the
-; kind-gated rule could never run here, and a withheld rule is not clean.
-; Deselecting it says so instead of failing every test run.
-(lint
- (ignore suspicious-str-formatter))

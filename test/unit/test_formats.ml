@@ -163,7 +163,10 @@ let json_tests =
           (* The text page's [roster:] withheld rows, on the machine
              channel: a kind-gated rule over a roster whose units carry no
              stanza kind did not run, and the trailer says so — counted,
-             and not clean — instead of reading as a clean run. *)
+             and not clean — instead of reading as a clean run. The entry
+             names its artifact outside any dune object directory (a
+             metadata-less unit file), so no kind is derived; the loader
+             reads the real artifact behind it. *)
           let gated =
             Rule.expr
               (Rule.meta ~name:"gated" ~group:Rule.Suspicious ~fix:Rule.Never
@@ -176,7 +179,13 @@ let json_tests =
            ^ "\"failures\":[],\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],"
            ^ "\"withheld\":[{\"rule\":\"gated\",\"reason\":\"kind-gated; no unit in this lane carries a stanza kind\"}],\"exit\":1}}\n"
             )
-            (json (report ~rules:[ gated ] [ entry_a () ])));
+            (json
+               (Engine.run ~rules:[ gated ] ~catalog:[ gated ]
+                  ~roster:
+                    (Litany.Roster.v
+                       [ Entry.v ~source:a_source ~cmt:"store/a.cmt" () ])
+                  ~load:(fun _ -> load (entry_a ()))
+                  ())));
     ]
 
 let github_tests =

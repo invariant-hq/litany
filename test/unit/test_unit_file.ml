@@ -107,7 +107,10 @@ let decode_golden_tests =
               equal (option string) None (Entry.preprocessed_source e);
               equal (option string) None (Entry.library e);
               is_true ~msg:"visibility" (Entry.visibility e = Roster.Unknown);
-              is_true ~msg:"kind" (Entry.kind e = None)
+              (* No kind is declared — what the encoder writes back — and
+                 the artifact's dune object directory names one. *)
+              is_true ~msg:"declared kind" (Entry.declared_kind e = None);
+              is_true ~msg:"kind" (Entry.kind e = Some Roster.Library)
           | es -> failf "expected one entry, got %d" (List.length es));
       test "full: cmi-dirs and every unit field" (fun () ->
           let r = decode_ok (read "golden_full.units") in

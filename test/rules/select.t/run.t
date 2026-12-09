@@ -42,8 +42,7 @@ whole session.)
       ^^^^^^^^^^^^^^^^^
   Warning 0 [disable-all-warnings]: attribute disables all compiler warnings
   
-  25 rules selected · 6 of 6 units judged · 2 findings · 1 rule withheld · 1 facts-only
-  roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  27 rules selected · 6 of 6 units judged · 2 findings · 1 facts-only
   [1]
 
   $ litany check --cmt-root . --select styel
@@ -69,8 +68,7 @@ of claiming the name is unknown.
       ^^^^^^^^^^^^^^^^^
   Warning 0 [disable-all-warnings]: attribute disables all compiler warnings
   
-  18 rules selected · 6 of 6 units judged · 2 findings · 1 rule withheld · 1 facts-only
-  roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  20 rules selected · 6 of 6 units judged · 2 findings · 1 facts-only
   [1]
 
 Now the allow-carrying fixture: the working allow hides its finding but
@@ -93,14 +91,11 @@ run, so absence proves nothing).
   Warning 0 [unused-allow]: allow "needless-list-length" matched no finding
     fix (safe): delete the unused allow
   
-  26 rules selected · 2 of 2 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 rule withheld · 1 facts-only · 1 suppressed
-  roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  28 rules selected · 2 of 2 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 facts-only · 1 suppressed
   [1]
 
   $ litany check --cmt-root . --ignore needless-list-length
-  25 rules selected · 2 of 2 units judged · 0 findings · 1 rule withheld · 1 facts-only
-  roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
-  [1]
+  27 rules selected · 2 of 2 units judged · 0 findings · 1 facts-only
 
 Byte-determinism: the same run twice is the same page.
 

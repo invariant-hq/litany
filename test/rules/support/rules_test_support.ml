@@ -27,8 +27,23 @@ let assert_all_resolve resolver =
     @ unresolved Litany.Naming.Resolver.probe_type "type "
         (Litany.Pat.Registry.type_names ()))
 
-let report ?cmti ?kind ?visibility rule ~source ~cmt =
-  let entry = Litany.Roster.Entry.v ~source ~cmt ?cmti ?kind ?visibility () in
+(* A byte copy of [cmt] in a fresh directory outside any dune object
+   directory: an entry naming it carries no kind, declared or derived — the
+   metadata-less unit-file run. The witness is the source digest the cmt
+   records, so the copy admits exactly as the original. *)
+let outside_objs cmt =
+  let dir = Filename.temp_dir "litany-kindless" "" in
+  let copy = Filename.concat dir (Filename.basename cmt) in
+  let bytes = In_channel.with_open_bin cmt In_channel.input_all in
+  Out_channel.with_open_bin copy (fun oc -> Out_channel.output_string oc bytes);
+  copy
+
+let report ?cmti ?kind ?visibility ?(kindless = false) rule ~source ~cmt =
+  let entry =
+    Litany.Roster.Entry.v ~source
+      ~cmt:(if kindless then outside_objs cmt else cmt)
+      ?cmti ?kind ?visibility ()
+  in
   (* The unix otherlib's cmis live beside the standard library; searching
      them lets suites exercise canonical [Unix.*] names the way a real
      workspace linking unix does. *)

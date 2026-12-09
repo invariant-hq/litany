@@ -120,7 +120,11 @@ stands in until build systems declare producers through the roster.
 
 **Roster.** The trusted enumeration that unlocks project rules: the
 complete unit list, per-unit library/visibility/kind, cmi search dirs.
-Lanes without one run local rules only. Unknown visibility defaults to
+Lanes without one run local rules only. Stanza kind is a fact of every
+lane: where an adapter declares none, it is read from the artifact's dune
+object directory (`.NAME.objs` a library, `.NAME.eobjs` the executable
+family), so kind-gated rules run wherever the artifacts sit in a dune
+tree. Unknown visibility defaults to
 public (a root), never to dead-code candidate.
 
 ## Adapters
@@ -420,7 +424,7 @@ Rows marked `—` are non-failures, shown for contrast.
 | Unreadable/corrupt artifact | not judged | unreadable artifact, rebuild remedy |
 | cmt magic mismatch | not judged | one report per foreign magic naming both versions, with the install-in-this-switch remedy |
 | Preprocessed unit without build currency | not judged | `derived witness requires a build` — build first, or pass `--trust-build` |
-| Kind-gated rule in a lane without stanza kinds | not judged | the `roster:` withheld line; deselect the rule for a clean exit there |
+| Kind-gated rule over a roster with no stanza kind (a unit file without `kind` whose artifacts sit in no dune object directory) | not judged | the `roster:` withheld line; supply `kind` |
 | PPX-generated code | — | nothing: unowned locations are dropped and counted |
 | PPX output committed to the source (`[@@deriving_inline]` … `[@@@end]`) | — | nothing: findings starting there are dropped and counted |
 | Generated unit (ocamllex, menhir, `(rule)`) | facts-only | counted in the summary; no findings; project rules unaffected |

@@ -50,6 +50,34 @@ let entries =
           equal (option string) (Some "mylib") (Roster.Entry.library e);
           is_true (Roster.Entry.kind e = Some Roster.Executable);
           is_true (Roster.Entry.visibility e = Roster.Private));
+      test "an absent kind is read from dune's object directory" (fun () ->
+          let kind ?cmt ?cmti () =
+            Roster.Entry.kind (Roster.Entry.v ~source:"a.ml" ?cmt ?cmti ())
+          in
+          is_true ~msg:".objs is a library"
+            (kind ~cmt:"_build/default/lib/.mylib.objs/byte/mylib__A.cmt" ()
+            = Some Roster.Library);
+          is_true ~msg:".eobjs is the executable family"
+            (kind ~cmt:"_build/default/bin/.main.eobjs/byte/dune__exe__A.cmt" ()
+            = Some Roster.Executable);
+          is_true ~msg:"the cmti answers when there is no cmt"
+            (kind ~cmti:"_build/default/lib/.mylib.objs/byte/mylib__A.cmti" ()
+            = Some Roster.Library);
+          is_true ~msg:"no object directory, no kind"
+            (kind ~cmt:"store/a.cmt" () = None));
+      test "a declared kind wins and is what the entry records" (fun () ->
+          let e =
+            Roster.Entry.v ~source:"a.ml"
+              ~cmt:"_build/default/lib/.mylib.objs/byte/mylib__A.cmt"
+              ~kind:Roster.Test ()
+          in
+          is_true (Roster.Entry.kind e = Some Roster.Test);
+          is_true (Roster.Entry.declared_kind e = Some Roster.Test);
+          let bare =
+            Roster.Entry.v ~source:"a.ml"
+              ~cmt:"_build/default/lib/.mylib.objs/byte/mylib__A.cmt" ()
+          in
+          is_true (Roster.Entry.declared_kind bare = None));
     ]
 
 let rosters =

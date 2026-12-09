@@ -31,6 +31,22 @@ let pp_kind ppf k =
     | Executable -> "executable"
     | Test -> "test")
 
+(* Dune names every stanza's object directory after the stanza: a
+   [.NAME.objs] segment is a library's, a [.NAME.eobjs] segment an
+   executable-family stanza's ([executable]/[test] and their plurals). *)
+let kind_of_object_dir path =
+  let objs seg suffix =
+    let n = String.length seg and k = String.length suffix in
+    n > k + 1 && seg.[0] = '.' && Filename.check_suffix seg suffix
+  in
+  List.fold_left
+    (fun acc seg ->
+      if objs seg ".eobjs" then Some Executable
+      else if objs seg ".objs" then Some Library
+      else acc)
+    None
+    (String.split_on_char '/' path)
+
 module Entry = struct
   type t = {
     source : string;
@@ -63,7 +79,19 @@ module Entry = struct
   let interface_source e = e.interface_source
   let library e = e.library
   let visibility e = e.visibility
-  let kind e = e.kind
+  let declared_kind e = e.kind
+
+  (* Kind is a fact of every lane: an adapter that names none still names
+     an artifact, and dune's object directory says who owns it. Derived on
+     read, so the entry keeps what its adapter declared (the unit-file
+     codec writes back exactly that). *)
+  let kind e =
+    match e.kind with
+    | Some _ as k -> k
+    | None -> (
+        match Option.bind e.cmt kind_of_object_dir with
+        | Some _ as k -> k
+        | None -> Option.bind e.cmti kind_of_object_dir)
 
   let pp ppf e =
     let opt pp_v ppf = function
@@ -76,10 +104,11 @@ module Entry = struct
        library %a@ visibility %a@ kind %a@]"
       e.source (opt str) e.cmt (opt str) e.cmti (opt str) e.preprocessed_source
       (opt str) e.interface_source (opt str) e.library pp_visibility
-      e.visibility (opt pp_kind) e.kind
+      e.visibility (opt pp_kind) (kind e)
 
   (* Both metadata fields project rules need; see [project_capable]. *)
-  let has_project_metadata e = Option.is_some e.library && Option.is_some e.kind
+  let has_project_metadata e =
+    Option.is_some e.library && Option.is_some (kind e)
 end
 
 type t = { entries : Entry.t list; complete : bool; cmi_dirs : string list }

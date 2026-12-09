@@ -43,6 +43,14 @@ type visibility =
     they mean. *)
 type kind = Library | Executable | Test
 
+val kind_of_object_dir : string -> kind option
+(** [kind_of_object_dir path] is the stanza kind dune's object directory
+    names in [path]: [Some Library] when a segment is [.NAME.objs],
+    [Some Executable] when it is [.NAME.eobjs] (dune's directory for the
+    whole executable family — [executable], [test] and their plurals; kind-gated
+    rules fold [Executable] and [Test] together), [None] when no segment is
+    an object directory. The innermost such segment wins. *)
+
 val kind_to_string : kind -> string
 (** [kind_to_string k] is ["lib"], ["exe"], or ["test"] — the unit-file codec's
     [kind] field vocabulary ([Adapter.Unit_file]). *)
@@ -85,7 +93,8 @@ module Entry : sig
         to none. An interface-only unit names its [.mli] as [source], never
         here.
       - [library]: the owning library's name. [kind]: the owning stanza's kind.
-        Both default to none; project rules need both on every entry.
+        Both default to none; project rules need both on every entry. An
+        absent [kind] is derived on read ({!kind}).
         [visibility]: the owning library's visibility; defaults to [Unknown]. *)
 
   val source : t -> string
@@ -117,7 +126,17 @@ module Entry : sig
       [Public] wherever root policy applies. *)
 
   val kind : t -> kind option
-  (** [kind e] is the owning stanza's kind, if known. *)
+  (** [kind e] is the owning stanza's kind, if known: the declared kind
+      ({!declared_kind}) when the adapter supplied one, else the kind dune's
+      object directory names in the artifact's path ({!kind_of_object_dir}
+      of [cmt], else of [cmti]) — kind is a fact of every lane whose
+      artifacts sit in dune object directories. [None] only when neither
+      names one: such an entry is silent to kind-gated rules, and a roster
+      of only such entries withholds them. *)
+
+  val declared_kind : t -> kind option
+  (** [declared_kind e] is the kind the adapter supplied, without
+      derivation — what a unit file records. *)
 
   val pp : Format.formatter -> t -> unit
   (** [pp ppf e] formats [e] for debugging. The output is not stable. *)

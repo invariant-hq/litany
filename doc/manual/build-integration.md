@@ -10,7 +10,7 @@ and the run is not clean — never a stale finding.
 | in the build | `litany check` as a rule's action (one user-written stanza) | is a dune rule | none — context walk, local rules only |
 | one unit | `litany unit` | any build system's rule | argv is the roster |
 | unit file | `litany check --units FILE` | no | whatever the file supplies |
-| artifact walk | `litany check --cmt-root DIR` | no | none — local rules only, kind-gated rules inactive |
+| artifact walk | `litany check --cmt-root DIR` | no | none — local rules only; stanza kind from dune object directories |
 
 ## In the build: findings in your editor
 
@@ -34,8 +34,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`) · 1 rule withheld
-roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
 $ echo $?
 1
 ```
@@ -115,8 +114,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable) · 1 fix proposed · 1 rule withheld
-roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable) · 1 fix proposed
 File "lib/inventory.ml", line 1, characters 0-0:
 --- lib/inventory.ml
 +++ _build/default/lib/inventory.ml.corrected
@@ -184,8 +182,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`) · 1 rule withheld
-roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
 $ echo $?
 1
 ```
@@ -200,14 +197,11 @@ Attribute suppression works as everywhere. A unit that cannot be admitted
 is named on the page as not judged, with its cause, and the exit is 1,
 because a one-unit gate that silently skipped would read as clean.
 
-No unit in this lane carries a stanza kind, so the kind-gated rules of
-the default set are withheld (the `roster:` line), and a withheld rule is
-not judged: with the default set, `litany unit` exits 1 even on a unit
-with no finding. The same holds for an in-dune `litany check` rule and for
-`--cmt-root`/`--units` without kinds; there, deselect the kind-gated rule
-in the workspace `litany` file — `(lint (ignore suspicious-str-formatter))`
-— to make a clean run exit 0. Narrowing the rule set does not make a run
-unclean.
+The argv names no stanza kind, but kind is a fact of every lane: an
+artifact under dune's `.NAME.objs` directory belongs to a library, one
+under `.NAME.eobjs` to an executable or test stanza, and the kind-gated
+rules gate on that — as they do in an in-dune `litany check` rule and
+under `--cmt-root`. A clean unit exits 0 with the default set.
 
 ## Unit files: any build system
 
@@ -258,6 +252,12 @@ any path round-trips; `--save` writes csexp, one form per line). In order:
    `source` plus at least one of `cmt`/`cmti` are required; `pp-source`
    names the built preprocessed file for units the compiler read through a
    preprocessor; `public` is `true`/`false`; `kind` is `lib`/`exe`/`test`.
+   A unit without `kind` whose `cmt` (else `cmti`) path runs through a dune
+   object directory takes the kind that directory names (`.NAME.objs` a
+   library, `.NAME.eobjs` an executable). One whose path names no object
+   directory has no kind: kind-gated rules are silent on it, and when no
+   unit of the file has a kind they are withheld — the `roster:` line —
+   which makes the run not clean (exit 1). Supply `kind` to have them run.
 
 The schema is closed: unknown forms or fields, duplicates, and duplicate
 `source` values are errors, refused with a byte offset. A unit file that
@@ -270,12 +270,14 @@ $ litany check --cmt-root _build/default
 ```
 
 Pairs `.cmt` artifacts under DIR with sources under the workspace root by
-the digest witness alone. No ownership metadata, so local rules only; the
-admission listing says `roster: none (project rules unavailable)`. Rules
-gated on a unit's stanza kind or visibility are silent in this lane too —
-the walk carries no roster metadata to gate on — and the summary
-enumerates them, one line per selected kind-gated rule, so their zero
-findings never read as a clean corpus:
+the digest witness alone. No library ownership metadata, so local rules
+only; the admission listing says `roster: none (project rules
+unavailable)`. Stanza kind comes from the artifacts' dune object
+directories (`.NAME.objs` a library, `.NAME.eobjs` an executable), so
+kind-gated rules run over a dune build tree. A store whose artifacts sit
+in no object directory carries no kind: the summary then enumerates the
+selected kind-gated rules, one line each, so their zero findings never
+read as a clean corpus, and the run is not clean:
 
 ```
 roster: restricted-global-mutable-state withheld (kind-gated; no unit in this lane carries a stanza kind)
@@ -386,7 +388,8 @@ $ litany check --format json
 
 The trailer's `withheld` array names each selected rule that could not run
 in this lane, with the reason (today: kind-gated rules, when no unit of
-the lane carries a stanza kind, as under `--cmt-root`) — the `roster:`
+the lane carries a stanza kind, declared or named by a dune object
+directory) — the `roster:`
 withheld rows of the text page. A rule listed there reported nothing because it did not run.
 
 Positions: `text` and `json` use the compiler's own convention (0-based,

@@ -43,7 +43,12 @@
     the file claims the producer's whole universe. A complete file that supplies
     [library], [public], and [kind] for every unit decodes as a project-capable
     roster: project rules work outside dune. A [unit] form without [public]
-    decodes with [Unknown] visibility. *)
+    decodes with [Unknown] visibility. A [unit] form without [kind] decodes
+    without a declared kind (and encodes back without one); its
+    {!Roster.Entry.kind} is the kind its artifact's dune object directory
+    names, if any. With no object directory in its path it has no kind, and a
+    file none of whose units has one withholds the kind-gated rules — a run
+    that is not clean. *)
 module Unit_file : sig
   type error = {
     offset : int;  (** Byte offset of the offending form or atom. *)
@@ -101,10 +106,11 @@ end
     tolerant s-expression scan of the stanza directory's [dune] file
     classifies it (library visibility from [(public_name ...)], [Test]
     against [Executable] from the stanza names) — when the scan cannot
-    answer, the entry carries [Roster.Unknown] or no kind: unknown is
-    stated, never guessed. External dependencies' cmi search dirs come from
-    the dune-pkg store beneath [_build/_private]; a workspace without a
-    store contributes none and name resolution degrades per the resolver's
+    answer, the entry carries [Roster.Unknown] or declares no kind: unknown
+    is stated, never guessed (its {!Roster.Entry.kind} is still the family
+    the object directory names). External dependencies' cmi search dirs
+    come from the dune-pkg store beneath [_build/_private]; a workspace
+    without a store contributes none and name resolution degrades per the resolver's
     contract. After a green [@check] the walk finds exactly what describe
     used to report, plus the [(test)] stanzas describe always omitted. A
     wholly missing default context refuses ([No_build_tree]) — never an

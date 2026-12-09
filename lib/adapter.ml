@@ -655,7 +655,7 @@ module Unit_file = struct
         | Roster.Unknown -> ());
         Option.iter
           (fun k -> add_field b "kind" (Roster.kind_to_string k))
-          (E.kind e);
+          (E.declared_kind e);
         Buffer.add_string b ")\n")
       (Roster.entries r);
     Buffer.contents b

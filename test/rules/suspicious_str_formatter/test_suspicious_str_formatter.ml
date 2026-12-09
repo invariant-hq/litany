@@ -28,7 +28,7 @@ let () =
                use Format.asprintf"
             ~kind:Litany.Roster.Library ~source ~cmt);
       test "degrades to silence without kind metadata" (fun () ->
-          let rep = Support.report rule ~source ~cmt in
+          let rep = Support.report ~kindless:true rule ~source ~cmt in
           equal ~msg:"no findings without kind" int 0
             (List.length (Litany.Engine.Report.findings rep)));
       test "executables are out of scope" (fun () ->

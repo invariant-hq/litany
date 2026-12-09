@@ -36,7 +36,7 @@ let () =
           Support.check_markers rule ~message ~cmti:pub_cmti
             ~kind:Litany.Roster.Library ~source:pub_source ~cmt:pub_cmt);
       test "degrades to silence without kind metadata" (fun () ->
-          let rep = Support.report rule ~source ~cmt in
+          let rep = Support.report ~kindless:true rule ~source ~cmt in
           equal ~msg:"no findings without kind" int 0
             (List.length (Litany.Engine.Report.findings rep)));
       test "executables are out of scope" (fun () ->

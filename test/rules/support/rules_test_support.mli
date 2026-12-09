@@ -22,10 +22,17 @@ val assert_all_resolve : Litany.Naming.Resolver.t -> unit
     {!report} and {!project_report} run it on every fixture run, so a typo in an
     arm no fixture exercises is a failing suite, not a silently dead arm. *)
 
+val outside_objs : string -> string
+(** [outside_objs cmt] is the path of a byte copy of [cmt] in a fresh
+    temporary directory outside any dune object directory: an entry naming it
+    carries no stanza kind, declared or derived ({!Litany.Roster.Entry.kind}).
+    The copy admits exactly as the original. *)
+
 val report :
   ?cmti:string ->
   ?kind:Litany.Roster.kind ->
   ?visibility:Litany.Roster.visibility ->
+  ?kindless:bool ->
   Litany.Rule.t ->
   source:string ->
   cmt:string ->
@@ -38,7 +45,9 @@ val report :
     interface artifact for the suites whose rule reads [Litany.Unit.interface];
     [kind] sets the roster entry's stanza kind and [visibility] the owning
     library's visibility, for the suites whose rule gates on them; all default
-    to none. *)
+    to none. An entry without [kind] still has the kind its artifact's dune
+    object directory names; [kindless] (default [false]) names an
+    {!outside_objs} copy instead, for the unknown-kind run. *)
 
 val fire_lines : source:string -> int list
 (** [fire_lines ~source] is the ascending list of 1-based line numbers of

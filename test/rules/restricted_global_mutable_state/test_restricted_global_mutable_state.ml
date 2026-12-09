@@ -65,7 +65,7 @@ let () =
           check_clean rep;
           equal (list int) [] (finding_lines rep));
       test "a unit without kind metadata is silent" (fun () ->
-          let rep = Support.report rule ~source ~cmt in
+          let rep = Support.report ~kindless:true rule ~source ~cmt in
           check_clean rep;
           equal (list int) [] (finding_lines rep));
     ]

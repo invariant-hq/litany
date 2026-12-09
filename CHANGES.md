@@ -59,12 +59,13 @@
   about and never make a run unclean; `--select`/`--ignore` narrowing
   does not either. The corrections lane keeps its exception: an in-dune
   `--fix` run that wrote corrections exits 0.
-- With the default set, the lanes without stanza kinds (an in-dune
-  `litany check` rule, `litany unit`, `--cmt-root`, a kind-less
-  `--units` file) withhold the kind-gated `suspicious-str-formatter`, so a
-  run there is not clean even without findings. Deselect it in the
-  workspace `litany` file — `(lint (ignore suspicious-str-formatter))` —
-  where it cannot run.
+- Stanza kind is a fact of every lane: where the adapter supplies none,
+  it is read from the artifact's dune object directory (`.NAME.objs` a
+  library, `.NAME.eobjs` an executable or test). Kind-gated rules now run
+  in an in-dune `litany check` rule, under `litany unit` and under
+  `--cmt-root`, which withheld them before. A `--units` file whose units
+  carry no `kind` and name no object directory still withholds them, and
+  such a run is not clean.
 - **A failed build no longer stops the run.** litany shows dune's output,
   judges every unit that still admits, names the rest as not judged,
   reports `[build-failed]`, and exits 1; project rules do not run. This

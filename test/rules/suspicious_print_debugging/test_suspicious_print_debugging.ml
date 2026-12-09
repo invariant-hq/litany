@@ -12,11 +12,15 @@ let source = "fixtures/fix_spd.ml"
 let cmt = "fixtures/.fix_spd.objs/byte/fix_spd.cmt"
 
 (* The kind gate is roster metadata, so the suite builds its own entry
-   per kind over the same fixture artifact — [Support.report] carries no
-   kind, which is exactly the unknown-kind run. *)
-let report ?(source = source) ?(cmt = cmt) ?preprocessed_source ?kind () =
+   per kind over the same fixture artifact. The unknown-kind run names a
+   copy of the artifact outside dune's object directory, which would
+   otherwise name the kind. *)
+let report ?(source = source) ?(cmt = cmt) ?preprocessed_source ?kind
+    ?(kindless = false) () =
   let entry =
-    Litany.Roster.Entry.v ~source ~cmt ?preprocessed_source ?kind ()
+    Litany.Roster.Entry.v ~source
+      ~cmt:(if kindless then Rules_test_support.outside_objs cmt else cmt)
+      ?preprocessed_source ?kind ()
   in
   let resolver =
     Litany.Naming.Resolver.create
@@ -83,7 +87,7 @@ let () =
           check_clean rep;
           equal (list int) [] (finding_lines rep));
       test "a unit without kind metadata is silent" (fun () ->
-          let rep = report () in
+          let rep = report ~kindless:true () in
           check_clean rep;
           equal (list int) [] (finding_lines rep));
     ]

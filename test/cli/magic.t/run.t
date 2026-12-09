@@ -124,8 +124,7 @@ case; the admitted-units mix is pinned in check.t).
     alpha.ml, beta.ml
     Hint: build, then check again
   
-  26 rules selected · 1 of 4 units judged · 0 findings · 3 not judged (stale 2, missing-artifact 1) · 1 rule withheld · 1 facts-only
-  roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  26 rules selected · 1 of 4 units judged · 0 findings · 3 not judged (stale 2, missing-artifact 1) · 1 facts-only
   [1]
 
 Edit it too and nothing is analyzed: a mixed-skip-kind roster — stale
@@ -144,8 +143,7 @@ causes, each with its remedy.
     fix_cli.ml-gen, alpha.ml, beta.ml
     Hint: build, then check again
   
-  26 rules selected · 0 of 4 units judged · 0 findings · 4 not judged (stale 3, missing-artifact 1) · 1 rule withheld
-  roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  26 rules selected · 0 of 4 units judged · 0 findings · 4 not judged (stale 3, missing-artifact 1)
 
 Drop the interface-only unit and the store is all-stale: one kind, one
 remedy.
@@ -158,8 +156,7 @@ remedy.
     fix_cli.ml-gen, alpha.ml, beta.ml
     Hint: build, then check again
   
-  26 rules selected · 0 of 3 units judged · 0 findings · 3 not judged (stale 3) · 1 rule withheld
-  roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  26 rules selected · 0 of 3 units judged · 0 findings · 3 not judged (stale 3)
 
 --list-units says the same, and exits 1.
 

@@ -118,13 +118,15 @@ let direct_tests =
           equal (option string) (Some "fix_wit") (Unit.library u);
           is_true (Unit.visibility u = Unit.Public);
           is_true (Unit.kind u = Some Unit.Library));
-      test "defaults metadata to absent and Unknown" (fun () ->
+      test "defaults metadata to absent and Unknown; kind from the objs dir"
+        (fun () ->
           let u =
             require_load (Entry.v ~source:direct_source ~cmt:direct_cmt ())
           in
           equal (option string) None (Unit.library u);
           is_true (Unit.visibility u = Unit.Unknown);
-          equal bool true (Unit.kind u = None));
+          (* [.fix_wit.objs] is dune's statement that a library owns it. *)
+          equal bool true (Unit.kind u = Some Unit.Library));
     ]
 
 let skip_tests =

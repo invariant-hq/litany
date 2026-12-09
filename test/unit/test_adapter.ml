@@ -129,10 +129,13 @@ let dune_tests =
             = Some Roster.Executable);
           is_true
             (Roster.Entry.kind (entry_for r "test/t.ml") = Some Roster.Test);
-          (* An eobjs unit whose stanza the scan cannot find stays
-             metadata-less: exe-family is known, which stanza is not. *)
+          (* An eobjs unit whose stanza the scan cannot find declares no
+             kind — which stanza is not known — but exe-family is: the
+             object directory says so, and kind-gated rules fold exe and
+             test together. *)
           let loose = entry_for r "loose/x.ml" in
-          is_true (Roster.Entry.kind loose = None);
+          is_true (Roster.Entry.declared_kind loose = None);
+          is_true (Roster.Entry.kind loose = Some Roster.Executable);
           equal (option string) None (Roster.Entry.library loose));
       test "generated harness stanzas and the exe alias are excluded" (fun () ->
           (* The inline-tests runner mirrors a real stanza's sources under
@@ -278,13 +281,17 @@ let walk_tests =
           is_true
             (List.mem "fixtures/unit/plain/.fix_wit.objs/byte"
                (Roster.cmi_dirs r)));
-      test "supplies no ownership metadata" (fun () ->
+      test "supplies no ownership metadata; kind comes from the objs dir"
+        (fun () ->
           let r = walk_fixtures () in
           List.iter
             (fun e ->
               equal (option string) None (Roster.Entry.library e);
               is_true (Roster.Entry.visibility e = Roster.Unknown);
-              is_true (Roster.Entry.kind e = None))
+              is_true (Roster.Entry.declared_kind e = None);
+              (* Every walked fixture artifact sits in a library's
+                 [.NAME.objs] directory. *)
+              is_true (Roster.Entry.kind e = Some Roster.Library))
             (Roster.entries r));
       test "is deterministic across runs" (fun () ->
           let s r = List.map entry_source (Roster.entries r) in
