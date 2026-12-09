@@ -1,0 +1,5 @@
+(test
+ (name test_guarded_partial_access)
+ (modules test_guarded_partial_access)
+ (libraries windtrap rules_test_support litany litany_rules)
+ (deps fixtures/fix_gpa.ml fixtures/.fix_gpa.objs/byte/fix_gpa.cmt))

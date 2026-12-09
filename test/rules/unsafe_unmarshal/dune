@@ -1,0 +1,5 @@
+(test
+ (name test_unsafe_unmarshal)
+ (modules test_unsafe_unmarshal)
+ (libraries windtrap rules_test_support litany litany_rules)
+ (deps fixtures/fix_uum.ml fixtures/.fix_uum.objs/byte/fix_uum.cmt))

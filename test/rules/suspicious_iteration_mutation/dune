@@ -1,0 +1,5 @@
+(test
+ (name test_suspicious_iteration_mutation)
+ (modules test_suspicious_iteration_mutation)
+ (libraries windtrap rules_test_support litany litany_rules)
+ (deps fixtures/fix_sim.ml fixtures/.fix_sim.objs/byte/fix_sim.cmt))

@@ -6,6 +6,7 @@
 module Dead_code = Dead_code
 module Disable_all_warnings = Disable_all_warnings
 module Eta_reducible_forwarding = Eta_reducible_forwarding
+module Guarded_partial_access = Guarded_partial_access
 module Ignored_result = Ignored_result
 module Invalid_function_comparison = Invalid_function_comparison
 module Invalid_hashtable_key = Invalid_hashtable_key
@@ -64,6 +65,7 @@ module Suspicious_if_same_branches = Suspicious_if_same_branches
 module Suspicious_ignored_partial_application =
   Suspicious_ignored_partial_application
 
+module Suspicious_iteration_mutation = Suspicious_iteration_mutation
 module Suspicious_literal_condition = Suspicious_literal_condition
 module Suspicious_lost_backtrace = Suspicious_lost_backtrace
 module Suspicious_physical_equality = Suspicious_physical_equality
@@ -81,7 +83,9 @@ module Suspicious_unused_module_binding = Suspicious_unused_module_binding
 module Suspicious_variant_arity_tuple = Suspicious_variant_arity_tuple
 module Suspicious_wall_clock_elapsed = Suspicious_wall_clock_elapsed
 module Unsafe_obj_magic = Unsafe_obj_magic
+module Unsafe_obj_repr = Unsafe_obj_repr
 module Unsafe_partial_stdlib = Unsafe_partial_stdlib
+module Unsafe_unmarshal = Unsafe_unmarshal
 module Unused_export = Unused_export
 module Used_underscore_binding = Used_underscore_binding
 
@@ -90,6 +94,7 @@ let all =
     Dead_code.rule;
     Disable_all_warnings.rule;
     Eta_reducible_forwarding.rule;
+    Guarded_partial_access.rule;
     Ignored_result.rule;
     Invalid_function_comparison.rule;
     Invalid_hashtable_key.rule;
@@ -145,6 +150,7 @@ let all =
     Suspicious_general_float_equality.rule;
     Suspicious_if_same_branches.rule;
     Suspicious_ignored_partial_application.rule;
+    Suspicious_iteration_mutation.rule;
     Suspicious_literal_condition.rule;
     Suspicious_lost_backtrace.rule;
     Suspicious_physical_equality.rule;
@@ -159,7 +165,9 @@ let all =
     Suspicious_variant_arity_tuple.rule;
     Suspicious_wall_clock_elapsed.rule;
     Unsafe_obj_magic.rule;
+    Unsafe_obj_repr.rule;
     Unsafe_partial_stdlib.rule;
+    Unsafe_unmarshal.rule;
     Unused_export.rule;
     Used_underscore_binding.rule;
   ]
