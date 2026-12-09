@@ -41,7 +41,9 @@ conditional blocks.
 The seams in the tree (a seam target is a module of the one `litany`
 library that the facade aliases nowhere, so nothing outside can name it; the
 version-selected leg is copied into `lib/` under the seam's own name, and
-the legs `*_53/54/55.ml` stay excluded from the module set):
+the legs `*_53/54/55.ml` stay excluded from the module set; the one seam
+in the rule catalog, `stdlib_repr`, follows the same pattern inside
+`lib/rules/`, internal to `litany_rules`):
 
 | Seam | Legs | What moved |
 | --- | --- | --- |
@@ -52,6 +54,7 @@ the legs `*_53/54/55.ml` stay excluded from the module set):
 | `lib/head` | 53, 54 | constructor/label description records moved |
 | `lib/dep_kind` | 54, 55 | `Cmt_format.dependency_kind` → `Shape.Uid.Deps.kind` |
 | `lib/expr_item` | 54, 55 | `Texp_letmodule` → `Texp_struct_item` |
+| `lib/rules/stdlib_repr` | 53, 54 | `Stdlib.Repr` (5.4) declares its own comparison externals; empty before |
 
 One more version-sensitive fact lives outside the seams:
 `lib/digest0.ml` handles `cmt_source_digest`, which is MD5 before 5.5
@@ -68,12 +71,12 @@ The standing policy:
   workflow (`.github/workflows/ci.yml`) currently runs a 5.5.0 leg only —
   the 5.4.1 leg fell to the 5.5 re-lock's `>= 5.5.0` bound and returns
   when the older minors get their own lock or CI contexts. Corpus runs
-  are nightly and on release, never per-PR. The five 5.3
+  are nightly and on release, never per-PR. The six 5.3
   seam legs compile nowhere in this workspace — no 5.3 toolchain is in the
   lock — so their only evidence is the still-pending 5.3 CI lane; at the
   next re-lock, give 5.3 the same both-ways treatment the 5.5 boundary
   got (a CI context or a lock solved for 5.3), so
-  all fourteen legs have build evidence.
+  all sixteen legs have build evidence.
 - Dropping the oldest minor when a new one enters the window deletes its
   legs and its CI leg. Single-branch support means no backport
   multiplication.

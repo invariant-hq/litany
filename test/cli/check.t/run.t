@@ -30,7 +30,7 @@ summary line. A clean run exits 0. Rule findings are exercised by
 test/rules/check.t.
 
   $ litany check --cmt-root .
-  27 rules selected · 3 units · 0 findings · 1 skipped (missing-artifact 1) · 1 facts-only
+  26 rules selected · 3 units · 0 findings · 1 skipped (missing-artifact 1) · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 
 A plain check is read-only (pinned by bytes): the workspace
@@ -55,7 +55,7 @@ and in the listing alike.
 
   $ printf '(* edited after the build *)\n' >> beta.ml
   $ litany check --cmt-root .
-  27 rules selected · 2 units · 0 findings · 2 skipped (stale 1, missing-artifact 1) · 1 facts-only
+  26 rules selected · 2 units · 0 findings · 2 skipped (stale 1, missing-artifact 1) · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   $ litany check --cmt-root . --list-units
   unit alpha.ml (direct)
@@ -79,7 +79,7 @@ toolchain, so it is masked here.
   summary: 5 entries, 2 admitted, 3 skipped (stale 1, wrong-magic 1, missing-artifact 1)
   roster: none (project rules unavailable)
   $ litany check --cmt-root .
-  27 rules selected · 2 units · 0 findings · 3 skipped (stale 1, wrong-magic 1, missing-artifact 1) · 1 facts-only
+  26 rules selected · 2 units · 0 findings · 3 skipped (stale 1, wrong-magic 1, missing-artifact 1) · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 
 An uncaught renderer failure follows the internal-error exit contract:

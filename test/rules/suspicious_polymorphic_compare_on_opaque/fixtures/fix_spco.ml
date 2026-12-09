@@ -72,3 +72,34 @@ let p12 = a2 = a2 (* FIRE *)
 (* A foreign type merely spelled Hashtbl.t is its own identity
    (adversarial). *)
 let n9 = Spco_lib.fake = Spco_lib.fake
+
+(* Buffer.t and Dynarray.t carry spare capacity past their length, which
+   structural equality reads: two buffers holding "a" compare unequal when
+   their capacities differ. *)
+let b1 = Buffer.create 1
+let b2 = Buffer.create 64
+let p11 = b1 = b2 (* FIRE *)
+let d1 : int Dynarray.t = Dynarray.create ()
+let p12 = compare d1 (Dynarray.of_list [ 1 ]) (* FIRE *)
+let p13 = [ b1 ] <> [ b2 ] (* FIRE *)
+
+(* The contents, or the module's own equal, are the remedy. *)
+let n10 = String.equal (Buffer.contents b1) (Buffer.contents b2)
+let n11 = Dynarray.equal Int.equal d1 d1
+
+(* A Seq.t is a closure: [=] raises, even on the same sequence. *)
+let q1 = List.to_seq [ 1 ]
+let p14 = q1 = q1 (* FIRE *)
+let p15 = List.mem q1 [ q1 ] (* FIRE *)
+let n12 = Seq.equal Int.equal q1 q1
+
+(* An instance behind an inline signature ascription mints a fresh [t]:
+   the recorded false negative. *)
+module Sealed : sig
+  type t
+
+  val empty : t
+end =
+  Set.Make (Int)
+
+let n13 = Sealed.empty = Sealed.empty

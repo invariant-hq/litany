@@ -58,7 +58,7 @@ and all — so a plain check runs none of it and says so.
 
   $ env -u INSIDE_DUNE litany check 2>&1 | grep -E "restricted-dependency|rules selected"
   litany: rule "restricted-dependency" is configured but not selected
-  27 rules selected · 3 units · 0 findings · 0 skipped · 1 facts-only
+  26 rules selected · 3 units · 0 findings · 0 skipped · 1 facts-only
 
 Selected by exact name: every reference resolving to a forbidden
 declaration fires, the message carrying the configured use remedy

@@ -1,0 +1,9 @@
+; Stdlib.Repr exists from OCaml 5.4: the fixtures compile only there (the
+; lib/rules stdlib_repr seam names nothing before it).
+
+(library
+ (name fix_repr)
+ (wrapped false)
+ (enabled_if
+  (>= %{ocaml_version} 5.4.0))
+ (modules fix_repr_ifc fix_repr_inc fix_repr_spco fix_repr_spe))

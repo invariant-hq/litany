@@ -17,13 +17,18 @@ let () =
       test "declares its one metadata record" (fun () ->
           equal string "suspicious-physical-equality" (Rule.name rule);
           is_true ~msg:"group is Suspicious" (Rule.group rule = Rule.Suspicious);
-          is_true ~msg:"stable — confirmed on reviewed field evidence"
-            (Rule.stability rule = Rule.Stability.Stable);
+          is_true
+            ~msg:
+              "nursery — demoted: no actionable finding after the narrowing"
+            (Rule.stability rule = Rule.Stability.Nursery);
           is_true ~msg:"fix promise is Never" (Rule.fix rule = Rule.Never);
           equal string "1.0" (Rule.since rule));
-      test "fires exactly on proven non-immediate operands" (fun () ->
+      test "fires exactly on proven immutable boxed operands" (fun () ->
           Support.check_markers rule
-            ~message:"physical comparison has a non-immediate operand" ~source
+            ~message:
+              "physical comparison of an immutable boxed value: whether \
+               equal values share an allocation is up to the compiler"
+            ~source
             ~cmt);
     ]
   |> exit

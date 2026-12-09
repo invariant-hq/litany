@@ -19,7 +19,7 @@ caret excerpt, then the summary line. Exit 1 — findings, no failures.
   File "funcmp.ml", line 3, characters 13-24:
   3 | let broken = compare f g
                    ^^^^^^^^^^^
-  Warning 0 [invalid-function-comparison]: structural comparison has a function operand
+  Error: structural comparison has a function operand [invalid-function-comparison]
     
   File "length.ml", line 1, characters 18-36:
   1 | let is_empty xs = List.length xs = 0
@@ -27,17 +27,12 @@ caret excerpt, then the summary line. Exit 1 — findings, no failures.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
     
-  File "phys.ml", line 1, characters 33-39:
-  1 | let same_object (a : string) b = a == b
-                                       ^^^^^^
-  Warning 0 [suspicious-physical-equality]: physical comparison has a non-immediate operand
-    
   File "warnattr.ml", line 1, characters 0-17:
   1 | [@@@warning "-a"]
       ^^^^^^^^^^^^^^^^^
   Warning 0 [disable-all-warnings]: attribute disables all compiler warnings
   
-  27 rules selected · 6 units · 4 findings (1 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  26 rules selected · 6 units · 3 findings (1 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
 

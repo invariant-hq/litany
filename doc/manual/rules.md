@@ -9,10 +9,10 @@ dead-code                                 suspicious   nursery  never      off  
 disable-all-warnings                      suspicious   stable   never      on   a warning attribute disables every warning
 eta-reducible-forwarding                  style        nursery  never      off  binding that only forwards its arguments
 ignored-result                            restriction  stable   never      off  result or option value is discarded by a wildcard binding
-invalid-function-comparison               suspicious   stable   never      on   structural comparison with a function operand
-invalid-hashtable-key                     suspicious   stable   never      on   polymorphic Hashtbl operation on a value proved functional
+invalid-function-comparison               correctness  stable   never      on   structural comparison with a function operand
+invalid-hashtable-key                     suspicious   stable   never      on   polymorphic Hashtbl lookup on a key proved functional
 ...
-75 rules · 27 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 12 restriction (cherry-picked; outside all) · 9 nursery
+75 rules · 26 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 12 restriction (cherry-picked; outside all) · 10 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it cannot

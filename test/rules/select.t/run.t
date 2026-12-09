@@ -35,19 +35,14 @@ whole session.)
   File "funcmp.ml", line 3, characters 13-24:
   3 | let broken = compare f g
                    ^^^^^^^^^^^
-  Warning 0 [invalid-function-comparison]: structural comparison has a function operand
-    
-  File "phys.ml", line 1, characters 33-39:
-  1 | let same_object (a : string) b = a == b
-                                       ^^^^^^
-  Warning 0 [suspicious-physical-equality]: physical comparison has a non-immediate operand
+  Error: structural comparison has a function operand [invalid-function-comparison]
     
   File "warnattr.ml", line 1, characters 0-17:
   1 | [@@@warning "-a"]
       ^^^^^^^^^^^^^^^^^
   Warning 0 [disable-all-warnings]: attribute disables all compiler warnings
   
-  26 rules selected · 6 units · 3 findings · 0 skipped · 1 facts-only
+  25 rules selected · 6 units · 2 findings · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
 
@@ -67,19 +62,14 @@ of claiming the name is unknown.
   File "funcmp.ml", line 3, characters 13-24:
   3 | let broken = compare f g
                    ^^^^^^^^^^^
-  Warning 0 [invalid-function-comparison]: structural comparison has a function operand
-    
-  File "phys.ml", line 1, characters 33-39:
-  1 | let same_object (a : string) b = a == b
-                                       ^^^^^^
-  Warning 0 [suspicious-physical-equality]: physical comparison has a non-immediate operand
+  Error: structural comparison has a function operand [invalid-function-comparison]
     
   File "warnattr.ml", line 1, characters 0-17:
   1 | [@@@warning "-a"]
       ^^^^^^^^^^^^^^^^^
   Warning 0 [disable-all-warnings]: attribute disables all compiler warnings
   
-  19 rules selected · 6 units · 3 findings · 0 skipped · 1 facts-only
+  18 rules selected · 6 units · 2 findings · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
 
@@ -103,12 +93,12 @@ run, so absence proves nothing).
   Warning 0 [unused-allow]: allow "needless-list-length" matched no finding
     fix (safe): delete the unused allow
   
-  27 rules selected · 2 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only · 1 suppressed
+  26 rules selected · 2 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only · 1 suppressed
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
 
   $ litany check --cmt-root . --ignore needless-list-length
-  26 rules selected · 2 units · 0 findings · 0 skipped · 1 facts-only
+  25 rules selected · 2 units · 0 findings · 0 skipped · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 
 Byte-determinism: the same run twice is the same page.

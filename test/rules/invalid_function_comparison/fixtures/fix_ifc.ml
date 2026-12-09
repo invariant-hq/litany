@@ -38,3 +38,8 @@ let n7 =
 
 let n8 = Stdlib.compare f
 let n9 = Hashtbl.hash f = Hashtbl.hash g
+
+(* The compare inside List.mem answers on the same closure ([List.mem f
+   [f]] is [true]), so it is not "always raises" and stays out of this
+   correctness rule. *)
+let n10 = List.mem f [ f ]

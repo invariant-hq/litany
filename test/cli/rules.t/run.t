@@ -30,7 +30,7 @@ names the two shelves outside all (pedantic, and the cherry-picked
 restriction tier):
 
   $ litany rules | tail -1
-  75 rules · 27 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 12 restriction (cherry-picked; outside all) · 9 nursery
+  75 rules · 26 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 12 restriction (cherry-picked; outside all) · 10 nursery
 
 One line per rule plus the summary — the table and the count cannot
 disagree:

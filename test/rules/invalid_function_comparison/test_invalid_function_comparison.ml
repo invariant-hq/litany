@@ -16,7 +16,8 @@ let () =
     [
       test "declares its one metadata record" (fun () ->
           equal string "invalid-function-comparison" (Rule.name rule);
-          is_true ~msg:"group is Suspicious" (Rule.group rule = Rule.Suspicious);
+          is_true ~msg:"group is Correctness"
+            (Rule.group rule = Rule.Correctness);
           is_true ~msg:"fix promise is Never" (Rule.fix rule = Rule.Never);
           equal string "1.0" (Rule.since rule));
       test "fires exactly on function operands of canonical comparisons"

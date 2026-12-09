@@ -67,7 +67,7 @@ litany's reads.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  27 rules selected · 3 units · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  26 rules selected · 3 units · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
   [1]
 
 A file that does not decode is a positioned refusal — exit 2, nothing

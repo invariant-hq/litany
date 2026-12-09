@@ -12,4 +12,28 @@
  ; stays for the two project-rule support modules ([dead_code_solver],
  ; [project_facts]) whose interfaces deliberately speak raw [Shape.Uid.t]
  ; without the facade.
+ (modules
+  :standard
+  \
+  stdlib_repr_53
+  stdlib_repr_54)
  (libraries compiler-libs.common litany))
+
+; Stdlib.Repr (OCaml 5.4) declares its own comparison externals, which the
+; comparison rules must name too; on 5.3 the module does not exist and a
+; name into it would fail the suites' literal audit. Same version-selected
+; copy seam as lib/dune's; the 5.3 leg has no local build evidence (no 5.3
+; toolchain in the lock), the standing deviation recorded in
+; doc/dev/compiler-support.md.
+
+(rule
+ (action
+  (copy stdlib_repr_53.ml stdlib_repr.ml))
+ (enabled_if
+  (< %{ocaml_version} 5.4.0)))
+
+(rule
+ (action
+  (copy stdlib_repr_54.ml stdlib_repr.ml))
+ (enabled_if
+  (>= %{ocaml_version} 5.4.0)))

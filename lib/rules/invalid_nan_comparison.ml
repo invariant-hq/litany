@@ -17,7 +17,8 @@ always `true`, so the comparison never tests what it spells.
     (* good *) Float.is_nan x
 
 Fires when `=`, `<>`, `<`, `>`, `<=`, or `>=` resolves to its `Stdlib`
-declaration with `Stdlib.nan` or `Stdlib.Float.nan` as an operand.
+declaration — or, from OCaml 5.4, `Repr.equal` to its `Stdlib.Repr` one
+— with `Stdlib.nan` or `Stdlib.Float.nan` as an operand.
 Shadowed operators or `nan` names, `nan` reached through an alias
 (`let m = nan in x = m` — identity, not dataflow), `compare` and its kin
 (a defined total order), physical equality (not constant: the same box
@@ -29,7 +30,7 @@ flips to `Sometimes` when that rewrite lands.|}
 
 let operators =
   Pat.idents
-    [
+    ([
       "Stdlib.(=)";
       "Stdlib.(<>)";
       "Stdlib.(<)";
@@ -37,6 +38,7 @@ let operators =
       "Stdlib.(<=)";
       "Stdlib.(>=)";
     ]
+    @ Stdlib_repr.equal)
 
 let nan_literal = Pat.idents [ "Stdlib.nan"; "Stdlib.Float.nan" ]
 

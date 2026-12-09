@@ -73,9 +73,9 @@ Safe: under the gate the two expressions are the same value at the same
 type. The one observable difference is closure identity — the wrapper
 is a fresh allocation, the callee is the one it already was, so `==` on
 them differs — which is not a soundness concern: a program observing it
-compares functions, itself flagged — physically by
-suspicious-physical-equality, structurally (where it raises) by
-invalid-function-comparison. Verified OCaml 5.5.0 arm64 non-flambda:
+compares functions by identity, the one closure comparison that does not
+raise (structural comparison raises and is flagged by
+invalid-function-comparison). Verified OCaml 5.5.0 arm64 non-flambda:
 `fun x -> succ x` and `succ` compile to the same cmm up to symbol names
 (the compiler eta-expands the primitive itself), so the rationale is
 style and identity, never speed.|}
