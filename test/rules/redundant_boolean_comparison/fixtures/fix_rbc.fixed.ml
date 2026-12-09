@@ -7,8 +7,8 @@ let n = Sys.word_size
 
 (* Both operators, both constants, both operand orders. *)
 let p1 = flag (* FIRE *)
-let p2 = flag = false (* FIRE *)
-let p3 = flag <> true (* FIRE *)
+let p2 = not flag (* FIRE *)
+let p3 = not flag (* FIRE *)
 let p4 = flag (* FIRE *)
 let p5 = flag (* FIRE *)
 let p6 = flag (* FIRE *)
@@ -21,7 +21,7 @@ let p7 = (n > 2) (* FIRE *)
    them; the negate cell's application restores them (pinned by the
    unsafe golden). *)
 let p8 = string_of_bool flag (* FIRE *)
-let p9 = string_of_bool (flag = false) (* FIRE *)
+let p9 = string_of_bool (not flag) (* FIRE *)
 
 (* No boolean constant. *)
 let n1 other = flag = other
@@ -56,4 +56,4 @@ let n10 : fake = false
    rewrite is Unsafe, so --fix leaves the line alone. *)
 let cor02 =
   let not _ = false in
-  not (flag = false (* FIRE *))
+  not (flag = false) (* FIRE *)

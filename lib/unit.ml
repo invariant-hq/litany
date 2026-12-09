@@ -952,10 +952,29 @@ let sliced u (loc : Location.t) =
     | None | Some "" -> None
     | Some text -> Some text
 
-let text u (e : Typedtree.expression) = sliced u e.exp_loc
+(* The location of [e] as the author wrote it. A type constraint or
+   coercion ([(x :> wide)], [(c : bool)]) is not a node of its own in the
+   typedtree: it rides on the inner expression's [exp_extra], whose
+   [exp_loc] stays the inner expression's. Slicing [exp_loc] alone would
+   drop the annotation — and with it the type the author wrote — from
+   every splice, so the slice extends to the outermost non-ghost extra
+   that encloses it. *)
+let written_loc (e : Typedtree.expression) =
+  let cnum (p : Lexing.position) = p.pos_cnum in
+  List.fold_left
+    (fun (acc : Location.t) (_, (l : Location.t), _) ->
+      if
+        (not l.loc_ghost)
+        && cnum l.loc_start <= cnum acc.loc_start
+        && cnum acc.loc_end <= cnum l.loc_end
+      then l
+      else acc)
+    e.exp_loc e.exp_extra
+
+let text u (e : Typedtree.expression) = sliced u (written_loc e)
 
 let splice u (e : Typedtree.expression) =
-  match sliced u e.exp_loc with
+  match sliced u (written_loc e) with
   | None -> None
   | Some text -> if atomic text then Some text else Some ("(" ^ text ^ ")")
 
@@ -992,3 +1011,164 @@ let parenthesized u (e : Typedtree.expression) =
 
 let delimited u (e : Typedtree.expression) text =
   if parenthesized u e && not (atomic text) then "(" ^ text ^ ")" else text
+
+(* A spelling is what a fix writes: [(Uident ".")* leaf], the leaf an
+   lident or an operator symbol, bare ([&&]) or parenthesized ([( && )]).
+   Malformed spellings are programmer errors at the rule, as malformed
+   canonical names are in [Pat.ident]. *)
+let parse_spelling spelling =
+  let bad reason =
+    invalid_arg (Printf.sprintf "Unit.resolves: spelling %S: %s" spelling reason)
+  in
+  let is_ident_char = function
+    | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '\'' -> true
+    | _ -> false
+  in
+  let is_symbol_char c = String.contains "!$%&*+-./:<=>?@^|~#" c in
+  let len = String.length spelling in
+  let rec modules acc i =
+    if i < len && 'A' <= spelling.[i] && spelling.[i] <= 'Z' then begin
+      let j = ref (i + 1) in
+      while !j < len && is_ident_char spelling.[!j] do
+        incr j
+      done;
+      if !j < len && spelling.[!j] = '.' then
+        modules (String.sub spelling i (!j - i) :: acc) (!j + 1)
+      else bad "a module name must be followed by '.'"
+    end
+    else (List.rev acc, String.sub spelling i (len - i))
+  in
+  let mods, leaf = modules [] 0 in
+  let leaf =
+    let n = String.length leaf in
+    if n >= 2 && leaf.[0] = '(' && leaf.[n - 1] = ')' then
+      String.trim (String.sub leaf 1 (n - 2))
+    else leaf
+  in
+  let lident =
+    leaf <> ""
+    && (match leaf.[0] with 'a' .. 'z' | '_' -> true | _ -> false)
+    && String.for_all is_ident_char leaf
+  in
+  let symbol = leaf <> "" && String.for_all is_symbol_char leaf in
+  if lident || symbol then (mods, leaf) else bad "expected a value leaf"
+
+let resolves u ~at:(e : Typedtree.expression) spelling canonical =
+  let modules, leaf = parse_spelling spelling in
+  match Naming.Name.of_string canonical with
+  | Error err ->
+      invalid_arg
+        (Format.asprintf "Unit.resolves: %a" Naming.Name.pp_error err)
+  | Ok name -> Naming.Scope.resolves u.scope e.exp_env ~modules ~leaf name
+
+(* The comments of an OCaml text, outermost only, each with its
+   delimiters — or [None] when the scan cannot tell (an unterminated
+   string or comment). String literals (double-quoted with escapes, and
+   quoted strings) and
+   character literals are skipped, so a "(*" inside them is no comment;
+   inside a comment, nesting is counted and strings are skipped as the
+   lexer does. A prime that opens no character literal ([x'], ['a]) is
+   a plain character. *)
+let comments text =
+  let len = String.length text in
+  let exception Unterminated in
+  let rec string_end i =
+    if i >= len then raise Unterminated
+    else
+      match text.[i] with
+      | '\\' -> string_end (i + 2)
+      | '"' -> i + 1
+      | _ -> string_end (i + 1)
+  in
+  (* The quoted-string opener (brace, identifier, bar), if one starts at
+     [i]: its identifier and the index after the bar. *)
+  let quoted_open i =
+    if i < len && text.[i] = '{' then begin
+      let j = ref (i + 1) in
+      while
+        !j < len
+        && match text.[!j] with 'a' .. 'z' | '_' -> true | _ -> false
+      do
+        incr j
+      done;
+      if !j < len && text.[!j] = '|' then
+        Some (String.sub text (i + 1) (!j - i - 1), !j + 1)
+      else None
+    end
+    else None
+  in
+  let quoted_end id i =
+    let closer = "|" ^ id ^ "}" in
+    let m = String.length closer in
+    let rec go i =
+      if i + m > len then raise Unterminated
+      else if String.equal (String.sub text i m) closer then i + m
+      else go (i + 1)
+    in
+    go i
+  in
+  (* A character literal at [i] (a prime): its end, or [None] for a
+     prime that is part of an identifier or a type variable. *)
+  let char_end i =
+    if i + 2 < len && text.[i + 1] = '\\' then begin
+      let j = ref (i + 2) in
+      while !j < len && text.[!j] <> '\'' && !j - i < 6 do
+        incr j
+      done;
+      if !j < len && text.[!j] = '\'' then Some (!j + 1) else None
+    end
+    else if i + 2 < len && text.[i + 2] = '\'' then Some (i + 3)
+    else None
+  in
+  let rec comment_end depth i =
+    if i + 1 >= len then raise Unterminated
+    else if text.[i] = '(' && text.[i + 1] = '*' then
+      comment_end (depth + 1) (i + 2)
+    else if text.[i] = '*' && text.[i + 1] = ')' then
+      if depth = 1 then i + 2 else comment_end (depth - 1) (i + 2)
+    else if text.[i] = '"' then comment_end depth (string_end (i + 1))
+    else
+      match quoted_open i with
+      | Some (id, j) -> comment_end depth (quoted_end id j)
+      | None -> comment_end depth (i + 1)
+  in
+  let rec code acc i =
+    if i >= len then List.rev acc
+    else
+      match text.[i] with
+      | '(' when i + 1 < len && text.[i + 1] = '*' ->
+          let j = comment_end 1 (i + 2) in
+          code (String.sub text i (j - i) :: acc) j
+      | '"' -> code acc (string_end (i + 1))
+      | '\'' -> (
+          match char_end i with
+          | Some j -> code acc j
+          | None -> code acc (i + 1))
+      | '{' -> (
+          match quoted_open i with
+          | Some (id, j) -> code acc (quoted_end id j)
+          | None -> code acc (i + 1))
+      | _ -> code acc (i + 1)
+  in
+  match code [] 0 with
+  | found -> Some found
+  | exception Unterminated -> None
+
+let keeps_comments u (loc : Location.t) text =
+  match sliced u loc with
+  | None -> false
+  | Some original -> (
+      match (comments original, comments text) with
+      | Some [], Some _ -> true
+      | Some removed, Some kept ->
+          (* A multiset inclusion: every comment of the replaced bytes
+             reappears in the replacement as many times as it occurred. *)
+          let rec consume kept = function
+            | [] -> true
+            | c :: rest -> (
+                match List.partition (String.equal c) kept with
+                | _ :: again, others -> consume (again @ others) rest
+                | [], _ -> false)
+          in
+          consume kept removed
+      | None, _ | _, None -> false)

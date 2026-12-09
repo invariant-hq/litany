@@ -44,6 +44,8 @@ let () =
               "2 comparisons with None are longhand for Option predicates";
               "comparison with None is longhand for Option.is_none";
               "comparison with None is longhand for Option.is_none";
+              "comparison with None is longhand for Option.is_none";
+              "comparison with None is longhand for Option.is_none";
             ]
             (List.map
                (fun (_, f) -> Litany.Finding.message f)

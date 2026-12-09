@@ -25,10 +25,11 @@ operators (`==`, `<`, `Bool.equal`), and same-spelling constructors of
 another type deliberately do not fire. The fix drops the constant: the
 comparison becomes the operand itself (`x = true` → `x`, safe) or its
 negation (`x = false` → `not x`, `x <> true` → `not x`) — the negation
-splices a `not` the rule never resolved, so a fix-site scope shadowing
-`not` would change the value: that cell's fix is unsafe, applied only
+writes `not`, safe where `not` at the comparison resolves to
+`Stdlib.not` (`Unit.resolves`); a fix-site scope shadowing `not` would
+change the value, so there that cell's fix is unsafe, applied only
 under `--fix --unsafe`. Either fix ships only when the operand's source
-slices cleanly (`Unit.splice`).|}
+slices cleanly (`Unit.splice`) and no comment would be deleted.|}
     ()
 
 let eq = Pat.(apply (ident "Stdlib.(=)") (__ ^:: __ ^:: nil))
@@ -64,16 +65,21 @@ let rule =
   | None -> []
   | Some (x, negate) ->
       let fix =
-        Option.map
-          (fun src ->
-            if negate then
-              (* The spliced [not] resolves in the fix site's scope, which
-                 this rule never checked — Unsafe. *)
-              Fix.unsafe_replace e.exp_loc
-                (Unit.delimited u e ("not " ^ src))
-                ~title:"negate the operand"
-            else Fix.safe_replace e.exp_loc src ~title:"use the operand")
-          (Unit.splice u x)
+        Option.bind (Unit.splice u x) (fun src ->
+            let text, title, replace =
+              if negate then
+                (* The written [not] is Safe only where it resolves to
+                   [Stdlib.not] at the fix site; Unsafe under a shadow. *)
+                ( Unit.delimited u e ("not " ^ src),
+                  "negate the operand",
+                  if Unit.resolves u ~at:e "not" "Stdlib.not" then
+                    Fix.safe_replace
+                  else Fix.unsafe_replace )
+              else (src, "use the operand", Fix.safe_replace)
+            in
+            if Unit.keeps_comments u e.exp_loc text then
+              Some (replace e.exp_loc text ~title)
+            else None)
       in
       [
         Finding.v ?fix ~loc:e.exp_loc

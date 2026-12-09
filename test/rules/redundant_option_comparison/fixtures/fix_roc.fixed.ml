@@ -92,6 +92,20 @@ let n9 first_compared_operand second_compared_operand =
   Option.is_none first_compared_operand (* FIRE *)
   && Option.is_none second_compared_operand (* FIRE *)
 
+(* A fix-site scope where [Option] is not the standard library's: the
+   rewrite would call the local [Option.is_none], so the finding ships
+   without a fix ([Unit.resolves]). *)
+module Shadowed = struct
+  module Option = struct
+    let is_none _ = false
+  end
+
+  let s1 = o = None (* FIRE *)
+end
+
+(* A comment the rewrite would delete withholds the fix. *)
+let c1 = o = (* unset *) None (* FIRE *)
+
 (* negative: user lookalike constructors — predefined-option identity
    refuses. Last in the file so the lookalikes shadow nothing above. *)
 type t = None | Some of int

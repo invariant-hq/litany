@@ -31,7 +31,10 @@ shadowed operators deliberately do not fire. The fix rewrites the whole
 comparison to the predicate applied to the other operand — structural
 comparison against the immediate `None` decides on the tag without
 traversing the payload, so the rewrite is behavior-identical, even for
-payloads whose comparison would raise.
+payloads whose comparison would raise — where `Option.is_none` and
+`Option.is_some` at the comparison resolve to the standard library's.
+Under a local or opened `Option` module, or where the rewrite would
+delete a comment, the finding ships without a fix.
 
 The reporting unit is the boolean chain, not the comparison: when two
 or more such comparisons are direct operands of one `Stdlib` `&&`/`||`
@@ -129,14 +132,23 @@ let link_operand u (target : Typedtree.expression) =
   iterator.structure iterator (Unit.implementation u);
   !found
 
+(* [rewrite u m x predicate] is the replacement text of the comparison
+   [m] — when it is proven: [predicate] is written by spelling, so it
+   must resolve to its [Stdlib.Option] function at [m]
+   ([Unit.resolves]), and the rewrite must delete no comment around the
+   operands ([Unit.keeps_comments]). *)
+let rewrite u (m : Typedtree.expression) x predicate =
+  match Unit.splice u x with
+  | Some src when Unit.resolves u ~at:m predicate ("Stdlib." ^ predicate) ->
+      let text = Unit.delimited u m (predicate ^ " " ^ src) in
+      if Unit.keeps_comments u m.exp_loc text then Some text else None
+  | Some _ | None -> None
+
 let single u (e : Typedtree.expression) x predicate =
   let fix =
     Option.map
-      (fun src ->
-        Fix.safe_replace e.exp_loc
-          (Unit.delimited u e (predicate ^ " " ^ src))
-          ~title:("use " ^ predicate))
-      (Unit.splice u x)
+      (fun text -> Fix.safe_replace e.exp_loc text ~title:("use " ^ predicate))
+      (rewrite u e x predicate)
   in
   Finding.v ?fix ~loc:e.exp_loc
     ("comparison with None is longhand for " ^ predicate)
@@ -150,12 +162,8 @@ let chain u (e : Typedtree.expression) ms =
     List.map
       (fun ((m : Typedtree.expression), x, predicate) ->
         Option.map
-          (fun src ->
-            {
-              Fix.span = Span.of_location m.exp_loc;
-              text = Unit.delimited u m (predicate ^ " " ^ src);
-            })
-          (Unit.splice u x))
+          (fun text -> { Fix.span = Span.of_location m.exp_loc; text })
+          (rewrite u m x predicate))
       ms
   in
   let fix =

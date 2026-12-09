@@ -25,12 +25,13 @@ an emptiness test), relations that are always or never true (`< 0`,
 `>= 0`), and non-literal operands deliberately do not fire. The fix
 (`compare with []`) rewrites to `xs = []` or `xs <> []`, preserving the
 relation's polarity; it ships only when the operand's source slices
-cleanly (`Unit.splice`). It is safe only in the cells whose matched
-operator is the spliced one (`= 0` and `<> 0`, either operand order):
-there the spliced spelling just resolved to its `Stdlib` declaration at
-this very spot. The other cells splice an operator the rule never
-resolved — a fix-site scope shadowing `=` or `<>` would change the
-value — so their fix is unsafe, applied only under `--fix --unsafe`.|}
+cleanly (`Unit.splice`) and deletes no comment. It is safe where the
+operator it writes resolves to its `Stdlib` declaration at this spot:
+always in the cells whose matched operator is the written one (`= 0`
+and `<> 0`, either operand order), and in the other cells when `=` or
+`<>` there resolves to `Stdlib` (`Unit.resolves`). Under a fix-site
+scope shadowing the written operator the rewrite would change the
+value, so that fix is unsafe, applied only under `--fix --unsafe`.|}
     ()
 
 let length_of x = Pat.(apply (ident "Stdlib.List.length") (x ^:: nil))
@@ -66,10 +67,11 @@ let nonempty =
 (* The spliced-operator-proven cells: in the [= 0] and
    [<> 0] cells (either operand order) the spliced spelling is the matched
    operator, which just resolved to its [Stdlib] declaration at the fix
-   site, so the fix is Safe. Every other cell splices a spelling the rule
-   never resolved ([> 0] rewritten as [<> []], ...) that a fix-site shadow
-   could change, so its fix is Unsafe. Disjoint from the cross cells by
-   operator, and run only after a hit — clean nodes never pay it. *)
+   site, so the fix is Safe. Every other cell writes a spelling the match
+   never resolved ([> 0] rewritten as [<> []], ...): Safe only when
+   [Unit.resolves] proves it at the fix site, Unsafe under a shadow.
+   Disjoint from the cross cells by operator, and run only after a hit —
+   clean nodes never pay it. *)
 let same_operator =
   Pat.(
     apply
@@ -96,20 +98,23 @@ let rule =
       match Pat.run question u e Fun.id with
       | None -> []
       | Some xs ->
-          let repl =
-            if Pat.run nonempty u e Fun.id <> None then " <> []" else " = []"
+          let op, canonical =
+            if Pat.run nonempty u e Fun.id <> None then ("<>", "Stdlib.(<>)")
+            else ("=", "Stdlib.(=)")
           in
-          let safe = Pat.run same_operator u e () <> None in
+          let safe =
+            Pat.run same_operator u e () <> None
+            || Unit.resolves u ~at:e op canonical
+          in
           let fix =
-            Option.map
-              (fun src ->
+            Option.bind (Unit.splice u xs) (fun src ->
                 let replace =
                   if safe then Fix.safe_replace else Fix.unsafe_replace
                 in
-                replace e.exp_loc
-                  (Unit.delimited u e (src ^ repl))
-                  ~title:"compare with []")
-              (Unit.splice u xs)
+                let text = Unit.delimited u e (src ^ " " ^ op ^ " []") in
+                if Unit.keeps_comments u e.exp_loc text then
+                  Some (replace e.exp_loc text ~title:"compare with []")
+                else None)
           in
           [
             Finding.v ?fix ~loc:e.exp_loc

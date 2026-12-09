@@ -58,4 +58,27 @@ let paren_body r = Result.map_error (fun e -> (wrap e)) r (* FIRE *)
    the fix restores the pair or the call re-associates as
    [(Result.is_ok Result.map) ...]. *)
 let p_arg r =
-  ignore (Result.map (fun x -> (parse x)) r)
+  ignore (Result.map (fun x -> (parse x)) r) (* FIRE *)
+
+(* A fix-site scope where [Result] is not the standard library's: the
+   rewrite would call the local [Result.map], so the finding ships
+   without a fix ([Unit.resolves]). *)
+module Shadowed = struct
+  module Result = struct
+    let map _ r = r
+  end
+
+  let s1 r = match r with Ok x -> Ok (parse x) | Error e -> Error e (* FIRE *)
+end
+
+(* A comment the rewrite would delete withholds the fix. *)
+let c1 r = match r with Ok x -> Ok (parse x) | (* e *) Error e -> Error e (* FIRE *)
+
+(* negative: a coerced error rebuilds at a wider type — [Result.map]
+   would keep the narrow one — so neither arm rebuilds its payload
+   unchanged. *)
+type narrow = [ `A ]
+type wide = [ `A | `B ]
+
+let k1 (r : (int, narrow) result) : (int, wide) result =
+  match r with Ok x -> Ok (x + 1) | Error e -> Error (e :> wide)

@@ -82,12 +82,15 @@ let rule =
         | None -> first rest
         | Some x ->
             let fix =
+              (* The fix keeps only the operand's slice: a comment
+                 between the conversions withholds it. *)
               if safe then
-                Option.map
-                  (fun src ->
-                    Fix.safe_replace e.exp_loc src
-                      ~title:"drop the conversion roundtrip")
-                  (Unit.splice u x)
+                Option.bind (Unit.splice u x) (fun src ->
+                    if Unit.keeps_comments u e.exp_loc src then
+                      Some
+                        (Fix.safe_replace e.exp_loc src
+                           ~title:"drop the conversion roundtrip")
+                    else None)
               else None
             in
             [ Finding.v ?fix ~loc:e.exp_loc message ])

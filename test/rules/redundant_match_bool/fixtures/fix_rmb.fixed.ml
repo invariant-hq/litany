@@ -17,7 +17,7 @@ let p1 b i = if i >= 10 then 0 else if b then 1 else 2 (* FIRE *)
 let p2 a d =
   if d then 0
   else
-    if a then 2 else (Format.printf "m %d" 42;
+    (* FIRE *) if a then 2 else (Format.printf "m %d" 42;
         1)
 
 (* Arms continuing the cascade: a standalone match whose false arm is
@@ -81,6 +81,10 @@ let n10 d s = if d then 1 else match s with On -> 1 | Off -> 2
 (* negative (adversarial extra): an aliased literal pattern is a
    different shape — Tpat_alias never matches through *)
 let n11 d b = if d then true else match b with true as t -> t | false -> false
+
+(* A comment between the arms would be deleted by the rewrite: the fix
+   is withheld, not the finding. *)
+let c1 d c = if d then 0 else match c with true -> 1 | (* no *) false -> 2 (* FIRE *)
 
 (* negative: a match carrying effect-handler cases — refused by the
    match_ view's contract (pinned) *)

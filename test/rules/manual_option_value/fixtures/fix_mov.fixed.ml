@@ -56,3 +56,29 @@ let n6 o = match o with Some x as _s -> x | None -> 0
      class todo_cls ?(x = 0) () = object method x = x end
 
    as a compiled negative. Blocks graduation (maintainer decision). *)
+
+(* A fix-site scope where [Option] is not the standard library's: the
+   rewrite would call the local [Option.value] — it compiles and computes
+   something else — so the finding ships without a fix and the golden
+   keeps the line ([Unit.resolves]). *)
+module Shadowed = struct
+  module Option = struct
+    let value _ ~default = default
+  end
+
+  let s1 o = match o with Some x -> x | None -> 0 (* FIRE *)
+end
+
+(* A comment the rewrite would delete withholds the fix, not the
+   finding. *)
+let c1 o = match o with Some x -> x | (* fallback *) None -> 0 (* FIRE *)
+
+(* negative: a coerced payload widens the match's type, which
+   [Option.value o] would narrow back — the payload is not returned
+   unchanged. *)
+type narrow = [ `A ]
+type wide = [ `A | `B ]
+
+let fallback : wide = `B
+let k1 (o : narrow option) =
+  match o with Some x -> (x :> wide) | None -> fallback

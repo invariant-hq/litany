@@ -6,4 +6,7 @@
   fixtures/fix_mov.ml
   fixtures/.fix_mov.objs/byte/fix_mov.cmt
   fixtures/fix_mov.fixed.ml
-  fixtures/.fix_mov_fixed.objs/byte/fix_mov_fixed.cmt))
+  fixtures/.fix_mov_fixed.objs/byte/fix_mov_fixed.cmt
+  fixtures/fix_mov_open.ml
+  (glob_files fixtures/.fix_mov_open_lib.objs/byte/*.cmi)
+  fixtures/.fix_mov_open_lib.objs/byte/fix_mov_open_lib__Fix_mov_open.cmt))

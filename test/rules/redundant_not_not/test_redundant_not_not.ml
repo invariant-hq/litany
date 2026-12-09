@@ -25,7 +25,7 @@ let () =
           equal string "1.0" (Rule.since rule));
       test "fires exactly on the marked double negations" (fun () ->
           Support.check_markers ~message rule ~source ~cmt);
-      test "a quadruple negation fires at every nested pair" (fun () ->
+      test "a quadruple negation fires once, at its outermost not" (fun () ->
           Support.check_markers ~message rule ~source:"fixtures/quad_rnn.ml"
             ~cmt:"fixtures/.quad_rnn.objs/byte/quad_rnn.cmt");
       test "fixes round-trip to the compiled golden" (fun () ->

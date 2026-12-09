@@ -653,6 +653,147 @@ module Resolver = struct
           (signature_of_path t ~seen:[] ~ctx:(Local [ local ]) prefix)
           (fun tagged -> find_type leaf (ctx_sig tagged))
     | Path.Pident _ | Path.Papply _ | Path.Pextra_ty _ -> None
+
+  (* Spelling resolution at a use site: the compiler's own lookup order,
+     replayed over the typing environment's summary — the one part of an
+     [Env.t] a [.cmt] keeps ([Cmt_format] stores [keep_only_summary]
+     environments). The summary is the environment's construction log,
+     newest entry first: a binding entry shadows everything older, an
+     [Env_open] contributes the opened module's whole signature at its
+     position, and falling off the end means a persistent unit (modules)
+     or nothing (values). Nothing is rebuilt: no [Envaux], no load path,
+     only the summary's own declarations plus the cmi signatures the
+     resolver already reads.
+
+     Every step the walk cannot see through — an open of a module whose
+     signature cannot be read, a functor or abstract module type, an
+     unbound-name marker — answers [None]: "not proven", never a guess,
+     so a caller that needs a proof (a Safe fix) refuses. *)
+  let summary_parent (s : Env.summary) =
+    match s with
+    | Env_empty -> None
+    | Env_value (s, _, _)
+    | Env_type (s, _, _)
+    | Env_extension (s, _, _)
+    | Env_module (s, _, _, _)
+    | Env_modtype (s, _, _)
+    | Env_class (s, _, _)
+    | Env_cltype (s, _, _)
+    | Env_open (s, _)
+    | Env_not_aliasable (s, _)
+    | Env_constraints (s, _)
+    | Env_copy_types s
+    | Env_persistent (s, _)
+    | Env_value_unbound (s, _, _)
+    | Env_module_unbound (s, _, _) ->
+        Some s
+
+  let find_value_ctx name = function
+    | Loaded _ as ctx -> find_value name (ctx_sig ctx)
+    | Local _ as ctx ->
+        last_match
+          (function
+            | Types.Sig_value (id, vd, _) when String.equal (Ident.name id) name
+              ->
+                Some vd.Types.val_uid
+            | _ -> None)
+          (ctx_sig ctx)
+
+  let unit_ctx t name =
+    Option.map (fun sg -> Loaded [ sg ]) (signature_of_unit t name)
+
+  (* The signature of a module bound in the summary [s] (or older): by
+     ident stamp, since a path stored in an [Env_open] or an alias carries
+     the exact ident it was typed through. A local module's signature
+     items keep the [Local] tag, so sibling aliases inside it resolve by
+     stamp too; a named module type is looked up through persistent heads
+     only (a [Local []] context: a local module type is opaque here). *)
+  let rec summary_module t s id =
+    match (s : Env.summary) with
+    | Env_module (rest, mid, _, md) when Ident.same mid id ->
+        summary_mty t rest md.Types.md_type
+    | s -> (
+        match summary_parent s with
+        | None -> None
+        | Some rest -> summary_module t rest id)
+
+  and summary_mty t s mty =
+    match (mty : Types.module_type) with
+    | Mty_signature sg -> Some (Local [ sg ])
+    | Mty_alias p -> summary_path t s p
+    | Mty_ident _ ->
+        signature_of_mty t ~seen:[] ~descend_functor:false ~ctx:(Local []) mty
+    | Mty_functor _ -> None
+
+  and summary_path t s (p : Path.t) =
+    match p with
+    | Pident id when Ident.persistent id -> unit_ctx t (Ident.name id)
+    | Pident id -> summary_module t s id
+    | Pdot (prefix, name) ->
+        Option.bind (summary_path t s prefix) (fun tagged ->
+            Option.bind
+              (find_module_ctx name tagged)
+              (signature_of_mty t ~seen:[] ~descend_functor:false ~ctx:tagged))
+    | Papply _ | Pextra_ty _ -> None
+
+  (* The head module of a qualified spelling, as the compiler finds it:
+     the newest binding or open providing [name]; past the summary's end,
+     the persistent unit of that name. *)
+  let rec summary_head t s name =
+    match (s : Env.summary) with
+    | Env_empty -> unit_ctx t name
+    | Env_module (rest, id, _, md) when String.equal (Ident.name id) name ->
+        summary_mty t rest md.Types.md_type
+    | Env_module_unbound (_, n, _) when String.equal n name -> None
+    | Env_persistent (_, id) when String.equal (Ident.name id) name ->
+        unit_ctx t name
+    | Env_open (rest, p) -> (
+        match summary_path t rest p with
+        | None -> None
+        | Some tagged -> (
+            match find_module_ctx name tagged with
+            | Some mty ->
+                signature_of_mty t ~seen:[] ~descend_functor:false ~ctx:tagged mty
+            | None -> summary_head t rest name))
+    | s -> (
+        match summary_parent s with
+        | None -> None
+        | Some rest -> summary_head t rest name)
+
+  (* An unqualified value spelling: the newest value binding or open
+     providing [name]. *)
+  let rec summary_value t s name =
+    match (s : Env.summary) with
+    | Env_empty -> None
+    | Env_value (_, id, vd) when String.equal (Ident.name id) name ->
+        Some vd.Types.val_uid
+    | Env_value_unbound (_, n, _) when String.equal n name -> None
+    | Env_open (rest, p) -> (
+        match summary_path t rest p with
+        | None -> None
+        | Some tagged -> (
+            match find_value_ctx name tagged with
+            | Some _ as hit -> hit
+            | None -> summary_value t rest name))
+    | s -> (
+        match summary_parent s with
+        | None -> None
+        | Some rest -> summary_value t rest name)
+
+  let value_at t env ~modules ~leaf =
+    let s = Env.summary env in
+    match modules with
+    | [] -> summary_value t s leaf
+    | head :: inner ->
+        let rec walk tagged = function
+          | [] -> find_value_ctx leaf tagged
+          | m :: rest ->
+              Option.bind (find_module_ctx m tagged) (fun mty ->
+                  Option.bind
+                    (signature_of_mty t ~seen:[] ~descend_functor:false ~ctx:tagged mty)
+                    (fun tagged -> walk tagged rest))
+        in
+        Option.bind (summary_head t s head) (fun tagged -> walk tagged inner)
 end
 
 module Scope = struct
@@ -696,6 +837,11 @@ module Scope = struct
         uids
 
   let matches sc n uid = List.exists (Shape.Uid.equal uid) (accepted_uids sc n)
+
+  let resolves sc env ~modules ~leaf n =
+    match Resolver.value_at sc.resolver env ~modules ~leaf with
+    | Some uid -> matches sc n uid
+    | None -> false
 
   let accepted_module sc p =
     let key = Module_path.to_string p in

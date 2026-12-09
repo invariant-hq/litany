@@ -316,7 +316,11 @@ val parsetree : t -> Parsetree.structure option
 
 val splice : t -> Typedtree.expression -> string option
 (** [splice u e] is [e]'s original source text, wrapped in parentheses unless it
-    is syntactically atomic — suitable for splicing into a fix replacement. It
+    is syntactically atomic — suitable for splicing into a fix replacement. The
+    text is [e] as written, annotations included: a type constraint or
+    coercion rides on the typedtree node's [exp_extra] while its [exp_loc]
+    stays the inner expression's, so the slice extends over the outermost
+    one — [(x :> wide)], never the bare [x] whose type the author widened. It
     is [None] when [u] is preprocessed or when [e]'s location does not slice
     cleanly out of {!source}; findings then ship without the fix rather than
     with a wrong one. *)
@@ -352,7 +356,46 @@ val delimited : t -> Typedtree.expression -> string -> string
     an [if], a [match] — whatever the author's delimiters enclosed; the fixed
     source parses where the original did. *)
 
+val keeps_comments : t -> Location.t -> string -> bool
+(** [keeps_comments u loc text] is [true] iff replacing the bytes under [loc]
+    with [text] deletes no comment: every comment of [loc]'s source slice
+    ([(* … *)], nesting counted, string and character literals skipped)
+    reappears in [text], as many times as it occurred. A fix that splices
+    sub-expressions keeps the comments inside them and loses those in the
+    gaps between them — [if c (* why *) then true else false] rewritten to [c]
+    — so a [Safe] fix replacing more than it splices asks this first and ships
+    no fix when it is [false]. [false] also whenever the slice is unavailable
+    ({!splice}'s conditions) or either text does not scan (an unterminated
+    comment or string). *)
+
 (** {1:identity Identity} *)
+
+val resolves : t -> at:Typedtree.expression -> string -> string -> bool
+(** [resolves u ~at spelling canonical] is [true] iff the value identifier
+    [spelling], written at [at]'s position, would resolve to the declaration
+    the canonical name [canonical] denotes ({!Naming.Scope.matches}' relation).
+    It is the check that earns a fix's [Safe] label for every identifier the
+    fix {e introduces} — one the match did not resolve because the source never
+    wrote it there: [Unit.resolves u ~at:e "Option.map" "Stdlib.Option.map"]
+    before rewriting a [match] at [e] to [Option.map f o], and
+    [Unit.resolves u ~at:e "&&" "Stdlib.(&&)"] before splicing [&&].
+
+    [spelling] is the text the fix writes: module components then a leaf, the
+    leaf an lowercase identifier or an operator symbol, bare ([&&]) or
+    parenthesized ([( && )]). [canonical] is in the grammar of
+    {!Naming.Name} ([Stdlib.Option.map], [Stdlib.(&&)]). The resolution is the
+    compiler's, replayed over [at]'s typing environment ([exp_env]) as
+    {!Naming.Scope.resolves} documents: a local [module Option], a
+    [let ( && ) = …], an [open] of a module providing either, and a dune
+    library's own [option.ml] all make it [false]. Use the expression whose
+    location the fix replaces, or one with the same environment: an identifier
+    introduced under a binder the rewrite itself writes ([fun x -> …]) resolves
+    in that binder's scope, not [at]'s.
+
+    Proof-shaped: [false] means not proven — an open or alias the walk cannot
+    read through answers [false] too — so the rule ships no fix, or an
+    [Unsafe] one whose title says why. Raises [Invalid_argument] on a malformed
+    [spelling] or [canonical] — a programmer error at the rule. *)
 
 val scope : t -> Naming.Scope.t
 (** [scope u] is the identity view [Pat] matches [u] under: the run's resolver

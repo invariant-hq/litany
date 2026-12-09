@@ -14,8 +14,8 @@
  (name fix_rnn_fixed)
  (modules fix_rnn_fixed))
 
-; The quadruple-negation fixture: nested findings whose fixes' spans
-; nest, so it is exercised for markers only, in a module of its own.
+; The quadruple-negation fixture, one negation per line: a stack fires
+; once, at its outermost not, so only the first line is marked.
 
 (library
  (name quad_rnn)

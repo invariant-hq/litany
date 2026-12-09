@@ -13,7 +13,7 @@ let meta =
       {|An else-less `if` whose then-branch is directly another else-less
 `if` is one condition spelled as two: `&&`'s short-circuit evaluates
 the inner condition exactly when the nested form does, so the collapse
-is behavior-preserving by construction.
+preserves behavior wherever `&&` is the standard library's.
 
     (* bad *)  if ok then if ready then launch ()
     (* good *) if ok && ready then launch ()
@@ -28,7 +28,9 @@ deliberately does not fire. Deeper nests report once per level. The
 fix rewrites the head to `c1 && c2`, parenthesizing each condition
 unless atomic; it ships only when the text between the conditions is
 exactly `then` `if` with whitespace — a parenthesis, `begin`, or
-comment in the gap withholds the fix, not the finding.|}
+comment in the gap withholds the fix, not the finding — and only where
+`&&` at the outer `if` resolves to `Stdlib.(&&)`: under a rebound
+`( && )` the finding ships without a fix.|}
     ()
 
 let message = "if c1 then if c2 then e is longhand for if c1 && c2 then e"
@@ -55,8 +57,13 @@ let gap_ok s =
       if j = i then false
       else match word "if" j with None -> false | Some k -> skip_ws k = n)
 
-let fix u (c1 : Typedtree.expression) (c2 : Typedtree.expression) =
-  if Unit.preprocessed u then None
+(* The fix writes [&&] by spelling: Safe only where that spelling
+   resolves to [Stdlib.(&&)] at the outer [if] ([Unit.resolves]) — a
+   rebound [( && )] there would compute something else. *)
+let fix u (e : Typedtree.expression) (c1 : Typedtree.expression)
+    (c2 : Typedtree.expression) =
+  if Unit.preprocessed u || not (Unit.resolves u ~at:e "&&" "Stdlib.(&&)")
+  then None
   else
     match (Unit.splice u c1, Unit.splice u c2) with
     | Some a1, Some a2 ->
@@ -83,4 +90,4 @@ let rule =
   | None -> []
   | Some (c1, c2) ->
       if is_literal u c1 || is_literal u c2 then []
-      else [ Finding.v ?fix:(fix u c1 c2) ~loc:e.exp_loc message ]
+      else [ Finding.v ?fix:(fix u e c1 c2) ~loc:e.exp_loc message ]

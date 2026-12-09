@@ -250,7 +250,14 @@ let rule =
             | false, _ ->
                 let fix =
                   match Unit.splice u callee with
-                  | Some src when identifier_spelling src ->
+                  | Some src
+                    when identifier_spelling src
+                         (* The callee's own spelling, moved out of the
+                            lambda: only the parameters are bound in
+                            between, and none is the callee, so it
+                            resolves as before. The rest of the lambda
+                            goes; a comment there withholds the fix. *)
+                         && Unit.keeps_comments u e.exp_loc src ->
                       Some
                         (Fix.safe_replace e.exp_loc (Unit.delimited u e src)
                            ~title:("eta-reduce to " ^ src))

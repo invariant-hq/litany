@@ -51,3 +51,8 @@ let cor02 c =
   let not _ = 0 in
   ignore (not 1);
   if c then false else true (* FIRE *)
+
+(* A comment outside the condition would be deleted by the rewrite: the
+   fix is withheld, not the finding — in both cells. *)
+let c1 x = if p x (* why *) then true else false (* FIRE *)
+let c2 ok = if ok then (* inverted *) false else true (* FIRE *)

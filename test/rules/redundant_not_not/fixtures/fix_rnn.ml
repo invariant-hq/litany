@@ -10,6 +10,16 @@ let p2 x = not (not (x = 0)) (* FIRE *)
 let p3 = not @@ not flag (* FIRE *)
 let p4 b = Bool.not (not b) (* FIRE *)
 
+(* A stack of negations reports once, at its outermost not; the fix keeps
+   the stack's parity — an even stack is its operand, an odd one its
+   innermost negation as written. *)
+let p5 b = not (not (not (not b))) (* FIRE *)
+let p6 b = not (not (not b)) (* FIRE *)
+
+(* A comment between the negations withholds the fix, not the finding:
+   the rewrite would delete it. *)
+let p7 b = not (* twice *) (not b) (* FIRE *)
+
 (* negative: a single negation. *)
 let n1 = not ready
 

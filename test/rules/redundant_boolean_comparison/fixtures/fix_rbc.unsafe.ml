@@ -56,4 +56,4 @@ let n10 : fake = false
    rewrite is Unsafe, so --fix leaves the line alone. *)
 let cor02 =
   let not _ = false in
-  not (not flag)
+  not (not flag) (* FIRE *)

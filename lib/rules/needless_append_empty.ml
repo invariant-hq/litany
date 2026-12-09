@@ -50,8 +50,14 @@ let unsafe_string_title =
 
 let rule =
   Rule.expr meta @@ fun u e ->
+  (* Every fix keeps only the other operand's slice: a comment around the
+     operator withholds it. *)
   let finding message fix_of_src other =
-    let fix = Option.map fix_of_src (Unit.splice u other) in
+    let fix =
+      Option.bind (Unit.splice u other) (fun src ->
+          if Unit.keeps_comments u e.exp_loc src then Some (fix_of_src src)
+          else None)
+    in
     [ Finding.v ?fix ~loc:e.exp_loc message ]
   in
   match Pat.run list_left u e Fun.id with

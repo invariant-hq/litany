@@ -32,10 +32,10 @@ that family is `manual-boolean-operator` — Style, opt-in — while
 the unambiguous two-literal shapes keep this name. The fix performs
 the rewrite from the condition's source slice (`Unit.splice`),
 parenthesizing a non-atomic slice; preprocessed units ship without
-one. Only the `use the condition` cell is safe: negation splices
-`not` — a spelling that resolves in the fix site's scope, which the
-rule never checked — so its fix is unsafe, applied only under
-`--fix --unsafe`.|}
+one, and so does an `if` with a comment outside its condition, which
+the rewrite would delete. The negation cell writes `not`: its fix is
+safe where `not` at the `if` resolves to `Stdlib.not`, and unsafe —
+applied only under `--fix --unsafe` — where a local `not` shadows it.|}
     ()
 
 let with_else = Pat.(if_ __ __ (some __))
@@ -50,10 +50,10 @@ let rule =
       else
         (* Per shape: message, title, rewrite from the condition's slice —
            and whether the rewrite splices only proven spellings. The
-           bare `c` cell splices nothing; the negation cell splices
-           `not`, which resolves in the fix site's scope the rule never
-           checked, so its fix is Unsafe. One-literal
-           shapes are manual-boolean-operator's. *)
+           bare `c` cell splices nothing; the negation cell writes
+           `not`, Safe only where that spelling resolves to
+           [Stdlib.not] at the [if] ([Unit.resolves]) and Unsafe under a
+           rebinding. One-literal shapes are manual-boolean-operator's. *)
         let found =
           match (literal u t, literal u els) with
           | Some true, Some false ->
@@ -66,7 +66,7 @@ let rule =
               Some
                 ( "if c then false else true is longhand for not c",
                   "negate the condition",
-                  false,
+                  Unit.resolves u ~at:e "not" "Stdlib.not",
                   fun c -> "not " ^ c )
           | Some _, Some _ (* equal literals: degenerate *)
           | Some _, None
@@ -80,10 +80,14 @@ let rule =
             let replace =
               if safe then Fix.safe_replace else Fix.unsafe_replace
             in
+            (* The rewrite keeps only the condition's slice: a comment
+               anywhere else in the [if] would be deleted, so it
+               withholds the fix, not the finding. *)
             let fix =
-              Option.map
-                (fun c ->
-                  replace e.exp_loc (Unit.delimited u e (rewrite c)) ~title)
-                (Unit.splice u c)
+              Option.bind (Unit.splice u c) (fun c ->
+                  let text = Unit.delimited u e (rewrite c) in
+                  if Unit.keeps_comments u e.exp_loc text then
+                    Some (replace e.exp_loc text ~title)
+                  else None)
             in
             [ Finding.v ?fix ~loc:e.exp_loc m ])

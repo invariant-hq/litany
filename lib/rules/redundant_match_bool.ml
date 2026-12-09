@@ -35,7 +35,8 @@ variants, and matches carrying effect handlers deliberately do not
 fire. The fix rewrites the match form to `if`/`else` (the `function`
 form has no scrutinee to build the condition from and ships none); it
 applies only when the scrutinee's and both arms' source slices cleanly
-(`Unit.splice`).|}
+(`Unit.splice`) and no comment sits outside them, where the rewrite
+would delete it.|}
     ()
 
 let message = "two-case match on a boolean is an if-then-else in longhand"
@@ -88,15 +89,22 @@ let function_form =
           ^:: case (pbool true) none __
           ^:: nil))
 
+(* The rewrite keeps only the three slices: a comment between them (after
+   [with], before an arm) would be deleted, so it withholds the fix, not
+   the finding. *)
 let report u (m : Typedtree.expression) (c, t, f) =
   let fix =
     match (Unit.splice u c, Unit.splice u t, Unit.splice u f) with
     | Some c, Some t, Some f ->
-        Some
-          (Fix.safe_replace m.Typedtree.exp_loc
-             (Unit.delimited u m
-                (String.concat "" [ "if "; c; " then "; t; " else "; f ]))
-             ~title:"rewrite as if-then-else")
+        let text =
+          Unit.delimited u m
+            (String.concat "" [ "if "; c; " then "; t; " else "; f ])
+        in
+        if Unit.keeps_comments u m.Typedtree.exp_loc text then
+          Some
+            (Fix.safe_replace m.Typedtree.exp_loc text
+               ~title:"rewrite as if-then-else")
+        else None
     | _ -> None
   in
   [ Finding.v ?fix ~loc:m.Typedtree.exp_loc message ]

@@ -10,6 +10,16 @@ let p2 x = (x = 0) (* FIRE *)
 let p3 = flag (* FIRE *)
 let p4 b = b (* FIRE *)
 
+(* A stack of negations reports once, at its outermost not; the fix keeps
+   the stack's parity — an even stack is its operand, an odd one its
+   innermost negation as written. *)
+let p5 b = b (* FIRE *)
+let p6 b = (not b) (* FIRE *)
+
+(* A comment between the negations withholds the fix, not the finding:
+   the rewrite would delete it. *)
+let p7 b = not (* twice *) (not b) (* FIRE *)
+
 (* negative: a single negation. *)
 let n1 = not ready
 

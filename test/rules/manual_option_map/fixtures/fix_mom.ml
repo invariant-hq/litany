@@ -18,7 +18,7 @@ let p4 o = match o with Some x -> Some x | None -> None (* FIRE *)
 
 (* An applied scrutinee: the fix parenthesizes it. *)
 let p5 m =
-  match List.assoc_opt 1 m (* FIRE *) with
+  (* FIRE *) match List.assoc_opt 1 m with
   | Some x -> Some (x * 2)
   | None -> None
 
@@ -28,7 +28,7 @@ let p5 m =
    re-associates as [(Option.is_some Option.map) ...]. *)
 let p6 o =
   Option.is_some
-    (match o (* FIRE *) with Some x -> Some (x + 1) | None -> None)
+    (match o with Some x -> Some (x + 1) | None -> None) (* FIRE *)
 
 (* negative: a guard *)
 let n1 p o = match o with Some x when p x -> Some x | _ -> None
@@ -58,3 +58,25 @@ let n6 f =
 
 (* negative (adversarial extra): an aliased payload is a different shape *)
 let n7 o = match o with Some _x as s -> s | None -> None
+
+(* A fix-site scope where [Option] is not the standard library's: the
+   map rewrite would call the local [Option.map], so the finding ships
+   without a fix ([Unit.resolves]). *)
+module Shadowed = struct
+  module Option = struct
+    let map _ o = o
+  end
+
+  let s1 o = match o with Some x -> Some (x + 1) | None -> None (* FIRE *)
+end
+
+(* A comment the rewrite would delete withholds the fix. *)
+let c1 o = match o with Some x -> Some (x + 1) | (* no *) None -> None (* FIRE *)
+
+(* A coerced payload is a transformation, not the identity: the
+   scrutinee has the narrow type, so the fix maps the coercion. *)
+type narrow = [ `A ]
+type wide = [ `A | `B ]
+
+let k1 (o : narrow option) : wide option =
+  match o with Some x -> Some (x :> wide) | None -> None (* FIRE *)

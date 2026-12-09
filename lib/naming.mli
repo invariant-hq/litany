@@ -20,9 +20,10 @@
     [Mty_ident] via [Sig_modtype], and descends [Mty_functor] results for
     functor-body names. External use sites carry exactly the UID stored in the
     defining unit's cmi, with or without an [.mli], so the walk cannot disagree
-    with them. No [Env], no [Load_path], no compiler-libs global state is
-    touched, and only [.cmi] files — which installed dependencies always have —
-    are read.
+    with them. No [Load_path] and no compiler-libs global state is touched, no
+    [Env] is rebuilt ({!Scope.resolves} reads only the summary a [.cmt] keeps of
+    each typing environment), and only [.cmi] files — which installed
+    dependencies always have — are read.
 
     Documented limits of the matching relation (verified against compiled
     fixtures): a module ascription ([module M : S = List]) mints fresh UIDs —
@@ -288,6 +289,30 @@ module Scope : sig
       [n] or of their intra-unit extensions. This is the per-node identity test:
       after the first call for [n], a UID equality against a 1–2 element set, no
       IO, no allocation. *)
+
+  val resolves :
+    t -> Env.t -> modules:string list -> leaf:string -> Name.t -> bool
+  (** [resolves sc env ~modules ~leaf n] is [true] iff the value spelled
+      [modules] then [leaf] — [["Option"]] and ["map"] for [Option.map], [[]]
+      and ["&&"] for [&&] — written where [env] is the typing environment,
+      resolves to a declaration UID that {!matches} [n]. This is the use-site
+      direction {!matches} lacks: there the compiler already resolved a written
+      identifier; here the identifier is not written yet (a fix is about to
+      write it), so the compiler's lookup is replayed over [env]'s {e summary}
+      — the construction log a [.cmt] keeps of every typing environment —
+      newest entry first: a value or module binding shadows everything older,
+      an [open] contributes the opened module's signature at its position
+      (dune's [-open Lib__] alias module included, so a library's own
+      [option.ml] shadows [Stdlib.Option] here exactly as it does for the
+      compiler), and a module head found nowhere is the persistent unit of
+      that name. Only [Env.summary] is read: no environment is rebuilt, no
+      load path or global state is touched, and the signatures consulted are
+      the summary's own declarations plus cmis on the resolver's search path.
+
+      Proof-shaped: every step the walk cannot see through — an opened or
+      aliased module whose signature cannot be read, a functor, a local named
+      module type, an unbound-name marker — answers [false]. A [false] means
+      "not proven to resolve to [n]", never "proven different". *)
 
   val matches_module : t -> Module_path.t -> Shape.Uid.t -> bool
   (** [matches_module sc p uid] is [true] iff [uid] is inside the module [p]

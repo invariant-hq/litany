@@ -25,11 +25,14 @@ Fires on exactly two guard-less cases — `Some` with a bare-variable
 payload returned unchanged, and `None` returning a trivial `D`, in
 either order, by predefined-constructor identity — in both the `match`
 and the `function` form. Effectful or raising defaults, transforming
-`Some` arms (`Option.fold` territory), guards, unused payloads, and
+`Some` arms (`Option.fold` territory) — a coerced payload
+(`Some x -> (x :> t)`) included — guards, unused payloads, and
 user-defined `Some`/`None` constructors deliberately do not fire. The
 fix rewrites the match form to `Option.value o ~default:D` where the
-sources slice cleanly; the `function` form has no scrutinee to name and
-ships none.|}
+sources slice cleanly, no comment of the arms would be deleted, and
+`Option.value` at the match resolves to `Stdlib.Option.value` — under a
+local or opened `Option` module the finding ships without a fix. The
+`function` form has no scrutinee to name and ships none.|}
     ()
 
 let message = "a trivial-default option match is Option.value in longhand"
@@ -73,6 +76,42 @@ let trivial (d : Typedtree.expression) =
   | Typedtree.Texp_construct (_, _, []) -> true
   | _ -> false
 
+(* A coerced [Some] arm ([Some x -> (x :> wide)], or the whole match arm
+   coerced) widens the match's type; [Option.value o] keeps the option's
+   narrow payload type, so the payload is not returned unchanged. *)
+let coerced (e : Typedtree.expression) =
+  List.exists
+    (function Typedtree.Texp_coerce _, _, _ -> true | _ -> false)
+    e.exp_extra
+
+let returned_unchanged (e : Typedtree.expression) x p =
+  Path.same p (Path.Pident x)
+  &&
+  match e.exp_desc with
+  | Typedtree.Texp_match (_, cases, _, _) ->
+      not (List.exists (fun (c : _ Typedtree.case) -> coerced c.c_rhs) cases)
+  | Typedtree.Texp_function (_, Typedtree.Tfunction_cases { cases; _ }) ->
+      not (List.exists (fun (c : _ Typedtree.case) -> coerced c.c_rhs) cases)
+  | _ -> true
+
+(* The fix writes [Option.value]: Safe only where that spelling resolves
+   to [Stdlib.Option.value] at the match ([Unit.resolves]) and the
+   rewrite deletes no comment of the arms; otherwise the finding ships
+   without a fix. *)
+let fix u (e : Typedtree.expression) scrut d =
+  match (Unit.splice u scrut, Unit.splice u d) with
+  | Some o, Some dv
+    when Unit.resolves u ~at:e "Option.value" "Stdlib.Option.value" ->
+      let text =
+        Unit.delimited u e
+          (String.concat "" [ "Option.value "; o; " ~default:"; dv ])
+      in
+      if Unit.keeps_comments u e.exp_loc text then
+        Some
+          (Fix.safe_replace e.exp_loc text ~title:"rewrite with Option.value")
+      else None
+  | _ -> None
+
 let rule =
   Rule.expr meta @@ fun u e ->
   let match_hit =
@@ -81,18 +120,8 @@ let rule =
     | None -> Pat.run none_first u e (fun s d x p -> (s, x, p, d))
   in
   match match_hit with
-  | Some (scrut, x, p, d) when Path.same p (Path.Pident x) && trivial d ->
-      let fix =
-        match (Unit.splice u scrut, Unit.splice u d) with
-        | Some o, Some dv ->
-            Some
-              (Fix.safe_replace e.exp_loc
-                 (Unit.delimited u e
-                    (String.concat "" [ "Option.value "; o; " ~default:"; dv ]))
-                 ~title:"rewrite with Option.value")
-        | _ -> None
-      in
-      [ Finding.v ?fix ~loc:e.exp_loc message ]
+  | Some (scrut, x, p, d) when returned_unchanged e x p && trivial d ->
+      [ Finding.v ?fix:(fix u e scrut d) ~loc:e.exp_loc message ]
   | Some _ -> []
   | None -> (
       let fn_hit =
@@ -102,7 +131,7 @@ let rule =
       in
       match fn_hit with
       | Some ((first : Typedtree.pattern), x, p, d)
-        when Path.same p (Path.Pident x) && trivial d ->
+        when returned_unchanged e x p && trivial d ->
           let loc =
             if e.exp_loc.Location.loc_ghost then first.pat_loc else e.exp_loc
           in

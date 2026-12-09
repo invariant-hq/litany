@@ -27,8 +27,13 @@ constructors, and `Some` arms that do not rebuild `Some` (`Option.bind`
 territory) deliberately do not fire. The fix rewrites the match form to
 `Option.map (fun x -> E) o` — the tighter `Option.map f o` when `E` is
 exactly `f x` for an identifier `f` other than `x`, and the scrutinee
-alone for the degenerate rebuild — where the sources slice cleanly; the
-`function` form has no scrutinee to name and ships none.|}
+alone for the degenerate rebuild — where the sources slice cleanly, no
+comment of the arms would be deleted, no arm is coerced as a whole, and
+(for the map rewrites) `Option.map` at the match resolves to
+`Stdlib.Option.map` — under a local or opened `Option` module the
+finding ships without a fix. A coerced payload (`Some (x :> t)`) is a
+transformation, not the degenerate rebuild. The `function` form has no
+scrutinee to name and ships none.|}
     ()
 
 let map_message =
@@ -65,11 +70,29 @@ let function_form =
           ^:: case (psome pvar) none (esome __)
           ^:: nil))
 
-(* [E] is the bound variable itself: the identity rebuild. *)
+let coerced (e : Typedtree.expression) =
+  List.exists
+    (function Typedtree.Texp_coerce _, _, _ -> true | _ -> false)
+    e.exp_extra
+
+(* [E] is the bound variable itself, uncoerced: the identity rebuild. A
+   coerced payload ([Some (x :> wide)]) rebuilds at another type, so it
+   is a transformation, not the scrutinee. *)
 let is_var u x ee =
+  (not (coerced ee))
+  &&
   match Pat.run Pat.var u ee Fun.id with
   | Some p -> Path.same p (Path.Pident x)
   | None -> false
+
+(* An arm coerced as a whole ([(Some x :> t)], [(None :> t)]) types the
+   match as the coercion target, which neither the scrutinee nor an
+   [Option.map] rewrite has: such matches ship no fix. *)
+let arm_coerced (e : Typedtree.expression) =
+  match e.exp_desc with
+  | Typedtree.Texp_match (_, cases, _, _) ->
+      List.exists (fun (c : _ Typedtree.case) -> coerced c.c_rhs) cases
+  | _ -> false
 
 (* [E] is exactly [f x] for an identifier [f] other than [x] itself: the
    tighter [Option.map f o] rewrite ([f] is a bare identifier, so the
@@ -83,12 +106,25 @@ let tight u x ee =
       Unit.splice u fe
   | _ -> None
 
+(* Every fix replaces the whole match with spliced parts, so it is Safe
+   only when it deletes no comment of the arms ([Unit.keeps_comments]);
+   the map rewrite also writes [Option.map], Safe only where that
+   spelling resolves to [Stdlib.Option.map] at the match
+   ([Unit.resolves]). Otherwise the finding ships without a fix. *)
 let build_fix u (e : Typedtree.expression) ~scrut ~pat ~x ~ee ~identity =
   let loc = e.exp_loc in
+  let safe text title =
+    if Unit.keeps_comments u loc text then
+      Some (Fix.safe_replace loc text ~title)
+    else None
+  in
   match Unit.splice u scrut with
   | None -> None
+  | Some _ when arm_coerced e -> None
   | Some o ->
-      if identity then Some (Fix.safe_replace loc o ~title:"use the scrutinee")
+      if identity then safe o "use the scrutinee"
+      else if not (Unit.resolves u ~at:e "Option.map" "Stdlib.Option.map")
+      then None
       else
         let rewrite =
           match tight u x ee with
@@ -108,11 +144,8 @@ let build_fix u (e : Typedtree.expression) ~scrut ~pat ~x ~ee ~identity =
                        ])
               | _ -> None)
         in
-        Option.map
-          (fun text ->
-            Fix.safe_replace loc (Unit.delimited u e text)
-              ~title:"rewrite with Option.map")
-          rewrite
+        Option.bind rewrite (fun text ->
+            safe (Unit.delimited u e text) "rewrite with Option.map")
 
 let rule =
   Rule.expr meta @@ fun u e ->

@@ -164,24 +164,25 @@ From `lib/rules/redundant_not_not.ml`, the standard shape for a
 `Sometimes` promise:
 
 ```ocaml
-let rule =
-  Rule.expr meta @@ fun u e ->
-  match Pat.run shape u e Fun.id with
-  | None -> []
-  | Some x ->
       let fix =
-        Option.map
-          (fun src ->
-            Fix.safe_replace e.exp_loc src ~title:"drop the double negation")
-          (Unit.splice u x)
+        Option.bind (Unit.splice u kept) (fun src ->
+            if Unit.keeps_comments u e.exp_loc src then
+              Some
+                (Fix.safe_replace e.exp_loc src
+                   ~title:"drop the double negation")
+            else None)
       in
       [ Finding.v ?fix ~loc:e.exp_loc message ]
 ```
 
 `Unit.splice u x` is the captured expression's original source text,
-parenthesized unless atomic. It is `None` in preprocessed units or when
-the location does not slice cleanly; the finding then ships without a fix,
-which is what `Sometimes` permits.
+annotations included, parenthesized unless atomic. It is `None` in
+preprocessed units or when the location does not slice cleanly; the
+finding then ships without a fix, which is what `Sometimes` permits.
+`Unit.keeps_comments u loc text` is `false` when replacing `loc` with
+`text` would delete a comment — the bytes between the spliced slices go,
+and a comment there with them — and a Safe fix is withheld then, not the
+finding.
 
 When the replacement is built rather than spliced — an application, an
 operator expression, an `if` — wrap it in `Unit.delimited u e`: the
@@ -191,8 +192,10 @@ non-self-delimiting replacement must restore them (the pitfall
 
 `Fix.safe_replace` claims behavior preservation. That claim is proven by a
 compiled golden in the rule's suite (below), and it is falsifiable — see
-the pitfalls. Use `Fix.unsafe_*` whenever the rewrite could change
-behavior; the bare constructor defaults to Unsafe for a reason.
+the pitfalls: every identifier the fix writes must be checked with
+`Unit.resolves` ("The Safe label is falsifiable"). Use `Fix.unsafe_*`
+whenever the rewrite could change behavior; the bare constructor
+defaults to Unsafe for a reason.
 
 ## Registration
 
@@ -324,15 +327,48 @@ match-shape rule against `*opt*`/ghost elaboration scrutinees, and treat
 `--fix` on litany's own tree reproduced a live behavior flip: with
 `let ( <> ) _ _ = false` in scope, `needless-list-length`'s rewrite of
 `List.length xs > 0` to `xs <> []` compiles and computes the opposite
-value. The class is cross-operator
-splicing — a fix that introduces an identifier the match never proved
-resolves to Stdlib at the fix site. Those cells were demoted to
-`Fix.unsafe_replace` across `needless-list-length`,
-`redundant-boolean-comparison`, and `redundant-if-bool`; same-operator
-cells stay Safe because the spliced spelling was resolved at the fix
-site. The rule for authors: a Safe fix may only splice text whose
-resolution the match itself established, and every demotion gets a
-shadowed-splice fixture negative stating the reason.
+value. Those cells were demoted to Unsafe where noticed; the 2026-12
+review then found the same class in four more rules —
+`manual-option-value`, `manual-option-map`, `manual-result-map`, and
+`redundant-option-comparison` wrote `Option.`/`Result.` by spelling and,
+under a local `module Option`, still labelled the rewrite Safe — and in
+`redundant-nested-if`'s `&&`. Fixed where noticed is not a property.
+The property:
+
+**A fix is Safe only if every identifier it introduces resolves, in the
+scope of the edit, to the declaration the rule intends.** An identifier
+is introduced when the fix writes it by spelling (`Option.map`, `not`,
+`&&`, `<>`) rather than splicing it from a slice the match resolved at
+the same site. Operators count; keywords and constructor literals the
+grammar fixes (`if`, `let`, `[]`) do not.
+
+How to meet it: before labelling a fix Safe, call
+`Unit.resolves u ~at:e "Option.map" "Stdlib.Option.map"` for each
+introduced identifier, `e` the expression whose location the fix
+replaces. It replays the compiler's lookup over `e`'s typing environment
+(the summary every `.cmt` keeps): local bindings, `let module`,
+`open`/`M.( … )`, and dune's `-open Lib__` — so a library's own
+`option.ml` — all shadow exactly as they do for the compiler, and
+anything the walk cannot see through answers `false`. When it is
+`false`, ship no fix (`manual-option-*`, `manual-result-map`,
+`redundant-option-comparison`, `redundant-nested-if`) or, where the
+rewrite is still meaningful under the rebinding, an Unsafe one
+(`needless-list-length`'s cross-operator cells,
+`redundant-boolean-comparison`'s and `redundant-if-bool`'s `not` cells,
+which are Safe again wherever their operator resolves). Splicing the
+author's own spelling is no introduction only if no binder the fix adds
+or removes sits between the original site and the new one
+(`manual-eta-lambda` checks its callee is not a parameter). Every rule
+that introduces an identifier carries a shadowed-name fixture positive
+whose golden keeps the line unchanged.
+
+Two neighbours of the same claim, also checked at the fix: a Safe fix
+deletes no comment (`Unit.keeps_comments`; `redundant-if-bool` and
+`redundant-match-bool` deleted comments between the slices they kept),
+and keeps the type the author wrote — `Unit.splice` slices a
+constraint or coercion with its expression, and an arm that coerces
+(`Error e -> Error (e :> wide)`) is a transformation, not an identity
+rebuild.
 
 ### Delimiter-inclusive locations: the replacement must restore the pair
 
@@ -445,7 +481,10 @@ corpus count from 607 to 120 without changing what it detects. The same
 class, since fixed: `outdated-str-module` once reported per reference —
 91-finding walls on Str-heavy trees — and now collapses to one finding
 per referenced declaration per unit, anchored at the first use with the
-count in the message. Decide the reporting unit — expression, line,
+count in the message. `redundant-not-not` reported
+`not (not (not (not x)))` three times, with three overlapping Safe
+fixes; it now reports the stack once, at its outermost `not`, with one
+fix that keeps the stack's parity. Decide the reporting unit — expression, line,
 declaration cluster, or outermost node — as part of the spec.
 
 ### A zero is not precision

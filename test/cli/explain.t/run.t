@@ -22,12 +22,13 @@ markdown doc — the same source odoc renders on the docs site.
   `>= 0`), and non-literal operands deliberately do not fire. The fix
   (`compare with []`) rewrites to `xs = []` or `xs <> []`, preserving the
   relation's polarity; it ships only when the operand's source slices
-  cleanly (`Unit.splice`). It is safe only in the cells whose matched
-  operator is the spliced one (`= 0` and `<> 0`, either operand order):
-  there the spliced spelling just resolved to its `Stdlib` declaration at
-  this very spot. The other cells splice an operator the rule never
-  resolved — a fix-site scope shadowing `=` or `<>` would change the
-  value — so their fix is unsafe, applied only under `--fix --unsafe`.
+  cleanly (`Unit.splice`) and deletes no comment. It is safe where the
+  operator it writes resolves to its `Stdlib` declaration at this spot:
+  always in the cells whose matched operator is the written one (`= 0`
+  and `<> 0`, either operand order), and in the other cells when `=` or
+  `<>` there resolves to `Stdlib` (`Unit.resolves`). Under a fix-site
+  scope shadowing the written operator the rewrite would change the
+  value, so that fix is unsafe, applied only under `--fix --unsafe`.
 
 An unknown name is a refusal with a suggestion, never a silent nothing:
 

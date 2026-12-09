@@ -39,27 +39,28 @@ the third pass proving convergence.
   $ cat chain.ml
   let f xs = (xs = [])
 
-The cap is a measured dial, not a loop: a six-deep negation still applies
-one fix per pass, and at the cap the leftover is still a reported deferral
-— the cap line names the remedy — never looped silently: exit 1, and a
-re-run continues converging.
+The cap is a measured dial, not a loop: three double negations nested
+through an application (each stack one finding whose fix spans the next)
+still apply one fix per pass, and at the cap the leftover is still a
+reported deferral — the cap line names the remedy — never looped
+silently: exit 1, and a re-run continues converging.
 
   $ cat > chain.ml <<'EOP'
-  > let f xs = not (not (not (not (not (not (List.length xs = 0))))))
+  > let f xs = not (not (Fun.id (not (not (Fun.id (not (not (List.length xs = 0))))))))
   > EOP
   $ env -u INSIDE_DUNE litany check --fix > cap.out 2>&1; echo "exit=$?"
   exit=1
   $ sed -n '1,11p' cap.out
-  fix chain.ml: 1 applied, 5 deferred (conflicts with an applied fix)
-  pass 1: 1 fix applied (1 file)
   fix chain.ml: 1 applied, 3 deferred (conflicts with an applied fix)
+  pass 1: 1 fix applied (1 file)
+  fix chain.ml: 1 applied, 2 deferred (conflicts with an applied fix)
   pass 2 (rebuild + re-lint): 1 fix applied (1 file)
   fix chain.ml: 1 applied, 1 deferred (conflicts with an applied fix)
   pass 3 (rebuild + re-lint): 1 fix applied (1 file)
   pass cap (3) reached — re-run litany check --fix to continue converging
-  File "chain.ml", line 1, characters 11-43:
-  1 | let f xs = (not (not (List.length xs = 0)))
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "chain.ml", line 1, characters 27-59:
+  1 | let f xs = (Fun.id (Fun.id (not (not (List.length xs = 0)))))
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Warning 0 [redundant-not-not]: double negation is redundant
 
 The re-run picks up where the cap stopped and converges.
@@ -70,7 +71,7 @@ The re-run picks up where the cap stopped and converges.
   pass 2 (rebuild + re-lint): clean
   28 rules selected · 2 units · 0 findings · 1 fix applied · 0 skipped · 1 facts-only
   $ cat chain.ml
-  let f xs = (xs = [])
+  let f xs = (Fun.id (Fun.id (xs = [])))
 
 The stop contract: a post-fix build failure stops the run — build error
 first, then the applied-fix list, then the exact stderr line scripts may

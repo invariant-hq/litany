@@ -12,8 +12,8 @@ let meta =
       "two-case match that transforms one result arm and rebuilds the other"
     ~doc:
       {|`match r with Ok x -> Ok E | Error e -> Error e` is `Result.map
-(fun x -> E) r`: the error arm provably rebuilds the same payload, so
-the rewrite is exact. The mirrored shape — identity `Ok` arm,
+(fun x -> E) r`: the error arm provably rebuilds the same payload at
+the same type, so the rewrite is exact. The mirrored shape — identity `Ok` arm,
 transforming `Error` arm — is `Result.map_error` and is matched too,
 with its own message.
 
@@ -28,11 +28,16 @@ other is an identity rebuild; when both arms are identity rebuilds the
 match is the scrutinee itself and says so. Guards, deeper payload
 patterns, wildcard payloads, arms that do not rebuild their constructor
 (`Result.bind` territory), both arms transforming, and user variants
-spelling `Ok`/`Error` deliberately do not fire. The fix rewrites the
+spelling `Ok`/`Error` deliberately do not fire; a coerced payload
+(`Error e -> Error (e :> wide)`) rebuilds at another type and is a
+transformation, not an identity. The fix rewrites the
 match form to `Result.map (fun x -> E) r` / `Result.map_error (fun e ->
 E) r` (the scrutinee alone for the double identity) where the sources
-slice cleanly; the `function` form has no scrutinee to name and ships
-none.|}
+slice cleanly, no comment of the arms would be deleted, no arm is
+coerced as a whole, and the function written resolves to its `Stdlib`
+declaration at the match — under a local or opened `Result` module the
+finding ships without a fix. The `function` form has no scrutinee to
+name and ships none.|}
     ()
 
 let map_message =
@@ -81,10 +86,35 @@ let fn_error_first =
       ^:: case (pok (as__ pvar)) none (eok __)
       ^:: nil))
 
+let coerced (e : Typedtree.expression) =
+  List.exists
+    (function Typedtree.Texp_coerce _, _, _ -> true | _ -> false)
+    e.exp_extra
+
+(* The arm rebuilds its payload unchanged: the bound variable itself,
+   uncoerced. [Error e -> Error (e :> wide)] rebuilds at a wider type —
+   a transformation ([Result.map] would keep the narrow error type), not
+   the same payload. *)
 let is_var u x ee =
+  (not (coerced ee))
+  &&
   match Pat.run Pat.var u ee Fun.id with
   | Some p -> Path.same p (Path.Pident x)
   | None -> false
+
+(* An arm coerced as a whole ([(Error e :> (_, wide) result)]) types the
+   match as the coercion target, which no rewrite keeps: no fix. *)
+let arm_coerced (m : Typedtree.expression) =
+  match m.exp_desc with
+  | Typedtree.Texp_match (_, cases, _, _) ->
+      List.exists (fun (c : _ Typedtree.case) -> coerced c.c_rhs) cases
+  | _ -> false
+
+(* Every fix replaces the whole match with spliced parts: Safe only when
+   it deletes no comment of the arms ([Unit.keeps_comments]). *)
+let safe_replace u (m : Typedtree.expression) text ~title =
+  if arm_coerced m || not (Unit.keeps_comments u m.exp_loc text) then None
+  else Some (Fix.safe_replace m.exp_loc text ~title)
 
 (* One arm's lambda rewrite. The body is spliced raw ([Unit.text]): a
    lambda body is terminal, so it needs no delimiting, and wrapping it
@@ -93,13 +123,15 @@ let is_var u x ee =
    [Unit.splice]. *)
 let lambda_fix u (m : Typedtree.expression) ~fn ~pat ~ee ~scrut =
   match (Pat.bound_var pat, Unit.text u ee, Unit.splice u scrut) with
-  | Some (name, _), Some body, Some r ->
-      Some
-        (Fix.safe_replace m.exp_loc
-           (Unit.delimited u m
-              (String.concat ""
-                 [ fn; " (fun "; name.Location.txt; " -> "; body; ") "; r ]))
-           ~title:("rewrite with " ^ fn))
+  | Some (name, _), Some body, Some r
+  (* [fn] is written by spelling: Safe only where it resolves to the
+     Stdlib function at the match. *)
+    when Unit.resolves u ~at:m fn ("Stdlib." ^ fn) ->
+      safe_replace u m
+        (Unit.delimited u m
+           (String.concat ""
+              [ fn; " (fun "; name.Location.txt; " -> "; body; ") "; r ]))
+        ~title:("rewrite with " ^ fn)
   | _ -> None
 
 (* [matched] is the match expression and its scrutinee in the match form;
@@ -109,11 +141,8 @@ let findings u ~loc ~matched ~ok_pat ~x ~e_ok ~err_pat ~er ~e_err =
   | true, true ->
       let fix =
         Option.bind matched (fun (m, s) ->
-            Option.map
-              (fun r ->
-                Fix.safe_replace m.Typedtree.exp_loc r
-                  ~title:"use the scrutinee")
-              (Unit.splice u s))
+            Option.bind (Unit.splice u s) (fun r ->
+                safe_replace u m r ~title:"use the scrutinee"))
       in
       [ Finding.v ?fix ~loc identity_message ]
   | false, true ->
