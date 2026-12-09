@@ -837,6 +837,7 @@ module Scope = struct
         uids
 
   let matches sc n uid = List.exists (Shape.Uid.equal uid) (accepted_uids sc n)
+  let uids = accepted_uids
 
   let resolves sc env ~modules ~leaf n =
     match Resolver.value_at sc.resolver env ~modules ~leaf with

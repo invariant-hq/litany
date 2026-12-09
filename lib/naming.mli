@@ -290,6 +290,11 @@ module Scope : sig
       after the first call for [n], a UID equality against a 1–2 element set, no
       IO, no allocation. *)
 
+  val uids : t -> Name.t -> Shape.Uid.t list
+  (** [uids sc n] is the set {!matches} tests against: the resolver's UIDs for
+      [n] and their intra-unit extensions. A caller testing many nodes of one
+      unit against [n] can fetch it once and skip the per-node table lookup. *)
+
   val resolves :
     t -> Env.t -> modules:string list -> leaf:string -> Name.t -> bool
   (** [resolves sc env ~modules ~leaf n] is [true] iff the value spelled

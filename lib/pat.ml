@@ -71,16 +71,31 @@ module Registry = struct
   let type_names () = sorted types
 end
 
-(* The name is parsed at combinator construction, once per hoisted pattern;
-   per node the test is [Scope.matches] — a UID equality against a 1-2
-   element set after the run's first resolution. *)
+(* The name is parsed at combinator construction, once per hoisted pattern.
+   Per node the test is a UID equality against the name's 1-2 element set.
+   The set is fetched from the unit's scope once per unit and kept here
+   with the scope it came from, so the per-node path does no table lookup:
+   a pattern runs at every identifier of every unit, and a rule with a
+   dozen names otherwise pays a dozen string-keyed lookups per identifier.
+   The cached pair is immutable and replaced whole, so a race between
+   domains sharing a pattern can only cost a re-fetch. *)
 let ident_of_name n =
+  let last = ref None in
+  let uids u =
+    let sc = Unit.scope u in
+    match !last with
+    | Some (sc', uids) when sc' == sc -> uids
+    | _ ->
+        let uids = Naming.Scope.uids sc n in
+        last := Some (sc, uids);
+        uids
+  in
   {
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
         | Typedtree.Texp_ident (_, _, vd)
-          when Naming.Scope.matches (Unit.scope u) n vd.Types.val_uid ->
+          when List.exists (Shape.Uid.equal vd.Types.val_uid) (uids u) ->
             s
         | _ -> fail ());
   }
