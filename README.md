@@ -72,7 +72,7 @@ File "lib/inventory.ml", line 7, characters 43-52:
                                                ^^^^^^^^^
 Warning 0 [suspicious-physical-equality]: physical comparison has a non-immediate operand
 
-27 rules selected · 1 unit · 2 findings (1 fixable — run `litany check --fix`) · 0 skipped
+26 rules selected · 1 unit · 2 findings (1 fixable — run `litany check --fix`) · 0 skipped
 ```
 
 What happened: litany ran `dune build @check` (which compiles every
@@ -107,7 +107,7 @@ File "lib/inventory.ml", line 7, characters 43-52:
                                                ^^^^^^^^^
 Warning 0 [suspicious-physical-equality]: physical comparison has a non-immediate operand
 
-27 rules selected · 1 unit · 1 finding · 1 fix applied · 0 skipped
+26 rules selected · 1 unit · 1 finding · 1 fix applied · 0 skipped
 ```
 
 The `List.length` comparison is now `t.stock = []`; the physical
@@ -221,7 +221,7 @@ let check t =
 
 ```
 $ litany check
-27 rules selected · 1 unit · 0 findings · 0 skipped · 1 suppressed
+26 rules selected · 1 unit · 0 findings · 0 skipped · 1 suppressed
 ```
 
 An `allow` that no longer hides anything is itself a finding
