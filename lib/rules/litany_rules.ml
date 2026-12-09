@@ -62,6 +62,7 @@ module Suspicious_duplicate_condition = Suspicious_duplicate_condition
 module Suspicious_exit_in_library = Suspicious_exit_in_library
 module Suspicious_failwith_in_library = Suspicious_failwith_in_library
 module Suspicious_file_exists_race = Suspicious_file_exists_race
+module Suspicious_float_min_max = Suspicious_float_min_max
 module Suspicious_general_float_equality = Suspicious_general_float_equality
 module Suspicious_if_same_branches = Suspicious_if_same_branches
 
@@ -86,6 +87,7 @@ module Suspicious_unused_module_binding = Suspicious_unused_module_binding
 module Suspicious_variant_arity_tuple = Suspicious_variant_arity_tuple
 module Suspicious_wall_clock_elapsed = Suspicious_wall_clock_elapsed
 module Suspicious_write_only_ref = Suspicious_write_only_ref
+module Unsafe_identity_external = Unsafe_identity_external
 module Unsafe_obj_magic = Unsafe_obj_magic
 module Unsafe_obj_repr = Unsafe_obj_repr
 module Unsafe_partial_stdlib = Unsafe_partial_stdlib
@@ -154,6 +156,7 @@ let all =
     Suspicious_exit_in_library.rule;
     Suspicious_failwith_in_library.rule;
     Suspicious_file_exists_race.rule;
+    Suspicious_float_min_max.rule;
     Suspicious_general_float_equality.rule;
     Suspicious_if_same_branches.rule;
     Suspicious_ignored_partial_application.rule;
@@ -172,6 +175,7 @@ let all =
     Suspicious_variant_arity_tuple.rule;
     Suspicious_wall_clock_elapsed.rule;
     Suspicious_write_only_ref.rule;
+    Unsafe_identity_external.rule;
     Unsafe_obj_magic.rule;
     Unsafe_obj_repr.rule;
     Unsafe_partial_stdlib.rule;

@@ -45,6 +45,12 @@
   raising string conversions; `suspicious-literal-condition` takes over
   `e || true` and `e && false` from `redundant-boolean-operator`;
   `restricted-global-mutable-state` reports toplevel `lazy` values.
+- `suspicious-float-min-max` reports `min`/`max` passed as a function at
+  type `float` (`Array.fold_left max 0. a` drops a `nan` unless it comes
+  last), with an Unsafe fix to `Float.max`/`Float.min`.
+- `unsafe-identity-external` (restriction) reports uses of an `external`
+  declared `"%identity"` outside the stdlib, `Obj.magic` under another
+  name, once per declaration per unit.
 
 ### Fixes
 

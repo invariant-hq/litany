@@ -30,13 +30,13 @@ names the two shelves outside all (pedantic, and the cherry-picked
 restriction tier):
 
   $ litany rules | tail -1
-  83 rules · 26 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 14 restriction (cherry-picked; outside all) · 18 nursery
+  85 rules · 26 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 15 restriction (cherry-picked; outside all) · 20 nursery
 
 One line per rule plus the summary — the table and the count cannot
 disagree:
 
   $ litany rules | wc -l | tr -d ' '
-  84
+  86
   $ litany rules > /dev/null 2> rules.err; echo "exit=$?"; wc -c < rules.err | tr -d ' '
   exit=0
   0

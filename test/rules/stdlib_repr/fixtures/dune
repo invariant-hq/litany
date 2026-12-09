@@ -6,4 +6,4 @@
  (wrapped false)
  (enabled_if
   (>= %{ocaml_version} 5.4.0))
- (modules fix_repr_ifc fix_repr_inc fix_repr_spco fix_repr_spe))
+ (modules fix_repr_ifc fix_repr_inc fix_repr_sfmm fix_repr_spco fix_repr_spe))

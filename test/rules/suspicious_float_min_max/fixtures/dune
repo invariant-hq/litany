@@ -1,0 +1,14 @@
+(library
+ (name fix_sfmm)
+ (modules fix_sfmm))
+
+; Every fix is Unsafe: the --fix --unsafe golden's bytes, copied to a module
+; name of their own, build as a library, so `dune runtest` proves the
+; rewritten source compiles.
+
+(rule
+ (copy fix_sfmm.unsafe.ml fix_sfmm_unsafe.ml))
+
+(library
+ (name fix_sfmm_unsafe)
+ (modules fix_sfmm_unsafe))

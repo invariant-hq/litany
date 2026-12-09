@@ -11,5 +11,6 @@
   (glob_files fixtures/*.ml)
   fixtures/.fix_repr.objs/byte/fix_repr_ifc.cmt
   fixtures/.fix_repr.objs/byte/fix_repr_inc.cmt
+  fixtures/.fix_repr.objs/byte/fix_repr_sfmm.cmt
   fixtures/.fix_repr.objs/byte/fix_repr_spco.cmt
   fixtures/.fix_repr.objs/byte/fix_repr_spe.cmt))

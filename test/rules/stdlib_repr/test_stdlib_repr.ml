@@ -19,6 +19,7 @@ let () =
     [
       suite "ifc" Litany_rules.Invalid_function_comparison.rule;
       suite "inc" Litany_rules.Invalid_nan_comparison.rule;
+      suite "sfmm" Litany_rules.Suspicious_float_min_max.rule;
       suite "spco" Litany_rules.Suspicious_polymorphic_compare_on_opaque.rule;
       suite "spe" Litany_rules.Suspicious_physical_equality.rule;
     ]

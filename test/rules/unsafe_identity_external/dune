@@ -1,0 +1,5 @@
+(test
+ (name test_unsafe_identity_external)
+ (modules test_unsafe_identity_external)
+ (libraries windtrap rules_test_support litany litany_rules)
+ (deps fixtures/fix_uie.ml fixtures/.fix_uie.objs/byte/fix_uie.cmt))
