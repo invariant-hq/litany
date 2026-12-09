@@ -1,0 +1,8 @@
+(test
+ (name test_suspicious_polymorphic_compare_on_abstract)
+ (modules test_suspicious_polymorphic_compare_on_abstract)
+ (libraries windtrap rules_test_support litany litany_rules)
+ (deps
+  fixtures/fix_spca.ml
+  fixtures/.fix_spca.objs/byte/fix_spca.cmt
+  fixtures/.fix_spca.objs/byte/spca_lib.cmi))

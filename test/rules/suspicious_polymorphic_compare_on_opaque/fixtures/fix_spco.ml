@@ -52,9 +52,11 @@ module IS = Set.Make (Int)
 
 let p10 = IS.empty = IS.add 1 IS.empty (* FIRE *)
 
-(* Tuple components await a version-stable Ttuple seam — pinned
-   clean. *)
-let n7 = (s1, 0) = (s2, 1)
+(* A tuple component proves through the walk. *)
+let p16 = (s1, 0) = (s2, 1) (* FIRE *)
+
+(* A closed operand stops the comparison first. *)
+let n7 = [ s1 ] <> []
 
 (* A shadowed operator resolves locally (adversarial). *)
 let n8 =

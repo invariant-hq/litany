@@ -180,6 +180,17 @@ val typ : string -> (Types.type_expr, 'r, 'r) t
     Unresolved names match nothing and malformed names raise [Invalid_argument],
     exactly as {!ident}. *)
 
+val abstract_typ : (Types.type_expr, Path.t -> string -> 'r, 'r) t
+(** [abstract_typ] matches a type whose head constructor, walked through the
+    cmis as {!typ} walks it, is declared abstract in the signature the use site
+    sees — no manifest, no constructors or labels, not immediate — by a module
+    that also exports a value ["equal"] or else ["compare"]; it captures the
+    head's path and that value's name. A variant or record head declared in a
+    cmi is looked into one level: a field whose type's head (through [list],
+    [array] and [option]) is such a type of the same module matches, captured
+    as that type's path spelled under the head's module. Types the linted unit
+    declares itself never match. See {!Naming.Scope.abstract_equality}. *)
+
 (** {1:typed-helpers Typed pattern helpers}
 
     Accessors over [Typedtree.pattern], in the style of {!section-parsed}: not
@@ -430,10 +441,10 @@ val pvalue :
 
 (** {1:tuples Tuple views}
 
-    The tuple payloads ([Texp_tuple], [Tpat_tuple], [Ttyp_tuple]) gained labeled
-    components at 5.4 ((string option * _) list; plain lists in 5.3). The view
-    is seam-normalized behind a version-selected-copy leg pair
-    ([tuple_53.ml]/[tuple_54.ml], the [apply_arg] pattern) and matches
+    The tuple payloads ([Texp_tuple], [Tpat_tuple], [Ttyp_tuple], [Ttuple])
+    gained labeled components at 5.4 ((string option * _) list; plain lists in
+    5.3). The views are seam-normalized behind a version-selected-copy leg pair
+    ([tuple_53.ml]/[tuple_54.ml], the [apply_arg] pattern) and match
     {e unlabeled} tuples only: one labeled component refuses the node. *)
 
 val ptuple : (Typedtree.pattern list, 'k, 'r) t -> (Typedtree.pattern, 'k, 'r) t
@@ -448,6 +459,10 @@ val etuple :
 val ttuple :
   (Typedtree.core_type list, 'k, 'r) t -> (Typedtree.core_type, 'k, 'r) t
 (** [ttuple pts] is {!ptuple} for tuple type expressions ([Ttyp_tuple]). *)
+
+val typ_tuple : (Types.type_expr list, 'k, 'r) t -> (Types.type_expr, 'k, 'r) t
+(** [typ_tuple pts] is {!ptuple} for a type: an unlabeled tuple type ([Ttuple]),
+    its component types against [pts]. Abbreviations are not expanded. *)
 
 (** {1:records Record views}
 

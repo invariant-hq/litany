@@ -376,4 +376,17 @@ module Scope : sig
       apply, because there is no use-site UID to extend to. Per call after the
       first for [n]: a predefined-ident equality, or a memoized-signature walk
       of the path. *)
+
+  val abstract_equality : t -> Path.t -> (Path.t * string) option
+  (** [abstract_equality sc p] is [Some (a, f)] when the type-constructor path
+      [p], walked as {!matches_type} walks it, reaches a declaration read from
+      a cmi that is abstract there (no manifest, no constructors or labels, not
+      immediate) in a signature that also exports a value [f], ["equal"] or
+      else ["compare"]; [a] is [p]. A variant or record declaration reached
+      the same way is looked into one level: the first field whose type's head
+      (through the predefined [list], [array] and [option]) is such a type
+      declared in the same signature answers, [a] being that head spelled
+      under [p]'s prefix; fields typed in another module are not followed.
+      [None] otherwise, including for declarations the linted unit makes
+      itself. *)
 end

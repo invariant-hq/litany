@@ -173,6 +173,18 @@ let typ name =
             | _ -> fail ());
       }
 
+let abstract_typ =
+  {
+    exec =
+      (fun u (ty : Types.type_expr) s ->
+        match Types.get_desc ty with
+        | Types.Tconstr (p, _, _) -> (
+            match Naming.Scope.abstract_equality (Unit.scope u) p with
+            | Some (a, f) -> Snoc (Snoc (s, a), f)
+            | None -> fail ())
+        | _ -> fail ());
+  }
+
 let bound_var (p : Typedtree.pattern) =
   match p.pat_desc with
   | Typedtree.Tpat_var (_, name, uid) -> Some (name, uid)
@@ -654,6 +666,15 @@ let ttuple pts =
     exec =
       (fun u (t : Typedtree.core_type) s ->
         match Tuple.typ_components t with
+        | Some ts -> pts.exec u ts s
+        | None -> fail ());
+  }
+
+let typ_tuple pts =
+  {
+    exec =
+      (fun u (ty : Types.type_expr) s ->
+        match Tuple.type_components ty with
         | Some ts -> pts.exec u ts s
         | None -> fail ());
   }

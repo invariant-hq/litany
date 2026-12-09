@@ -654,6 +654,122 @@ module Resolver = struct
           (fun tagged -> find_type leaf (ctx_sig tagged))
     | Path.Pident _ | Path.Papply _ | Path.Pextra_ty _ -> None
 
+  (* Abstract types that bring their own equality. [path], a use-site
+     [Tconstr] head, names a declaration read from a cmi ([Loaded]: the
+     linted unit's own declarations and its inline-ascribed modules stay
+     out) that is abstract there — no manifest, no constructors or labels,
+     not immediate — in a signature that exports a value [equal] or
+     [compare]. A variant or record declaration found the same way is
+     looked into one level, for its own module's abstract type only: a
+     field whose type's head, through the predefined list, array and
+     option, is a sibling declaration ([Pident], found by stamp in the
+     declaring signature) of that kind answers for it ([Sym of t] in a
+     module whose [t] is abstract). A field typed in another module is
+     not followed: [Path.t]'s [Pident of Ident.t] would make every path
+     comparison report [Ident]. The answer is the abstract type's path,
+     for the message (a sibling spelled under the use site's prefix), and
+     the exported value's name, [equal] first. Unmemoized, as
+     [type_uid_of_path]. *)
+  let find_type_decl name sg =
+    List.find_map
+      (function
+        | Types.Sig_type (id, td, _, _) when String.equal (Ident.name id) name
+          ->
+            Some td
+        | _ -> None)
+      sg
+
+  let find_type_decl_by_ident id sg =
+    List.find_map
+      (function
+        | Types.Sig_type (tid, td, _, _) when Ident.same tid id -> Some td
+        | _ -> None)
+      sg
+
+  let loaded_type_decl t ~local path =
+    match (path : Path.t) with
+    | Pdot (prefix, leaf) -> (
+        match signature_of_path t ~seen:[] ~ctx:(Local [ local ]) prefix with
+        | Some (Loaded _ as tagged) ->
+            Option.map
+              (fun td -> (td, tagged))
+              (find_type_decl leaf (ctx_sig tagged))
+        | Some (Local _) | None -> None)
+    | Pident _ | Papply _ | Pextra_ty _ -> None
+
+  (* The export must answer as an equality or an order does — a final
+     [bool] for [equal], [int] for [compare] — so an element-wise [equal]
+     returning a container of booleans (a tensor library's) is not one. *)
+  let own_equality (td : Types.type_declaration) tagged =
+    let rec result ty =
+      match Types.get_desc ty with
+      | Types.Tarrow (_, _, r, _) -> result r
+      | d -> d
+    in
+    let answers f predef =
+      List.exists
+        (function
+          | Types.Sig_value (id, vd, _) when String.equal (Ident.name id) f -> (
+              match result vd.Types.val_type with
+              | Types.Tconstr (p, [], _) -> Path.same p predef
+              | _ -> false)
+          | _ -> false)
+        (ctx_sig tagged)
+    in
+    match (td.type_kind, td.type_manifest, td.type_immediate) with
+    | Types.Type_abstract _, None, Type_immediacy.Unknown ->
+        List.find_opt
+          (fun (f, predef) -> answers f predef)
+          [ ("equal", Predef.path_bool); ("compare", Predef.path_int) ]
+        |> Option.map fst
+    | _ -> None
+
+  let field_types (td : Types.type_declaration) =
+    match td.type_kind with
+    | Types.Type_variant (cs, _) ->
+        List.concat_map
+          (fun (cd : Types.constructor_declaration) ->
+            match cd.cd_args with
+            | Types.Cstr_tuple tys -> tys
+            | Types.Cstr_record ls ->
+                List.map (fun (l : Types.label_declaration) -> l.ld_type) ls)
+          cs
+    | Types.Type_record (ls, _) ->
+        List.map (fun (l : Types.label_declaration) -> l.ld_type) ls
+    | _ -> []
+
+  let rec field_heads ty =
+    match Types.get_desc ty with
+    | Types.Tconstr (p, args, _)
+      when List.exists (Path.same p)
+             Predef.[ path_list; path_array; path_option ] ->
+        List.concat_map field_heads args
+    | Types.Tconstr (p, _, _) -> [ p ]
+    | _ -> []
+
+  let abstract_equality t ~local path =
+    match loaded_type_decl t ~local path with
+    | None -> None
+    | Some (td, tagged) -> (
+        match own_equality td tagged with
+        | Some f -> Some (path, f)
+        | None -> (
+            match path with
+            | Pdot (prefix, _) ->
+                List.find_map
+                  (fun (p : Path.t) ->
+                    match p with
+                    | Pident id -> (
+                        match find_type_decl_by_ident id (ctx_sig tagged) with
+                        | Some td ->
+                            Option.map
+                              (fun f -> (Path.Pdot (prefix, Ident.name id), f))
+                              (own_equality td tagged)
+                        | None -> None)
+                    | _ -> None)
+                  (List.concat_map field_heads (field_types td))
+            | _ -> None))
+
   (* Spelling resolution at a use site: the compiler's own lookup order,
      replayed over the typing environment's summary — the one part of an
      [Env.t] a [.cmt] keeps ([Cmt_format] stores [keep_only_summary]
@@ -888,4 +1004,7 @@ module Scope = struct
         match Resolver.type_uid_of_path sc.resolver ~local:sc.local path with
         | Some uid -> List.exists (Shape.Uid.equal uid) uids
         | None -> false)
+
+  let abstract_equality sc path =
+    Resolver.abstract_equality sc.resolver ~local:sc.local path
 end

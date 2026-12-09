@@ -74,6 +74,9 @@ module Suspicious_literal_condition = Suspicious_literal_condition
 module Suspicious_lost_backtrace = Suspicious_lost_backtrace
 module Suspicious_physical_equality = Suspicious_physical_equality
 
+module Suspicious_polymorphic_compare_on_abstract =
+  Suspicious_polymorphic_compare_on_abstract
+
 module Suspicious_polymorphic_compare_on_opaque =
   Suspicious_polymorphic_compare_on_opaque
 
@@ -164,6 +167,7 @@ let all =
     Suspicious_literal_condition.rule;
     Suspicious_lost_backtrace.rule;
     Suspicious_physical_equality.rule;
+    Suspicious_polymorphic_compare_on_abstract.rule;
     Suspicious_polymorphic_compare_on_opaque.rule;
     Suspicious_print_debugging.rule;
     Suspicious_rec_without_recursion.rule;

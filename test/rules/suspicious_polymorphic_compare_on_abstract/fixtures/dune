@@ -1,0 +1,7 @@
+; The support module lives in the same library so its cmi lands in the
+; linted cmt's objs directory, where the resolver looks for it.
+
+(library
+ (name fix_spca)
+ (wrapped false)
+ (modules fix_spca spca_lib))

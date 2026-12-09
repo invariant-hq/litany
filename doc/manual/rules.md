@@ -5,14 +5,14 @@ stability, fix promise, default state, summary:
 
 ```
 $ litany rules
-dead-code                                 suspicious   nursery  never      off  exported value unreachable from any root
-disable-all-warnings                      suspicious   stable   never      on   a warning attribute disables every warning
-eta-reducible-forwarding                  style        nursery  never      off  binding that only forwards its arguments
-ignored-result                            restriction  stable   never      off  result or option value is discarded by a wildcard binding
-invalid-function-comparison               correctness  stable   never      on   structural comparison with a function operand
-invalid-hashtable-key                     suspicious   stable   never      on   polymorphic Hashtbl lookup on a key proved functional
+dead-code                                   suspicious   nursery  never      off  exported value unreachable from any root
+disable-all-warnings                        suspicious   stable   never      on   a warning attribute disables every warning
+eta-reducible-forwarding                    style        nursery  never      off  binding that only forwards its arguments
+ignored-result                              restriction  stable   never      off  result or option value is discarded by a wildcard binding
+invalid-function-comparison                 correctness  stable   never      on   structural comparison with a function operand
+invalid-hashtable-key                       suspicious   stable   never      on   polymorphic Hashtbl lookup on a key proved functional
 ...
-85 rules · 28 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 16 restriction (cherry-picked; outside all) · 15 nursery
+86 rules · 28 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 16 restriction (cherry-picked; outside all) · 16 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it cannot
@@ -79,7 +79,7 @@ The default set is exactly the stable `correctness`, `suspicious`, and
 
 ```
 $ litany check --select all,pedantic,restriction,nursery 2>&1 | tail -1
-85 rules selected · 1 unit · 5 findings (1 fixable — run `litany check --fix`) · 0 skipped
+86 rules selected · 1 unit · 5 findings (1 fixable — run `litany check --fix`) · 0 skipped
 ```
 
 ## Fix promise

@@ -19,3 +19,7 @@ let pat_components (p : Typedtree.pattern) =
 (* [typ_components t] is [expr_components] for tuple type expressions. *)
 let typ_components (t : Typedtree.core_type) =
   match t.ctyp_desc with Typedtree.Ttyp_tuple ts -> Some ts | _ -> None
+
+(* [type_components ty] is [expr_components] for tuple types. *)
+let type_components ty =
+  match Types.get_desc ty with Types.Ttuple ts -> Some ts | _ -> None

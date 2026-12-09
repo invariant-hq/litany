@@ -30,12 +30,17 @@ with an operand, or `List.mem`, `List.assoc`, `List.assoc_opt`, or
 `List.mem_assoc` with its compared key, whose type proves an opaque
 head: `Hashtbl.t`, `Buffer.t`, `Dynarray.t`, `Seq.t`, a `Set.Make` or
 `Map.Make` instance (cross-unit, or bound in the linted unit itself by a
-plain alias or functor application), or a `list`, `array`, or `option`
-of one. The proof never guesses: shadowed operators, the modules' own
+plain alias or functor application), or a `list`, `array`, `option`, or
+tuple of one. An operand built only of literals, constructors, tuples
+and arrays over scalar leaves (`[]`, `None`, `[||]`, `Some []`) does not
+fire: the comparison stops where it ends, before the opaque value. The
+proof never guesses: shadowed operators, the modules' own
 `equal`/`compare`, abbreviation heads (`type cache = … Hashtbl.t`),
 physical equality, and partial or labeled applications deliberately do
 not fire. An instance behind an inline signature ascription (its `t` is
-a fresh type) and tuple components are recorded false negatives. No fix:
+a fresh type) is a recorded false negative. Abstract types of other
+modules that ship their own `equal` are
+`suspicious-polymorphic-compare-on-abstract`'s, in the nursery. No fix:
 the remedy is the module's own `equal`/`compare` (`Seq.equal`,
 `Buffer.contents`, `Dynarray.equal`) or a key redesign the author must
 choose.
@@ -50,77 +55,6 @@ Error Prone `Incomparable` and `UndefinedEquals` report the Java
 equivalent.|}
     ()
 
-(* What an operand's type proves: an opaque representation, or a closure
-   ([Seq.t]). Declared before the hoisted patterns, whose weak
-   continuation types its first use fixes. *)
-type proof = Opaque | Closure
-
-let comparison =
-  Pat.(
-    apply
-      (idents
-         ([
-            "Stdlib.(=)";
-           "Stdlib.(<>)";
-           "Stdlib.(<)";
-           "Stdlib.(>)";
-           "Stdlib.(<=)";
-           "Stdlib.(>=)";
-           "Stdlib.compare";
-           "Stdlib.min";
-           "Stdlib.max";
-         ]
-        @ Stdlib_repr.equal @ Stdlib_repr.compare @ Stdlib_repr.min
-        @ Stdlib_repr.max))
-      (__ ^:: __ ^:: nil))
-
-let membership =
-  Pat.(
-    apply
-      (idents
-         [
-           "Stdlib.List.mem";
-           "Stdlib.List.assoc";
-           "Stdlib.List.assoc_opt";
-           "Stdlib.List.mem_assoc";
-         ])
-      (__ ^:: drop ^:: nil))
-
-(* The opaque heads, by declaration identity through the head unit's cmi:
-   all instances of a functor application share the functor body's
-   interface UIDs, so one canonical name covers every [Set.Make]/[Map.Make]
-   instance — cross-unit ones, and those the linted unit binds by a plain
-   alias or functor application (the matches_type local-alias hop). An
-   inline-signature ascription mints fresh identities and stays clean. *)
-let opaque_head =
-  Pat.(
-    typ "Stdlib.Hashtbl.t" ||| typ "Stdlib.Set.Make.t"
-    ||| typ "Stdlib.Map.Make.t" ||| typ "Stdlib.Buffer.t"
-    ||| typ "Stdlib.Dynarray.t")
-
-(* A sequence is a closure under an abbreviation: comparing it raises
-   rather than misreading, so it carries its own message. *)
-let seq_head = Pat.typ "Stdlib.Seq.t"
-
-(* Predefined containers the polymorphic primitives walk into. *)
-let container_paths = Predef.[ path_list; path_array; path_option ]
-
-(* The proof walks visible structure only: no abbreviation expansion, no
-   variable guessing — unknown heads stay clean. Tuple components await a
-   version-stable Ttuple seam (the invalid-hashtable-key precedent). *)
-let rec proves_opaque u ty =
-  match Pat.run opaque_head u ty () with
-  | Some () -> Some Opaque
-  | None -> (
-      match Pat.run seq_head u ty () with
-      | Some () -> Some Closure
-      | None -> (
-          match Types.get_desc ty with
-          | Types.Tconstr (p, args, _)
-            when List.exists (Path.same p) container_paths ->
-              List.find_map (proves_opaque u) args
-          | _ -> None))
-
 let opaque_message =
   "polymorphic comparison reads an opaque representation, not its contents"
 
@@ -130,18 +64,9 @@ let closure_message =
 
 let rule =
   Rule.expr meta @@ fun u e ->
-  let proves (operand : Typedtree.expression) =
-    proves_opaque u operand.exp_type
-  in
-  let proof =
-    match
-      Pat.run comparison u e (fun l r ->
-          match proves l with Some _ as p -> p | None -> proves r)
-    with
-    | Some p -> p
-    | None -> Option.join (Pat.run membership u e proves)
-  in
-  match proof with
-  | Some Opaque -> [ Finding.v ~loc:e.exp_loc opaque_message ]
-  | Some Closure -> [ Finding.v ~loc:e.exp_loc closure_message ]
+  match Polymorphic_compare.(find u e (stdlib_head u)) with
+  | Some Polymorphic_compare.Opaque ->
+      [ Finding.v ~loc:e.exp_loc opaque_message ]
+  | Some Polymorphic_compare.Closure ->
+      [ Finding.v ~loc:e.exp_loc closure_message ]
   | None -> []

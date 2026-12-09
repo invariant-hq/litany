@@ -39,6 +39,9 @@
   site, and that it deletes no comment; otherwise the rule ships no fix or
   an Unsafe one. Four rules wrote `Option.`/`Result.` calls by spelling
   and changed behaviour under a shadowing module.
+- `suspicious-polymorphic-compare-on-opaque` looks into tuples, and no
+  longer reports a comparison with a closed literal (`xs = []`,
+  `o = None`).
 
 ### New rules (stable)
 
@@ -63,6 +66,9 @@
 - `unsafe-identity-external` (restriction) reports uses of an `external`
   declared `"%identity"` outside the stdlib, `Obj.magic` under another
   name, once per declaration per unit.
+- `suspicious-polymorphic-compare-on-abstract` reports polymorphic
+  comparison of another module's abstract type that exports its own
+  `equal` or `compare`, and names the function to use.
 
 ### Fixes
 

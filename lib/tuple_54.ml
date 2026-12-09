@@ -44,3 +44,15 @@ let typ_components (t : Typedtree.core_type) =
       in
       go [] pts
   | _ -> None
+
+(* [type_components ty] is [expr_components] for tuple types. *)
+let type_components ty =
+  match Types.get_desc ty with
+  | Types.Ttuple lts ->
+      let rec go acc = function
+        | [] -> Some (List.rev acc)
+        | (None, x) :: rest -> go (x :: acc) rest
+        | (Some _, _) :: _ -> None
+      in
+      go [] lts
+  | _ -> None
