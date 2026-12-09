@@ -360,8 +360,13 @@ changes consume the `json` format, which carries each finding's fix.
 ```
 $ litany check --format json
 {"rule":"needless-list-length","severity":"warning","file":"lib/inventory.ml","line":5,"col":17,"end_line":5,"end_col":40,"message":"comparison through List.length is a needless emptiness test","fix":{"title":"compare with []","applicability":"safe","edits":[{"start":78,"stop":101,"text":"t.stock = []"}]}}
-{"summary":{"schema":1,"rules_selected":27,"findings":1,"fixable":1,"units":1,"linted":1,"facts_only":0,"suppressed":0,"skipped":[],"failures":[],"degraded":[],"notes":[],"dropped":0,"roster":[],"exit":1}}
+{"summary":{"schema":1,"rules_selected":27,"findings":1,"fixable":1,"units":1,"linted":1,"facts_only":0,"suppressed":0,"skipped":[],"failures":[],"degraded":[],"notes":[],"dropped":0,"roster":[],"withheld":[],"exit":1}}
 ```
+
+The trailer's `withheld` array names each selected rule that could not run
+in this lane, with the reason (today: kind-gated rules, when no unit of
+the lane carries a stanza kind, as under `--cmt-root`) — the `roster:`
+withheld rows of the text page. A rule listed there reported nothing because it did not run.
 
 Positions: `text` and `json` use the compiler's own convention (0-based,
 end-exclusive byte columns); `github` uses 1-based columns. `json` edits

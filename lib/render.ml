@@ -572,6 +572,20 @@ let json ppf rep =
           Buffer.add_char buf ']');
       Buffer.add_char buf '}')
     (Engine.Report.project_rules rep);
+  (* The local rules withheld from this lane (kind-gated, no unit carries
+     a stanza kind) — the text page's per-rule [roster:] withheld rows, so
+     a JSON consumer can tell "ran, found nothing" from "could not run".
+     Additive key; empty when nothing was withheld. *)
+  Buffer.add_string buf "],\"withheld\":[";
+  List.iteri
+    (fun i (rule, reason) ->
+      if i > 0 then Buffer.add_char buf ',';
+      Buffer.add_string buf "{\"rule\":";
+      str rule;
+      Buffer.add_string buf ",\"reason\":";
+      str reason;
+      Buffer.add_char buf '}')
+    (Engine.Report.withheld_rules rep);
   raw "],\"exit\":%d}}\n" s.exit_code;
   Format.pp_print_string ppf (Buffer.contents buf)
 

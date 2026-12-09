@@ -91,7 +91,7 @@ let json_tests =
             ("{\"rule\":\"fix-int\",\"severity\":\"warning\",\"file\":\"fixtures/engine/plain/emit_a.ml\",\"line\":1,\"col\":13,\"end_line\":1,\"end_col\":15,\"message\":\"int \
               constant\",\"fix\":{\"title\":\"use \
               42\",\"applicability\":\"safe\",\"edits\":[{\"start\":13,\"stop\":15,\"text\":\"42\"}]}}\n"
-           ^ "{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":1,\"fixable\":1,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"skipped\":[],\"failures\":[],\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],\"exit\":1}}\n"
+           ^ "{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":1,\"fixable\":1,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"skipped\":[],\"failures\":[],\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":1}}\n"
             )
             (json (report ~rules:[ fixer ] [ entry_a () ])));
       test "error severity from the correctness group" (fun () ->
@@ -141,11 +141,11 @@ let json_tests =
              probe 0));
       test "a clean report is the trailer alone" (fun () ->
           equal string
-            "{\"summary\":{\"schema\":1,\"rules_selected\":0,\"findings\":0,\"fixable\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"skipped\":[],\"failures\":[],\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],\"exit\":0}}\n"
+            "{\"summary\":{\"schema\":1,\"rules_selected\":0,\"findings\":0,\"fixable\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"skipped\":[],\"failures\":[],\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":0}}\n"
             (json (report ~rules:[] [ entry_a () ])));
       test "skips land in the trailer with their reason slug" (fun () ->
           equal string
-            "{\"summary\":{\"schema\":1,\"rules_selected\":0,\"findings\":0,\"fixable\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"skipped\":[{\"path\":\"missing.ml\",\"reason\":\"missing-artifact\"}],\"failures\":[],\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],\"exit\":0}}\n"
+            "{\"summary\":{\"schema\":1,\"rules_selected\":0,\"findings\":0,\"fixable\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"skipped\":[{\"path\":\"missing.ml\",\"reason\":\"missing-artifact\"}],\"failures\":[],\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":0}}\n"
             (json (report ~rules:[] [ entry_a (); entry_missing () ])));
       test "rule failures land in the trailer as records, exit 3" (fun () ->
           (* The exit-3 law's machine channel: a
@@ -155,9 +155,27 @@ let json_tests =
           equal string
             ("{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":0,\"fixable\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"skipped\":[],"
            ^ "\"failures\":[{\"rule\":\"boom\",\"path\":\"fixtures/engine/plain/emit_a.ml\",\"message\":\"Failure(\\\"kaboom\\\")\"}],"
-           ^ "\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],\"exit\":3}}\n"
+           ^ "\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":3}}\n"
             )
             (json (report ~rules:[ boom ] [ entry_a () ])));
+      test "withheld kind-gated rules land in the trailer" (fun () ->
+          (* The text page's [roster:] withheld rows, on the machine
+             channel: a kind-gated rule over a roster whose units carry no
+             stanza kind did not run, and the trailer says so instead of
+             reading as a clean run. *)
+          let gated =
+            Rule.expr
+              (Rule.meta ~name:"gated" ~group:Rule.Suspicious ~fix:Rule.Never
+                 ~since:"1.0" ~summary:"test rule" ~doc:"test rule"
+                 ~kind_gated:true ())
+              (fun _ _ -> [])
+          in
+          equal string
+            ("{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":0,\"fixable\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"skipped\":[],"
+           ^ "\"failures\":[],\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],"
+           ^ "\"withheld\":[{\"rule\":\"gated\",\"reason\":\"kind-gated; no unit in this lane carries a stanza kind\"}],\"exit\":0}}\n"
+            )
+            (json (report ~rules:[ gated ] [ entry_a () ])));
     ]
 
 let github_tests =
