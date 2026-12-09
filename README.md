@@ -8,8 +8,9 @@ Litany does not re-implement the front end. It lints the compiler's own
 typed view of your code: each compilation unit's source file is paired
 with the `.cmt` the compiler produced for it, and the pair is admitted
 only when the compiler's recorded source digest matches the bytes on
-disk. A stale artifact is a counted skip, never a finding — litany does
-not report on code you already changed.
+disk. A stale artifact makes its unit not judged — named on the page,
+and the run is not clean — never a finding: litany does not report on
+code you already changed.
 
 Two properties follow from that design:
 
@@ -25,9 +26,11 @@ Two properties follow from that design:
 
 - OCaml 5.5 (this release's bound is `>= 5.5.0 & < 5.6.0`). Litany
   reads the artifacts of the compiler it was built with, so install it
-  in the same switch as the project it lints; an artifact from another
-  compiler is refused, naming both versions.
-- A project that compiles — lint presupposes a building project.
+  in the same switch as the project it lints; a unit whose artifact
+  comes from another compiler is not judged, and the page names both
+  versions.
+- A project that compiles, for a clean verdict. When the build fails,
+  litany judges every unit that compiled, names the rest, and exits 1.
 - dune, for the zero-configuration path. Any other build system works
   through a unit file (see below).
 
@@ -72,7 +75,7 @@ File "lib/inventory.ml", line 7, characters 48-69:
                                                     ^^^^^^^^^^^^^^^^^^^^^
 Error: physical comparison with a value built in place is always false; compare with = [suspicious-physical-equality]
 
-28 rules selected · 1 unit · 2 findings (1 fixable — run `litany check --fix`) · 0 skipped
+28 rules selected · 1 of 1 unit judged · 2 findings (1 fixable — run `litany check --fix`)
 ```
 
 What happened: litany ran `dune build @check` (which compiles every
@@ -86,10 +89,15 @@ Exit codes are part of the contract:
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | the run completed with no findings |
-| 1 | the run completed with findings |
-| 2 | refusal: adapter error or unusable invocation |
-| 3 | internal error: a rule failed |
+| 0 | every selected rule judged every unit litany was asked about, and no finding is open |
+| 1 | not clean: an open finding, or something not judged (a skipped unit, a withheld rule, a rule that raised on a unit, a failed build) |
+| 2 | litany could not run: bad arguments, a configuration that does not parse, an adapter refusal (no dune, no build tree), an internal error outside a rule |
+
+A `--fix` run inside dune that wrote corrections exits 0, because dune
+processes corrections only from actions that exit 0 — the one exception.
+Units under paths the configuration ignores are not asked about, and
+narrowing the rule set with `--select`/`--ignore` does not by itself make
+a run unclean.
 
 ## Fixing
 
@@ -107,7 +115,7 @@ File "lib/inventory.ml", line 7, characters 48-69:
                                                     ^^^^^^^^^^^^^^^^^^^^^
 Error: physical comparison with a value built in place is always false; compare with = [suspicious-physical-equality]
 
-28 rules selected · 1 unit · 1 finding · 1 fix applied · 0 skipped
+28 rules selected · 1 of 1 unit judged · 1 finding · 1 fix applied
 ```
 
 The `List.length` comparison is now `t.stock = []`; the physical
@@ -221,7 +229,7 @@ let check t =
 
 ```
 $ litany check
-28 rules selected · 1 unit · 0 findings · 0 skipped · 1 suppressed
+28 rules selected · 1 of 1 unit judged · 0 findings · 1 suppressed
 ```
 
 An `allow` that no longer hides anything is itself a finding

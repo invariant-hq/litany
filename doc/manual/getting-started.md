@@ -4,14 +4,15 @@ Litany lints OCaml through the compiler's own artifacts. It pairs each
 compilation unit's source file with the `.cmt` the compiler produced for
 it and runs typed rules over the real typedtree. A unit is analyzed only
 when the compiler's recorded source digest matches the bytes on disk, so a
-stale artifact becomes a counted skip, never a stale finding.
+stale artifact makes the unit not judged — named on the page — never a
+stale finding.
 
 ## Requirements
 
 | Requirement | Details |
 | --- | --- |
-| OCaml | 5.5. Litany reads the artifacts of the compiler minor it was built with, so install it in the same switch as the project it lints. An artifact from another minor is refused, naming both versions. |
-| A project that compiles | Lint presupposes a building project. |
+| OCaml | 5.5. Litany reads the artifacts of the compiler minor it was built with, so install it in the same switch as the project it lints. A unit whose artifact comes from another minor is not judged, and the page names both versions. |
+| A project that compiles, for a clean verdict | When the build fails, litany still judges every unit that compiled, names the rest as not judged, and exits 1. |
 | dune | Required for the zero-configuration path. Other build systems work through a unit file; see [build-integration.md](build-integration.md). |
 
 ## Install
@@ -40,7 +41,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-27 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
+27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
 $ echo $?
 1
 ```
@@ -51,12 +52,24 @@ workspace layout once, admitted every unit whose artifact matches its
 source, and ran the default rule set.
 
 `--no-build` skips the build step. A source edited since the last build
-then surfaces as a skip:
+is then not judged, and the page says so, by cause, with the remedy; the
+exit is 1:
 
 ```
 $ litany check --no-build
-27 rules selected · 0 units · 0 findings · 1 skipped (stale 1)
+File "lib/inventory.ml", line 1:
+Warning 0 [not-judged]: stale — the source changed since the compiler read it [stale]
+  Hint: build, then check again
+
+27 rules selected · 0 of 1 unit judged · 0 findings · 1 not judged (stale 1)
 ```
+
+One report per cause: a cause that holds one file is located at it; a
+cause that holds several prints their count and the first three paths.
+When `dune build @check` fails — a file mid-edit, or another dune holding
+the build lock — litany shows dune's output on standard error, judges
+every unit that compiled, names the rest, adds a `[build-failed]` report,
+and exits 1. A build that succeeds prints nothing.
 
 `litany check --list-units` prints the admission listing — which units
 joined, which skipped and why — without running rules.
@@ -104,9 +117,13 @@ terminal lands in your editor when litany runs as a dune rule
 - `fix (safe): compare with []` — the finding carries a fix, and applying
   it preserves behavior.
 
-Exit codes: `0` clean, `1` findings, `2` litany could not run (build
-failure, config error, version mismatch — the message says why and what to
-do), `3` internal error (a rule failed; everything else completed).
+Exit codes: `0` clean — every selected rule judged every unit litany was
+asked about, and no finding is open; `1` not clean — a finding, or
+something not judged (a skipped unit, a withheld rule, a rule that raised
+on a unit, a failed build), each named on the page by cause; `2` litany
+could not run (bad arguments, a configuration that does not parse, an
+adapter refusal such as no dune on `PATH`, an internal error outside a
+rule — the message says why and what to do).
 
 ## Fixing
 
@@ -119,7 +136,7 @@ $ litany check --fix
 fix lib/inventory.ml: 1 applied
 pass 1: 1 fix applied (1 file)
 pass 2 (rebuild + re-lint): clean
-27 rules selected · 1 unit · 0 findings · 1 fix applied · 0 skipped
+27 rules selected · 1 of 1 unit judged · 0 findings · 1 fix applied
 $ echo $?
 0
 ```

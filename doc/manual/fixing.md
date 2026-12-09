@@ -29,12 +29,13 @@ $ litany check --fix
 fix lib/inventory.ml: 1 applied
 pass 1: 1 fix applied (1 file)
 pass 2 (rebuild + re-lint): clean
-27 rules selected · 1 unit · 0 findings · 1 fix applied · 0 skipped
+27 rules selected · 1 of 1 unit judged · 0 findings · 1 fix applied
 $ echo $?
 0
 ```
 
-The exit code describes the tree left behind: 0 clean, 1 findings remain.
+The exit code describes the tree left behind: 0 clean, 1 not clean —
+findings remain, or something was not judged.
 At the cap, leftovers are reported `not applied (needs another pass)` and
 the run says to re-run; it never loops silently.
 
@@ -86,7 +87,8 @@ Every write litany makes is guarded, in every lane:
    discarded, not written.
 2. **Atomic writes.** Temp file plus rename; no torn files.
 3. **Reparse or roll back.** The result must reparse as OCaml. If it does
-   not, the file is rolled back and the run reports a fixer bug (exit 3).
+   not, the file is rolled back and the run reports a fixer bug — a bug
+   in the rule, so the run is not clean (exit 1).
    Litany never leaves a file it cannot reparse.
 4. **Preprocessed units downgrade.** In units the compiler read through a
    preprocessor, safe fixes become unsafe: the tree litany matched is not
@@ -94,17 +96,19 @@ Every write litany makes is guarded, in every lane:
 
 ## Failure contract
 
-If a rebuild between passes fails, litany stops, streams the build error,
-lists every applied fix, prints exactly
+If a rebuild between passes fails, litany stops fixing: it shows the
+build's output, lists every applied fix, and prints exactly
 
 ```
 files were modified; git diff shows the applied fixes
 ```
 
-on stderr, and exits 2. That line is the contract for scripts: exit 2
-*with* it means the tree was modified; exit 2 *without* it guarantees the
-tree is untouched. Litany never silently rolls back and never lints a tree
-that no longer matches its artifacts.
+on stderr. It then judges, once more and without fixing, every unit whose
+artifact still matches its source, names the rest as not judged, reports
+that the build failed, and exits 1. The line is the contract for scripts:
+present, the tree was modified; absent, it is untouched. Litany never
+silently rolls back and never lints a tree that no longer matches its
+artifacts.
 
 ## Where `--fix` refuses
 
@@ -155,8 +159,8 @@ read-only check reads the real build context normally
 
 | Lane | Fix behavior | Exit |
 | --- | --- | --- |
-| `litany check` | none; fixable counted in summary | 0 clean · 1 findings · 2 refusal · 3 internal |
-| `litany check --fix` (dune lane) | safe (+unsafe with `--unsafe`), ≤3 build/relint passes | 0 tree clean · 1 findings remain · 2 refusal or post-fix build failure (disambiguated by the stderr line above) · 3 fixer bug |
+| `litany check` | none; fixable counted in summary | 0 clean · 1 not clean (findings or something not judged) · 2 could not run |
+| `litany check --fix` (dune lane) | safe (+unsafe with `--unsafe`), ≤3 build/relint passes | 0 tree clean · 1 findings remain, something not judged, a fixer bug, or a post-fix build failure (the stderr line above says the tree was modified) · 2 could not run |
 | `--fix` with `--units`/`--cmt-root`/`--no-build` | one pass, then "rebuild and re-run to converge" | as above |
 | `--fix` inside a sandboxed dune action (lang 3.23, the corrections rule) | one pass, no source writes — fixes become dune corrections | 0 whenever corrections were written (dune drops corrections from failing actions; the diffs fail the build and `dune promote` applies) · otherwise as above |
 | `--fix` at any other in-dune vantage | refused — in-dune fixing is the corrections rule or the terminal | 2 |

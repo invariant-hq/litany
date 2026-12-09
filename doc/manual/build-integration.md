@@ -1,8 +1,8 @@
 # Build integration
 
 Every lane feeds the same core, and the same digest admission gates every
-join: a stale artifact is a listed skip in every lane, never a stale
-finding.
+join: a stale artifact makes its unit not judged in every lane — named,
+and the run is not clean — never a stale finding.
 
 | Lane | Command | Needs dune | Project metadata |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-27 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
+27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`) · 1 rule withheld
 roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 $ echo $?
 1
@@ -55,7 +55,7 @@ runs inside the build context — walks that scope for artifacts, and
 pairs them with
 the real source tree the context mirrors, so findings anchor at editable
 source paths. Per-unit digest witnesses gate every join exactly as in
-every other lane; anything stale in the context is a counted skip.
+every other lane; anything stale in the context is not judged, and named.
 
 Sandboxing changes none of this. At `(lang dune 3.23)` every user rule
 is sandboxed — the action runs in a staged mirror under
@@ -74,8 +74,9 @@ VS Code, Emacs, and Vim as compiler warnings, with no litany-side editor
 code and no plugin. Dune shows the whole page in its console, summary
 and roster lines included; its parser attaches whatever follows the last
 block to that finding's message, so the last diagnostic an editor shows
-carries the summary with it. Findings exit 1 and the rule fails: that is
-the design — the alias is a gate. An explicit `--format json` or
+carries the summary with it. A run that is not clean — findings, or
+anything not judged — exits 1 and the rule fails: that is the design — the
+alias is a gate. An explicit `--format json` or
 `--format github` still wins.
 
 The workspace `litany` config file is read as usual, from the workspace
@@ -114,7 +115,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-27 rules selected · 1 unit · 1 finding (1 fixable) · 1 fix proposed · 0 skipped
+27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable) · 1 fix proposed · 1 rule withheld
 roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 File "lib/inventory.ml", line 1, characters 0-0:
 --- lib/inventory.ml
@@ -183,7 +184,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-27 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
+27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`) · 1 rule withheld
 roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
 $ echo $?
 1
@@ -192,12 +193,21 @@ $ echo $?
 Its argv is the roster: no subprocess, no lock, no workspace query. The
 report is the same page as `litany check`, on stdout — finding blocks in
 the shape dune's diagnostic parser requires, then the summary — and the
-exit is the gate: 1 on findings. The default rule set runs
+exit is the gate: 1 when not clean. The default rule set runs
 and the workspace `litany` file is deliberately **not** read: a
 per-module build rule must mean the same thing on every checkout.
 Attribute suppression works as everywhere. A unit that cannot be admitted
-is a refusal (exit 2) naming the skip, because a one-unit gate that
-silently skipped would read as clean.
+is named on the page as not judged, with its cause, and the exit is 1,
+because a one-unit gate that silently skipped would read as clean.
+
+No unit in this lane carries a stanza kind, so the kind-gated rules of
+the default set are withheld (the `roster:` line), and a withheld rule is
+not judged: with the default set, `litany unit` exits 1 even on a unit
+with no finding. The same holds for an in-dune `litany check` rule and for
+`--cmt-root`/`--units` without kinds; there, deselect the kind-gated rule
+in the workspace `litany` file — `(lint (ignore suspicious-str-formatter))`
+— to make a clean run exit 0. Narrowing the rule set does not make a run
+unclean.
 
 ## Unit files: any build system
 
@@ -213,7 +223,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
 
-27 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
+27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
 ```
 
 `litany units --dump` (the default action) prints the same document as
@@ -271,17 +281,22 @@ findings never read as a clean corpus:
 roster: restricted-global-mutable-state withheld (kind-gated; no unit in this lane carries a stanza kind)
 ```
 
-A store whose artifacts *all* carry another compiler generation's magic
-number is a refusal naming both versions, not an all-skipped success — an
-all-foreign store must never read as clean in CI:
+A unit whose artifact carries another compiler generation's magic number
+is not judged, and the page names both versions; a store whose artifacts
+*all* do is the same cause for every unit — one report, exit 1, never
+read as clean in CI:
 
 ```
 $ litany check --cmt-root store-5.5
-litany: artifacts were built by OCaml 5.5; this litany reads 5.4 — install litany in this switch
+Warning 0 [not-judged]: 2 units: built by OCaml 5.5; this litany reads 5.4 [wrong-magic]
+  lib/a.ml, lib/b.ml
+  Hint: install litany in the switch that built these artifacts
+
+27 rules selected · 0 of 2 units judged · 0 findings · 2 not judged (wrong-magic 2)
 ```
 
-A mixed store keeps its counted per-unit skips; `--list-units` lists the
-per-unit reasons either way.
+A mixed store is several causes, one report each; `--list-units` lists
+the per-unit reasons either way.
 
 ## The result cache
 
@@ -321,11 +336,16 @@ maintenance, and `rm -r` on the cache directory is always safe.
 processes; the default is the machine's core estimate. Workers shard
 units, never traversal, and the page is byte-identical for every `-j` —
 worker count is unobservable in the output. A worker that dies mid-run
-costs its shard as counted skips naming the signal, never a silent hole:
+costs its shard as not-judged units naming the signal, never a silent
+hole (exit 1):
 
 ```
 litany: worker lost (killed by SIGKILL); 1 unit of its shard skipped
-27 rules selected · 2 units · 0 findings · 1 skipped (unreadable 1)
+File "lib/b.ml", line 1:
+Warning 0 [not-judged]: unreadable artifact — worker lost (killed by SIGKILL) [unreadable]
+  Hint: rebuild to regenerate the artifacts
+
+27 rules selected · 1 of 2 units judged · 0 findings · 1 not judged (unreadable 1)
 ```
 
 `--fix` runs single-process this release — the write lane and
@@ -334,7 +354,8 @@ a larger `-j`.
 
 ## CI
 
-`litany check` exits 1 on findings, so it works directly as a CI gate. On
+`litany check` exits 1 when the run is not clean — an open finding, or
+anything not judged — so it works directly as a CI gate. On
 GitHub Actions the `github` format is auto-selected (when `GITHUB_ACTIONS`
 is set and no `--format` is given), so findings land as workflow
 annotations:
@@ -360,7 +381,7 @@ changes consume the `json` format, which carries each finding's fix.
 ```
 $ litany check --format json
 {"rule":"needless-list-length","severity":"warning","file":"lib/inventory.ml","line":5,"col":17,"end_line":5,"end_col":40,"message":"comparison through List.length is a needless emptiness test","fix":{"title":"compare with []","applicability":"safe","edits":[{"start":78,"stop":101,"text":"t.stock = []"}]}}
-{"summary":{"schema":1,"rules_selected":27,"findings":1,"fixable":1,"units":1,"linted":1,"facts_only":0,"suppressed":0,"skipped":[],"failures":[],"degraded":[],"notes":[],"dropped":0,"roster":[],"withheld":[],"exit":1}}
+{"summary":{"schema":1,"rules_selected":27,"findings":1,"fixable":1,"units":1,"linted":1,"facts_only":0,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"skipped":[],"failures":[],"degraded":[],"notes":[],"dropped":0,"roster":[],"withheld":[],"exit":1}}
 ```
 
 The trailer's `withheld` array names each selected rule that could not run
@@ -378,8 +399,8 @@ The `GITHUB_ACTIONS` auto-selection is a default, not a mandate: `--fix`,
 and an explicit `--format` always wins.
 
 The two machine formats render the report page only: they refuse `--fix`
-and `--list-units`, and anything else the run prints (build forwarding,
-rename warnings) keeps its own channel — as does the text page's fix
+and `--list-units`, and anything else the run prints (a failed build's
+output, rename warnings) keeps its own channel — as does the text page's fix
 narration under `--fix`. A dune rule parses only output that starts with
 `File `, so a rule whose action prints anything before the first finding
 (a rename warning, the fix narration) still fails the build but serves no
@@ -405,7 +426,7 @@ let () =
   let code =
     match Litany.Adapter.Dune.roster ~progress ~root () with
     | Error e -> Litany.Driver.refuse "%a" Litany.Adapter.Dune.pp_error e
-    | Ok roster ->
+    | Ok (roster, build) ->
         let cache =
           Litany.Driver.Result_cache.setup ~cache_dir:None ~no_cache:false
             ~root ~rules
@@ -414,8 +435,9 @@ let () =
         let code =
           Litany.Driver.run_check ~progress ~rebuild:(Some rebuild)
             ~format:Litany.Driver.Text ~jobs:None ~cache roster
-            ~build_current:true ~rules ~catalog:rules ~keep:None ~fix:None
-            ~explain_withheld:false
+            ~build_current:(build = Litany.Adapter.Dune.Succeeded)
+            ~build_failed:(build = Litany.Adapter.Dune.Failed)
+            ~rules ~catalog:rules ~keep:None ~fix:None ~explain_withheld:false
         in
         Option.iter
           (fun c -> Litany.Driver.Result_cache.finish c ~stats:false)
@@ -441,10 +463,10 @@ with the two-stanza build:
 Flags, selection, the config file, and the other subcommands are the stock
 `bin/`'s value-add; none of them is required. `Litany.Driver.run_check` is
 the whole run — the engine pass, the admission listing's skips, the report
-page, the exit code under the 0/1/2/3 contract — and each argument shown is
+page, the exit code under the 0/1/2 contract — and each argument shown is
 the stock binary's default. To lint an artifact store without dune, swap
 the roster call for `Litany.Adapter.Walk.roster ~cmt_root ~source_root`
-and pass `~rebuild:None ~build_current:false` — the walk lane runs one
+and pass `~rebuild:None ~build_current:false ~build_failed:false` — the walk lane runs one
 pass over existing artifacts. For the
 full CLI instead, copy `bin/` from the litany tree: the catalog is spelled
 at exactly one site (`Cli_common.catalog`), so the copy's whole delta is

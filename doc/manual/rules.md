@@ -79,7 +79,7 @@ The default set is exactly the stable `correctness`, `suspicious`, and
 
 ```
 $ litany check --select all,pedantic,restriction,nursery 2>&1 | tail -1
-86 rules selected · 1 unit · 5 findings (1 fixable — run `litany check --fix`) · 0 skipped
+86 rules selected · 1 of 1 unit judged · 5 findings (1 fixable — run `litany check --fix`)
 ```
 
 ## Fix promise
@@ -148,7 +148,7 @@ File "lib/legacy.mli", line 1, characters 0-56:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 0 [unused-export]: migrate is exported but never used by another unit in this workspace
 
-2 rules selected · 3 units · 2 findings · 0 skipped
+2 rules selected · 3 of 3 units judged · 2 findings
 ```
 
 - **`unused-export`** reports an exported value no *other* unit
@@ -184,11 +184,16 @@ A project rule's claim is universally quantified — "no other unit uses
 this" — so it runs only over the complete universe. One skipped roster
 unit withholds every project report for the run; findings are never
 emitted over a partial universe. The summary names the blockers, and
-`--explain-withheld` spells out which skip blocked which rule:
+`--explain-withheld` spells out which skip blocked which rule. Withheld
+rules were not judged, so the run is not clean (exit 1):
 
 ```
 $ litany check --no-build --select unused-export,dead-code --explain-withheld
-2 rules selected · 2 units · 0 findings · 1 skipped (stale 1)
+File "lib/legacy.ml", line 1:
+Warning 0 [not-judged]: stale — the source changed since the compiler read it [stale]
+  Hint: build, then check again
+
+2 rules selected · 2 of 3 units judged · 0 findings · 1 not judged (stale 1) · 2 rules withheld
 roster: project rules withheld (lib/legacy.ml: stale — the source changed since the compiler read it)
 withheld dead-code: blocked by lib/legacy.ml (stale — the source changed since the compiler read it)
 withheld unused-export: blocked by lib/legacy.ml (stale — the source changed since the compiler read it)

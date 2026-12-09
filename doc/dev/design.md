@@ -31,8 +31,9 @@ Each law is a demand plus the failure it prevents.
 
 1. **Join or die, loudly.** A `Unit.t` exists only under a freshness
    witness, and only after its cmt magic matches this litany's compiler.
-   The magic is checked before any decode; a workspace of mismatched
-   artifacts is a refusal naming both versions and the remedy. Prevents:
+   The magic is checked before any decode; a mismatched artifact makes its
+   unit not judged, named with both versions and the remedy, and the run
+   not clean. Prevents:
    findings against code the user already changed, and the silent
    nothing-reported run over artifacts the tool could not actually read
    (the failure mode dead_code_analyzer shipped: "ran fine, reported
@@ -96,10 +97,13 @@ unit is *preprocessed* iff its witness is Derived or its `cmt_args` carry
 
 **Skips.** A unit that fails admission is a skip with an enumerated reason
 (stale, missing source or artifact, wrong magic, unreadable or corrupt
-artifact, derived-needs-build), counted and listed in the summary. The
-magic number is checked before any decode. A workspace whose artifacts
-*all* mismatch this litany's compiler escalates to a refusal naming both
-versions, and the one-unit gate (`litany unit`) refuses rather than skips.
+artifact, derived-needs-build). A skipped unit the run was asked about —
+one outside the paths the configuration ignores — is *not judged*: the
+page names it by cause and the run is not clean (exit 1); a skip under an
+ignored path is only counted. The magic number is checked before any
+decode. The same holds for the one-unit gate (`litany unit`) and for a
+workspace whose artifacts all mismatch this litany's compiler: no
+escalation, no refusal — litany ran, and says what it could not judge.
 `Unit.t` has no other constructor: a typed finding on unverified code is
 unrepresentable.
 
@@ -249,8 +253,10 @@ fifth drops findings that start there, located by a byte scan of the file
 like the generated-unit markers. Findings dedup by (rule,
 location, message); drops are counted; order is total (Law 5). A rule
 callback that raises fails that rule on that unit only; everything else
-completes and the exit becomes 3. A rule whose meta promises `fix:Never`
-and returns a fix fails the same way — promises are checked per finding.
+completes, and the cell (rule × unit) is *not judged*: the page names the
+rule as a bug and the exit is 1, never a clean 0. A rule whose meta
+promises `fix:Never` and returns a fix fails the same way — promises are
+checked per finding.
 
 ## Suppression
 
@@ -339,9 +345,10 @@ stops the loop naming the repeat — applied fixes that resolved nothing, or
 antagonistic fixes undoing each other — instead of burning the cap and
 advising a re-run that can never converge; a fix whose output is
 byte-identical to its input is a fixer bug at the applier. A post-fix build
-failure stops with the applied-fix list and the
-exact stderr line `files were modified; git diff shows the applied fixes`
-(exit 2 — the line, not a fourth exit code, is the disambiguator).
+failure stops the loop with the applied-fix list and the exact stderr line
+`files were modified; git diff shows the applied fixes`, then judges once
+more what still admits, as after any failed build (exit 1 — the line, not
+an exit code of its own, says the tree was modified).
 
 **The promotion lane is removed** (maintainer decision, 2026-08-21). The
 earlier design carried in-build fixes through dune promotion: per-module
@@ -377,36 +384,53 @@ reversible hex twin), `github` (annotations, auto-selected under
 
 ### Failures and refusals
 
-The exit contract: **0** clean, **1** findings, **2** refusal (the run
-could not happen), **3** internal (a rule failed). Four failure concepts
-carry everything: **refusal** (exit 2, nothing runs, one actionable
-message — refusal aborts before rules run, so during a run, rule failure
-dominates findings: 3 > 1), **skip** (per-unit, reason enumerated),
-**rule failure** (isolated to one rule × unit, run continues, exit 3),
-**findings** (exit 1). Per-unit trouble is a skip; whole-run trouble is a
-refusal; the wrong-magic skip escalates to a refusal when every roster
-unit skips under one same foreign magic (both versions named), and the
-one-unit gate (`litany unit`) refuses rather than skips. Rows marked `—`
-are non-failures, shown for contrast; *facts-only* is a per-unit outcome,
-not a failure.
+The exit contract has three statuses:
+
+| Exit | Meaning |
+|---|---|
+| 0 | every selected rule judged every unit litany was asked about, and no finding is open |
+| 1 | not clean: at least one open finding, or something not judged (a skipped unit, a withheld rule, a rule that raised on a unit, a failed build) |
+| 2 | litany could not run: bad arguments, a configuration that does not parse, an adapter refusal, an internal error outside a rule |
+
+A unit under a path the configuration ignores is not asked about: its
+skip is counted apart and never makes the run unclean; `--select` and
+`--ignore` narrowing is the caller's choice and does not either. The one
+exception is the corrections lane: a run that wrote a correction exits 0,
+because dune processes corrections only from actions that exit 0.
+
+Four concepts carry everything: **refusal** (exit 2, nothing runs, one
+actionable message), **not judged** (a skipped unit, a withheld rule, a
+rule × unit cell whose rule raised, a failed build — exit 1), **findings**
+(exit 1), and *facts-only*, a per-unit outcome that is analysis, not a
+failure. What was not judged is printed by cause, never per unit: one
+report per cause (a skip kind and its message, the failed build, a
+raising rule), after the findings, as a `Warning 0 [not-judged]` block —
+located at the file when the cause is one file, else a count and the
+first three paths — and the summary line states `J of N units judged`
+and the not-judged counts by cause. Located reports precede unlocated
+ones: dune's diagnostic parser stops at an unlocated line where a report
+should start. Withheld project rules keep their `roster:` aggregate.
+Rows marked `—` are non-failures, shown for contrast.
 
 | Situation | Concept | The user sees |
 |---|---|---|
-| Build fails | refusal | dune's own errors, then litany states nothing was checked |
-| Stale artifact (`--no-build`) | skip | skipped, `stale — the source changed since the compiler read it`, with the rebuild remedy |
-| Unreadable/corrupt artifact | skip | skipped, unreadable artifact, rebuild remedy |
-| cmt magic mismatch | skip → refusal | counted per-unit skips naming both versions; all-units-same-magic escalates to a refusal with the install-in-this-switch remedy |
-| Preprocessed unit without build currency | skip | `derived witness requires a build` — build first, or pass `--trust-build` |
+| Build fails (an error, or another dune holding the lock) | not judged | dune's captured output on stderr; every unit that still admits is judged, the rest named; a `[build-failed]` report; project rules do not run |
+| Build succeeds | — | nothing: dune's output is captured and dropped |
+| Stale artifact (`--no-build`) | not judged | `stale — the source changed since the compiler read it`, with the rebuild remedy |
+| Unreadable/corrupt artifact | not judged | unreadable artifact, rebuild remedy |
+| cmt magic mismatch | not judged | one report per foreign magic naming both versions, with the install-in-this-switch remedy |
+| Preprocessed unit without build currency | not judged | `derived witness requires a build` — build first, or pass `--trust-build` |
+| Kind-gated rule in a lane without stanza kinds | not judged | the `roster:` withheld line; deselect the rule for a clean exit there |
 | PPX-generated code | — | nothing: unowned locations are dropped and counted |
 | PPX output committed to the source (`[@@deriving_inline]` … `[@@@end]`) | — | nothing: findings starting there are dropped and counted |
 | Generated unit (ocamllex, menhir, `(rule)`) | facts-only | counted in the summary; no findings; project rules unaffected |
-| Rule raises | rule failure | the rule and unit named, a please-report message; everything else completes |
+| Rule raises | not judged | a `[rule-raised]` report naming the rule as a bug and the units; everything else completes |
 | Editable source not valid OCaml (cppo) | — | typed rules run; the summary notes parsed rules and attribute suppression unavailable for that unit |
 | Fix conflict | — | loser deferred to the next build-and-relint pass; leftovers reported not applied |
-| Post-fix build failure | refusal | the build error, the applied-fix list, and the exact stderr line `files were modified; git diff shows the applied fixes` |
+| Post-fix build failure | not judged | the build's output, the applied-fix list, and the exact stderr line `files were modified; git diff shows the applied fixes`, then one more judging pass |
 | Config error | refusal | position-labeled message with a did-you-mean suggestion |
 | dune missing | refusal | points at `--units` / `--cmt-root` for artifacts built elsewhere |
-| Watch server holds the dune lock | refusal | points at linting through the server or `litany units --save` |
+| Watch server holds the dune lock | — | the build forwards to the server; the run proceeds |
 | Context without `@check` | refusal | names the non-merlin-enabled context |
 
 ## Cache and parallelism
@@ -419,8 +443,13 @@ anywhere. The cache is advisory — a cache failure only costs
 recomputation — and is wired into `litany check` (`--cache-dir`,
 `--cache-stats`). Parallelism is sharding over the pure core with one
 canonical merge: forked worker processes (`-j`/`--jobs`, default the core
-count); report bytes do not vary with cache state or worker count. Watch
-mode is dune's; no daemon.
+count); report bytes do not vary with cache state or worker count. The
+compiler's lexer keyword table is filled once at process start
+(`Lexer.init ()` in `bin/main.ml`): `Path.name` escapes a keyword-named
+value (`Stdlib.\#mod`) only once the table is filled, which otherwise
+happens at the process's first parse — a message's bytes would depend
+on whether some earlier unit was parsed in the same process. Watch mode
+is dune's; no daemon.
 
 Processes were chosen over domains by benchmark on a 4,300-cmt corpus
 with the full catalog, and the verdict was availability, not speed: the
@@ -585,10 +614,9 @@ analysis is live: both project rules (`unused-export`, `dead-code`) are
 registered and run under ordinary selection, the withhold gate and
 `--explain-withheld` are wired, `[@litany.root]` and the config's
 `closed-world` key are consumed, and facts-only units keep the fact
-universe complete. The wrong-magic escalation arm is implemented in the
-driver: a run whose roster units all skip wrong-magic under one same
-foreign magic refuses (exit 2) naming both versions, pinned in
-`test/cli/magic.t`; every mixed store keeps its counted per-unit skips.
+universe complete. A store of foreign artifacts is not escalated: each
+foreign magic is one not-judged cause naming both versions, exit 1,
+pinned in `test/cli/magic.t`.
 
 ## Non-goals
 

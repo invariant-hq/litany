@@ -46,6 +46,48 @@
   exact name). It no longer reports `Obj.repr` as an operand of `==` or
   `!=`, or as the argument of `Obj.reachable_words`.
 - `unsafe-partial-stdlib` no longer reports in test units.
+- **The exit contract has three statuses.** `0`: every selected rule
+  judged every unit litany was asked about, and no finding is open. `1`:
+  not clean — an open finding, or something not judged (a skipped unit, a
+  withheld rule, a rule that raised on a unit, a failed build). `2`:
+  litany could not run (bad arguments, a configuration that does not
+  parse, an adapter refusal, an internal error outside a rule). Exit `3`
+  is gone: a rule that raises is reported, naming the rule as a bug, and
+  the run exits 1. A stale unit, a unit that does not compile under
+  `--no-build`, and withheld project or kind-gated rules used to exit 0;
+  they exit 1. Units under paths the configuration ignores are not asked
+  about and never make a run unclean; `--select`/`--ignore` narrowing
+  does not either. The corrections lane keeps its exception: an in-dune
+  `--fix` run that wrote corrections exits 0.
+- With the default set, the lanes without stanza kinds (an in-dune
+  `litany check` rule, `litany unit`, `--cmt-root`, a kind-less
+  `--units` file) withhold the kind-gated `suspicious-str-formatter`, so a
+  run there is not clean even without findings. Deselect it in the
+  workspace `litany` file — `(lint (ignore suspicious-str-formatter))` —
+  where it cannot run.
+- **A failed build no longer stops the run.** litany shows dune's output,
+  judges every unit that still admits, names the rest as not judged,
+  reports `[build-failed]`, and exits 1; project rules do not run. This
+  covers another dune holding the build lock. The message "Lint
+  presupposes a building project" is gone. After `--fix`, a rebuild that
+  fails stops the loop and judges once more (exit 1, was 2).
+- The build's own output is captured and printed only when the build
+  fails.
+- What was not judged is printed after the findings, one
+  `Warning 0 [not-judged]` report per cause — located at the file when the
+  cause is one file, else a count and the first three paths — each with a
+  hint. The summary line says `J of N units judged` and counts what was
+  not judged by cause (`1 not judged (stale 1)`, `2 rules withheld`,
+  `1 rule failure`, `build failed`, `3 skipped in ignored paths`) instead
+  of `N units · K skipped`. The JSON trailer gains `not_judged`,
+  `ignored`, `rules_withheld` and `build_failed`, and a skipped entry under
+  an ignored path carries `"ignored":true`.
+- A store of foreign or unreadable artifacts, an all-skipped roster, and
+  an unadmittable `litany unit` are no longer refusals (exit 2): they are
+  reported by cause and exit 1.
+- `--list-units` and `litany units` print `build: failed` after a failed
+  build, say `roster: incomplete (N entries skipped; …)` instead of
+  `complete` when entries were skipped, and exit 1 in both cases.
 
 ### New rules (stable)
 
@@ -76,6 +118,14 @@
 
 ### Fixes
 
+- Report bytes no longer depend on `-j` or the cache: a message naming a
+  keyword-named value prints `Stdlib.\#mod` at every worker count, warm
+  or cold (the compiler's lexer tables are initialised at start; they
+  were filled by the first parse in each process).
+- A fix to an `.mli` is verified with the interface parser; it was parsed
+  as an implementation and refused.
+- `litany check --root DIR` admits the same units from any working
+  directory; run from elsewhere it admitted none.
 - A module alias re-exported under the same name inside a submodule
   (`module Sub = struct module S = S end`) sent name resolution into an
   infinite loop, hanging every type-head rule and emptying the report;

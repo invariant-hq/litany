@@ -25,7 +25,7 @@ let check t =
 
 ```
 $ litany check
-27 rules selected · 1 unit · 0 findings · 0 skipped · 1 suppressed
+27 rules selected · 1 of 1 unit judged · 0 findings · 1 suppressed
 ```
 
 ## The audits
