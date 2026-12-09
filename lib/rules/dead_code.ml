@@ -30,11 +30,15 @@ conservative — a live unit keeps every export its own implementation
 references alive, so a value used only by a dead sibling of a live
 unit is a recorded false negative, never a false positive. Unit-level
 references keep the whole referenced unit provisionally live. The rule
-runs only when every roster unit joined — one fact-skip withholds it
-and the summary names the blockers. Workspaces built without
+runs only when every roster unit contributed its facts — one unit
+without facts withholds it, and the summary names the blockers. Workspaces built without
 occurrence recording under-populate unit-level references. No fix:
 deleting reachable-from-nowhere code is a
-judgment about intent.|}
+judgment about intent.
+
+References: the OCaml dead-code analyzers reanalyze and LexiFi's
+dead_code_analyzer report exported values that nothing uses; Error Prone
+`UnusedMethod`; elm-review `NoUnused.Exports`.|}
          (if closed_world then
             " (closed-world here: public exports are candidates)"
           else ""))

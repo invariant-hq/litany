@@ -26,17 +26,17 @@ unit's interface whose same signature level exposes an
 `to_string : t -> string` (shapes checked against that type's own
 identity, never by name alone) and no `pp` (or `pp_<name>`) of type
 `Format.formatter -> t -> unit`, anchored at the implementation's
-matching toplevel type declaration — the emit contract owns findings to
-the editable source, so the `.mli` declaration itself cannot anchor.
+matching toplevel type declaration.
 Units without an interface, abstract types without value evidence,
 manifest and represented types, and printers for other types that
 happen to be named `pp` deliberately do not fire. Recorded false
-negatives: types declared in submodule signatures (the toplevel join
-is what the `type_decl` seam supports today) and interface types
+negatives: types declared in submodule signatures and interface types
 satisfied by an `include` in the implementation. An `equal` that
 exists only to feed a container functor is the accepted Pedantic
 price — `[@litany.expect]` covers it. No fix: naming and placing a
-printer is authorship.|}
+printer is authorship.
+
+References: merlint E415 "Missing pretty printer".|}
     ()
 
 let message =

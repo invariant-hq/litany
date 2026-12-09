@@ -42,7 +42,13 @@ unknown callers on unknown domains. No body-shape analysis. The
 the known benign case and still fires: suppress it with
 `[@litany.allow]` where a sink formatter is deliberate. No fix: the
 print-then-flush pair spans two findings' nodes, and the rewrite to
-`Format.asprintf` is the author's.|}
+`Format.asprintf` is the author's.
+
+References: OCaml 5.5 stdlib, `format.mli:1070` on `str_formatter`:
+"The initial domain's formatter to output to the {!stdbuf} string
+buffer."; `format.mli:1082-1083` on `flush_str_formatter`: "Returns the
+material printed with [str_formatter] of the current domain, flushes the
+formatter and resets the corresponding buffer."|}
     ~kind_gated:true ()
 
 let message =

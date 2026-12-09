@@ -28,7 +28,12 @@ type is a bare type variable. Concrete result types are warning 10's
 (the compiler already spoke — litany says nothing), `ignore (…)` is
 the sanctioned discard, effectful pops (`Queue.pop`, `Stack.pop`) are
 deliberate drops outside the set, and rebound or shadowed names never
-match. No fix: the remedy is deciding what to do with the value.|}
+match. No fix: the remedy is deciding what to do with the value.
+
+References: OCaml 5.5 `utils/warnings.ml:267-268`, warning 10:
+"Expression on the left-hand side of a sequence that doesn't have type
+"unit" (and that is not a function, see warning number 5)." Clippy
+`no_effect` is the Rust counterpart of warning 10.|}
     ()
 
 (* The enumerated pure projections, arity-exact, paired with the display

@@ -29,9 +29,14 @@ method sends, and statement spines stay clean — the compiler owns them —
 as do constraint-annotated arguments (`ignore (f : _ -> _)`, warning 5's
 documented escape and this rule's accepted discard idiom), shadowed
 `ignore`, non-arrows, and abbreviation heads (`type cb = unit -> unit`).
-A literal closure fires — the pinned decision. No fix: the remedy is
+A literal closure fires. No fix: the remedy is
 supplying the missing arguments, or the typed discard
-`let (_ : _ -> _) = e` when the discard is deliberate.|}
+`let (_ : _ -> _) = e` when the discard is deliberate.
+
+References: OCaml 5.5 `utils/warnings.ml:245-246`, warning 5:
+"Partially applied function: expression whose result has function type
+and is ignored." FSharpLint `FavourTypedIgnore` (off by default) is the
+nearest counterpart in another linter.|}
     ()
 
 let ignored = Pat.(apply (ident "Stdlib.ignore") (__ ^:: nil))

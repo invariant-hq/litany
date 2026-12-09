@@ -34,14 +34,16 @@ variables, abbreviations, user-defined types — deliberately do not fire,
 and neither do shadowed operators or partial applications. Physical
 identity can be intentional, so there is no automatic fix.
 
-Nursery: after the narrowing to immutable heads, two findings remained
-in 656 units of three projects (2026-12), both deliberate identity tests
-on strings (a snapshot comparison, a cache check); none actionable.
+Nursery: two findings in 656 units of three projects (2026-12), both
+deliberate identity tests on strings (a snapshot comparison, a cache
+check); none actionable.
 
-Reference: OCaml 5.5 stdlib, `repr.mli:23-28`: on mutable types
+References: OCaml 5.5 stdlib, `repr.mli:23-28`: on mutable types
 `phys_equal e1 e2` "is true if and only if physical modification of [e1]
 also affects [e2]. On non-mutable types, the behavior of [phys_equal] is
-implementation-dependent".|}
+implementation-dependent". Error Prone's `ReferenceEquality`,
+`BoxedPrimitiveEquality` and `OptionalEquality` report the Java
+equivalent.|}
     ()
 
 let positive = Pat.idents ("Stdlib.(==)" :: Stdlib_repr.phys_equal)

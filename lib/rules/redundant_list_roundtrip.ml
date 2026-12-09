@@ -23,7 +23,9 @@ Shadowed or let-rebound names, sequence work between the conversions,
 the reverse `to_seq (of_seq s)` direction, and other `of_seq` targets
 (`Array.of_seq`) deliberately do not fire. No fix: `List.of_seq`
 allocates a fresh list, so removing the roundtrip changes physical
-identity.|}
+identity.
+
+References: Ruff `PERF101` (unnecessary-list-cast).|}
     ()
 
 let roundtrip =

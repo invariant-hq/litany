@@ -23,9 +23,7 @@ arguments — at any saturation, the partially applied `fold ( ^ )` and
 `fold ( ^ ) ""` and the fully saturated three-argument call alike. A
 rebound `(^)`, the eta-expanded `fun acc s -> acc ^ s`, labeled folds
 (`ListLabels.fold_left ~f:( ^ )`), other operators, and Buffer
-accumulation deliberately do not fire. The `String.concat ""` rewrite
-of the saturated form lands with a later release; no automatic fix
-until then — the promise flips to `Sometimes` with it.
+accumulation deliberately do not fire. No fix.
 
 A loop that concatenates onto a mutable accumulator is the same fold
 spelled imperatively, and copies the same way:
@@ -42,7 +40,12 @@ passed to an iterator (the `iter`/`iteri` of `List`, `Array`, `Seq`,
 `quadratic-string-concat-chain` cannot see, since each iteration
 concatenates only once. The same assignment outside any loop, the
 accumulator on the right (`s := x ^ !s`), different places on the two
-sides, and a rebound `(^)` deliberately do not fire. No fix.|}
+sides, and a rebound `(^)` deliberately do not fire. No fix.
+
+References: OCaml 5.5 `buffer.mli:19-21`: "It provides accumulative
+concatenation of strings in linear time (instead of quadratic time
+when strings are concatenated pairwise)." zanuda `string_concat_fold`
+is the same check.|}
     ()
 
 let folds =

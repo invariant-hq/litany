@@ -31,7 +31,11 @@ Fires at every identifier expression whose resolved identity is
 alike, at the identifier itself. Shadowed same-spelling definitions, later
 uses of a value bound to `Obj.magic` (the binding's right-hand side already
 fired), other `Obj` members, and unresolved identities deliberately do not
-fire. There is no automatic fix.|}
+fire. There is no automatic fix.
+
+References: OCaml 5.5 stdlib, `obj.mli:16-18`: "Operations on internal
+representations of values. Not for the casual user." go vet `unsafeptr`
+is the nearest counterpart in another linter.|}
     ()
 
 let magic = Pat.ident "Stdlib.Obj.magic"

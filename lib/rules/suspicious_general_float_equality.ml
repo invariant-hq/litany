@@ -28,7 +28,11 @@ bit-exact equality writes `Float.equal x y` — a distinct declaration
 this rule never matches — or carries `[@litany.allow
 "suspicious-general-float-equality: exact comparison intended"]` where
 the operator form must stay. No fix: a margin-of-error rewrite is
-domain-specific.|}
+domain-specific.
+
+References: Clippy `float_cmp`, moved from correctness to pedantic in
+1.57: "It is not actually clearly wrong, as there are many
+instances where direct float comparison is actually desirable."|}
     ()
 
 let message =

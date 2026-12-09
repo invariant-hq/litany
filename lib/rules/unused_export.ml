@@ -23,20 +23,24 @@ users are themselves alive (that judgment is `dead-code`'s).
 
 Roots are never candidates: exports of public (or unknown-visibility)
 libraries — external consumers exist outside every universe litany can
-enumerate%s — and declarations annotated `[@litany.root "reason"]`.
+enumerate%s — and declarations annotated with the item attribute
+`[@@litany.root "reason"]`.
 Executables and tests have no interface surface, so their values are
 never candidates (`dead-code` covers them). Value declarations only:
-types and modules have no always-on cross-unit use signal, so 1.0
+types and modules have no always-on cross-unit use signal, so the rule
 stays silent on them rather than guess.
 A unit-level reference (a use the compiler recorded against the unit
 without pinning a declaration) conservatively shields every export of
-the referenced unit. Cross-module honesty: the rule runs only when
-every roster unit joined — one fact-skip withholds it, and the summary
+the referenced unit. The rule runs only when every unit of the roster
+could be read: if one was skipped, the rule is withheld and the summary
 names the blockers. Workspaces built without occurrence recording
 under-populate unit-level references; module-alias-only and
-functor-argument uses can then be missed in the shielding direction —
-a recorded nursery caveat. No fix: deleting an
-export is an interface decision.|}
+functor-argument uses can then be missed in the shielding direction.
+No fix: deleting an export is an interface decision.
+
+References: elm-review `NoUnused.Exports`, reanalyze and LexiFi's
+dead_code_analyzer report unused exports; Error Prone `UnusedMethod` is
+the Java counterpart.|}
          (if closed_world then
             " (this catalog was configured closed-world: public exports are \
              candidates)"

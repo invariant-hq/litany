@@ -39,7 +39,13 @@ function as a clock seam, passing a timestamp as data, scaling with
 `*.`, monotonic counter subtraction, and `Sys.time` (process CPU time,
 monotone) deliberately do not fire. A wall-clock read that flows
 through a `let` binding before the arithmetic is a recorded false
-negative.|}
+negative.
+
+References: OCaml 5.5 `unix.mli:1254-1255` on `Unix.time`: "Return the
+current time since 00:00:00 GMT, Jan. 1, 1970, in seconds." (and
+`:1258`, `gettimeofday` is the "Same as {!time}"); `sys.mli:109-110` on
+`Sys.time`: "Return the processor time, in seconds, used by the program
+since the beginning of execution."|}
     ()
 
 let message =

@@ -26,10 +26,14 @@ another type deliberately do not fire. The fix drops the constant: the
 comparison becomes the operand itself (`x = true` → `x`, safe) or its
 negation (`x = false` → `not x`, `x <> true` → `not x`) — the negation
 writes `not`, safe where `not` at the comparison resolves to
-`Stdlib.not` (`Unit.resolves`); a fix-site scope shadowing `not` would
-change the value, so there that cell's fix is unsafe, applied only
-under `--fix --unsafe`. Either fix ships only when the operand's source
-slices cleanly (`Unit.splice`) and no comment would be deleted.|}
+`Stdlib.not`; a fix-site scope shadowing `not` would change the value,
+so there that cell's fix is unsafe, applied only under
+`--fix --unsafe`. Either fix ships only when the operand's source
+slices cleanly and no comment would be deleted.
+
+References: Clippy `bool_comparison`; staticcheck `S1002`;
+typescript-eslint `no-unnecessary-boolean-literal-compare`; camelot
+`EqBool`.|}
     ()
 
 let eq = Pat.(apply (ident "Stdlib.(=)") (__ ^:: __ ^:: nil))

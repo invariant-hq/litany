@@ -26,8 +26,11 @@ shadowed or rebound
 `not`, `lnot` (integer complement), and functions that merely rhyme
 deliberately do not fire. The fix replaces the whole application with
 the operand, parenthesized unless atomic; it ships only when the
-operand's source slices cleanly (`Unit.splice`) and no comment sits
-between the negations.|}
+operand's source slices cleanly and no comment sits between the
+negations.
+
+References: staticcheck `SA4013`; Ruff `SIM208`; ESLint
+`no-extra-boolean-cast`; Credo `DoubleBooleanNegation` (opt-in).|}
     ()
 
 let message = "double negation is redundant"

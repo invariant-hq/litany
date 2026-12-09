@@ -27,18 +27,21 @@ there the `let` form merely relocates the partiality, which is warning
 `exception` arms, effect-handler matches, and the `function (a, b) ->`
 spelling (`needless-fun-match`'s territory) do not fire. Alias
 components (`(x, _) as whole`) and constraint components
-(`((a : int), b)`) refuse conservatively in this version — recorded
-false negatives: the vocabulary has no view into an alias's
-sub-pattern yet. The fix rewrites `match ... with pat -> body` to
+(`((a : int), b)`) refuse conservatively — recorded false negatives.
+The fix rewrites `match ... with pat -> body` to
 `let pat = scrutinee in body` when the unit is not preprocessed and
 the keyword gaps normalize to exactly `match`, `with` (or `with |`),
 and `->` — a comment in any gap refuses the fix, never the finding.
-The pattern is spliced verbatim; the scrutinee through `Unit.splice`.
-Purely stylistic; some houses prefer `match` even here for uniformity
-with sibling arms — Style/off is the posture. `fun x -> match x with
+The pattern is copied verbatim, the scrutinee parenthesized unless
+atomic. Purely stylistic; some houses prefer `match` even here for
+uniformity with sibling arms — Style/off is the posture. `fun x -> match x with
 (a, b) -> e` co-fires with `needless-fun-match` at distinct anchors
-with converging remedies — both claims true; apply either fix and the
-other finding clears.|}
+with converging remedies — both claims true; applying this rule's fix,
+or rewriting to `function` by hand, clears the other finding.
+
+References: Clippy `match_single_binding` and
+`infallible_destructuring_match`; zanuda `tuple_matching`; camelot
+`MatchTuple`.|}
     ()
 
 let message = "this match has one irrefutable case; bind it with let"

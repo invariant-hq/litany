@@ -29,7 +29,13 @@ not fire, and `L.map` vs `List.map` — same resolution, different
 spelling — is a deliberate false negative. Identical slices
 imply identical effects, so no purity analysis is needed. No fix:
 collapsing to one branch would bless the suspected copy-paste bug — the
-author must decide which branch was meant to differ.|}
+author must decide which branch was meant to differ.
+
+References: the same check is Clippy `if_same_then_else`, Error Prone
+`DuplicateBranches`, Ruff SIM114 and RUF034, and Scapegoat
+`RepeatedIfElseBody`. elm-review-simplify narrowed its collapse of a
+`case` with identical arms because it removed "the compiler helping you
+out when you change the type"; this rule likewise stays with `if`.|}
     ()
 
 let message =

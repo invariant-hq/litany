@@ -37,7 +37,12 @@ different declaration; a shadowing local `exit` resolves to a local
 declaration — none fire. A library's deliberate `fatal`/`usage` helper
 is what `[@litany.allow "suspicious-exit-in-library: ..."]` with a
 reason documents. No fix: the replacement error path is a design
-decision.|}
+decision.
+
+References: OCaml 5.5 `stdlib.mli:1332-1334`, on `exit`: "All open
+output channels are flushed with [flush_all]. The callbacks registered
+with {!Domain.at_exit} are called followed by those registered with
+{!Stdlib.at_exit}." Clippy `exit` (restriction).|}
     ~kind_gated:true ()
 
 let exit_ident = Pat.(ident "Stdlib.exit")

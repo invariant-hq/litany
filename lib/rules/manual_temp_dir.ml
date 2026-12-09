@@ -16,11 +16,8 @@ name as a directory forfeits it: between the remove and the mkdir any
 other process can claim the now-predictable path in a shared temp
 directory, making the mkdir fail — or succeed inside an
 attacker-provided symlinked parent where the temp directory is shared.
-`Filename.temp_dir` (stdlib since 5.1, always inside the support
-window) is the atomic, dedicated form; its contract
-(`filename.mli`, `temp_dir`): "The directory is guaranteed to be
-different from any other directory that existed when [temp_dir] was
-called."
+`Filename.temp_dir` (stdlib since OCaml 5.1) is the atomic, dedicated
+form.
 
     (* bad *)  let d = Filename.temp_file p "" in
                Sys.remove d; Sys.mkdir d 0o700; ...
@@ -29,8 +26,8 @@ called."
 Fires on the three-step sequence: a binding of a `Filename.temp_file`
 application (the omitted `?temp_dir` is tolerated) whose body removes
 the bound path (`Sys.remove` or `Unix.unlink`) and then — directly, or
-after one intervening statement in this version's window — re-creates
-it with `Unix.mkdir` or `Sys.mkdir`. Path identity is the bound
+after one intervening statement — re-creates it with `Unix.mkdir` or
+`Sys.mkdir`. Path identity is the bound
 declaration's, never spelling: removing or making some other path
 never counts. Anchored at the `temp_file` application. The fix
 rewrites the direct shape to `Filename.temp_dir`, dropping the remove
@@ -41,8 +38,16 @@ is an integer literal (carried as `~perms:` unless it is `0o700`,
 `temp_dir`'s default), the mkdir is followed by further statements
 (so the binding still binds a path the rest uses), and no comment sits
 in the deleted region. Any refused gate refuses the fix, never the
-finding. The sequence split across helper functions is a documented
-false negative.|}
+finding. The fix writes `Filename.temp_dir`, which does not exist before
+OCaml 5.1, so it breaks the build of a project that still supports
+OCaml 5.0. The sequence split across helper functions is a documented false
+negative.
+
+References: OCaml 5.5 stdlib, `filename.mli:171-173`, on `temp_dir`: "The
+directory is guaranteed to be different from any other directory that
+existed when [temp_dir] was called."; `filename.mli:136-138`, on
+`temp_file`: "The file is guaranteed to be different from any other file
+that existed when [temp_file] was called."|}
     ()
 
 let message =

@@ -31,7 +31,7 @@ abbreviation, and the `compare` inside `List.mem`, `List.assoc` and kin
 compared) deliberately do not fire. No fix: a meaningful comparison needs
 domain-specific intent.
 
-Reference: OCaml 5.5 stdlib, `repr.mli:38`: "Equality between functional
+References: OCaml 5.5 stdlib, `repr.mli:38`: "Equality between functional
 values raises [Invalid_argument]."|}
     ()
 

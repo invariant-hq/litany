@@ -29,18 +29,19 @@ partition, no co-fire), and whose `Error` case is the payload rebuild
 must agree on both sides: a coerced rebuild
 (`Error (e :> wider)`) widens where `Result.bind` would not typecheck
 and is refused. The alias spelling `Error _ as e -> e` is a recorded
-false negative until a pattern-alias view lands. Guards, exception
+false negative. Guards, exception
 arms, deeper payload patterns, transformed or dropped errors, `Error`
 right-hand sides that are not `Error` constructions, and user variants
 spelling `Ok`/`Error` deliberately do not fire. One definition site is
-exempt — the self-definition gate: a module named `Result` defining the
-like-named `bind` from this match (stdppx's shape; its `Result.bind`
-is this match) must not be told to use `Result.bind`. The gate accepts
-the match that is the eventual function body of a value binding named
+exempt: a module named `Result` defining its own `bind` from this match
+must not be told to use `Result.bind`. The exemption covers the match that is the eventual function body of a value binding named
 `bind` inside a module binding named `Result`, or at the root of a
 unit itself named `Result`; every other definition, `( let* )`
 included, keeps firing. No fix: the rewrite restructures the `Ok` arm
-into a lambda — the message shows the form.|}
+into a lambda — the message shows the form.
+
+References: OCaml 5.5 stdlib, `result.mli:60`: "[bind r f] is [f v] if [r]
+is [Ok v] and [r] if [r] is [Error _]." Clippy `question_mark`.|}
     ()
 
 let message =

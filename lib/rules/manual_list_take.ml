@@ -20,11 +20,8 @@ directions: a lower bound (`i >= n`) is `List.drop n l`.
     (* bad *)  List.filteri (fun i _ -> i < n) l
     (* good *) List.take n l
 
-The stdlib reference (`list.mli`, `@since 5.3`): "`take n l` returns the
-prefix of `l` of length `n`, or a copy of `l` if `n > length l`. This is
-the empty list if `n` is negative." and "`drop n l` returns the suffix of
-`l` after `n` elements, or `[]` if `n > length l`. This is `l` if `n` is
-negative." — the values `filteri` computes for every `n`.
+`List.take` and `List.drop` (since OCaml 5.3) return the values
+`filteri` computes for every `n`, a negative one included.
 
 Fires on `List.filteri` (resolved to `Stdlib.List.filteri`), applied to its
 list or partially (`l |> List.filteri …`), whose function is a literal
@@ -39,18 +36,23 @@ and `ListLabels.filteri` deliberately do not fire.
 
 The fix rewrites to `List.take n l` or `List.drop n l`. It writes
 `List.take`/`List.drop` (and `+` for a non-literal bound in the `<=`/`>`
-cells), so it ships only where those resolve to `Stdlib` at the call
-(`Unit.resolves`), the bound and list slice cleanly, and no comment is
-deleted. It is safe when the bound is a literal, or an effect-free
+cells), so it ships only where those resolve to `Stdlib` at the call,
+the bound and list slice cleanly, and no comment is deleted. It is safe when the bound is a literal, or an effect-free
 expression (identifiers, immutable fields, `+`, `-`, `*`, `min`, `max`,
 `List.length`, `String.length`, `Array.length`) — `filteri` evaluated the
 bound once per element, `take` evaluates it once, before the list. It is
 unsafe when the bound is any other expression, and in the `<=`/`>` cells
 when the bound is not a literal (`n + 1` wraps at `max_int`). On OCaml 5.3
-only, `List.take`/`List.drop` raise `Invalid_argument` on a negative count
-("In version 5.3 only, this function raises `Invalid_argument` for negative
-`n` values"), so there the fix is safe only when the count is a
-non-negative literal.|}
+only, `List.take`/`List.drop` raise `Invalid_argument` on a negative count,
+so there the fix is safe only when the count is a non-negative literal.
+
+References: OCaml 5.5 stdlib, `list.mli:379-381`: "[take n l] returns the
+prefix of [l] of length [n], or a copy of [l] if [n > length l]. This is
+the empty list if [n] is negative."; `list.mli:390-391`: "[drop n l]
+returns the suffix of [l] after [n] elements, or [[]] if [n > length l].
+This is [l] if [n] is negative."; `list.mli:383-384`: "In version 5.3
+only, this function raises [Invalid_argument] for negative [n]
+values."|}
     ()
 
 let filteri = Pat.(apply (ident "Stdlib.List.filteri") __)

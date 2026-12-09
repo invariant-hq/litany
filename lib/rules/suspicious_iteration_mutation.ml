@@ -36,9 +36,7 @@ consequence:
   one call; it does not claim a failure.
 
 Only the `Dynarray` cell is certain to fail, hence `suspicious-` and not
-`invalid-`. Error Prone's `ModifyCollectionInEnhancedForLoop` (warning)
-is the Java counterpart; Ruff keeps an untyped version (B909) in
-preview. This one is typed and same-collection only.
+`invalid-`. The check is typed and same-collection only.
 
 Fires on an application of `Hashtbl.iter` or `Hashtbl.fold` (the
 `Stdlib.Hashtbl` declarations, and the `iter`/`fold` of any
@@ -66,7 +64,14 @@ not run by the traversal; a callback that is not a literal `fun`
 (a named function, a partial application); subjects that are
 applications or dereferences (`Hashtbl.iter f (get ())`, `!r`); labeled
 applications (`Dynarray.blit`) and `Hashtbl.filter_map_inplace` itself,
-which is the remedy. No fix: the remedy restructures the callback.|}
+which is the remedy. No fix: the remedy restructures the callback.
+
+References: OCaml 5.5 stdlib, `hashtbl.mli:183-184` (`iter`; the same
+sentence at `:217-218` for `fold`) and `dynarray.mli:245-248`, both
+quoted above. Error Prone `ModifyCollectionInEnhancedForLoop` (warning)
+is the Java counterpart. Ruff keeps its untyped versions (B909,
+PLE4703) in preview: without types it cannot tell what is being
+mutated.|}
     ()
 
 type cell = Visited_key | Other_binding | Length_change

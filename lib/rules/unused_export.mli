@@ -11,7 +11,7 @@
     {e other} unit's item-level references and whose owner no other unit
     references at unit level. Deliberately non-transitive — whether the users
     are themselves alive is [dead-code]'s judgment. Public-library exports and
-    [[\@litany.root]]-annotated declarations are roots, never candidates;
+    [[\@\@litany.root]]-annotated declarations are roots, never candidates;
     [closed-world] in the config drops the public-export default; executables
     and tests have no interface surface and contribute no candidates. Value
     declarations only, per the recorded 1.0 scope. Withheld (with the blockers

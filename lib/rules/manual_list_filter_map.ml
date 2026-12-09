@@ -35,7 +35,11 @@ otherwise. Else-branches that are not the bare recursion (take-while
 shapes), match-form kept heads other than the bound option payload,
 guards, user-defined constructors, and same-named outer functions
 deliberately do not fire. No fix: the rewrite restructures the whole
-binding.|}
+binding.
+
+References: OCaml 5.5 stdlib, `list.mli:201-203`: "[filter_map f l]
+applies [f] to every element of [l], filters out the [None] elements and
+returns the list of the arguments of the [Some] elements."|}
     ()
 
 let filter_message = "manual list recursion re-implements List.filter"

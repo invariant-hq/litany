@@ -38,7 +38,16 @@ not fire. An instance behind an inline signature ascription (its `t` is
 a fresh type) and tuple components are recorded false negatives. No fix:
 the remedy is the module's own `equal`/`compare` (`Seq.equal`,
 `Buffer.contents`, `Dynarray.equal`) or a key redesign the author must
-choose.|}
+choose.
+
+References: OCaml 5.5 stdlib, `seq.mli:90`
+(`type 'a t = unit -> 'a node`) and `repr.mli:38`: "Equality between
+functional values raises [Invalid_argument]." Yaron Minsky, "The perils of polymorphic compare":
+"The fact that it ignores the type system means it crosses all
+abstraction boundaries."
+(https://blog.janestreet.com/the-perils-of-polymorphic-compare/).
+Error Prone `Incomparable` and `UndefinedEquals` report the Java
+equivalent.|}
     ()
 
 (* What an operand's type proves: an opaque representation, or a closure

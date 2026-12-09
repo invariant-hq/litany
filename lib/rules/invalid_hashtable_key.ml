@@ -31,7 +31,14 @@ abbreviations (`type callback = int -> int`) stay clean, as do shadowed
 whose operations carry the functor's own identities and whose custom
 hash is exactly the remedy. `Hashtbl.add`, `hash`, `seeded_hash`, and
 `hash_param` deliberately do not fire: they never compare keys. No fix:
-choosing a hashable key needs domain intent.|}
+choosing a hashable key needs domain intent.
+
+References: OCaml 5.5 stdlib, `hashtbl.mli:37-39`, on the polymorphic
+table: "It uses the polymorphic {!hash} function defined in the OCaml
+runtime (at the time of writing, it's SipHash), as well as the
+polymorphic equality [(=)]."; `repr.mli:38`: "Equality between
+functional values raises [Invalid_argument]." Error Prone
+`DiscouragedHashKey`.|}
     ()
 
 (* Tuple components still await a version-stable Ttuple seam — a

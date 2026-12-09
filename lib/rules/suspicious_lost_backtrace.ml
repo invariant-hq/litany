@@ -40,7 +40,16 @@ them propagates instead of rewriting the buffer and returning.
 `close_out_noerr` and `close_in_noerr` are not on that list: each is
 `try … with _ -> ()` around the close, exactly the hidden caught raise
 this rule is about. No fix: the rewrite introduces a binding and
-reorders the handler.|}
+reorders the handler.
+
+References: OCaml 5.5 stdlib, `printexc.mli:57-60`: "If the call is
+after some exception-catching code (before in the handler, or in a
+when-guard during the matching of the exception handler), the backtrace
+may correspond to a later exception than the handled one." The two
+`_noerr` closes are at `stdlib.ml:393-395` and `:480`. Counterparts:
+FSharpLint FL0073 (on by default; "it loses valuable stacktrace
+information from the original exception") and Credo
+`RaiseInsideRescue` (on by default).|}
     ()
 
 let message =

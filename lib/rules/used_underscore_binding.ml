@@ -34,9 +34,17 @@ ending in a double underscore, digits, and a final underscore —
 jane-street ppx internals, `_of_a__001_`). Both are bound-and-used by
 generated code as a calling convention, not a lie the author told; in
 field review they were 99.9% of the rule's volume. Committed generated
-sources carry them verbatim, so the name gate applies everywhere; the
-generated-unit gate rides separately. Renaming is a
-refactor, not a mechanical edit, so there is no fix.|}
+sources carry them verbatim, so the name gate applies everywhere.
+Renaming is a refactor, not a mechanical edit, so there is no fix.
+
+References: OCaml 5.5 `utils/warnings.ml:335-337`, warning 26 covers an
+unused variable that "doesn't start with an underscore ("_")
+character". Clippy `used_underscore_binding`; FSharpLint FL0082 (on by
+default): "this fact is not enforced by the F# compiler, because the
+addition of an underscore prefix is just a convention (so this is where
+this rule comes in to help)"; Elvis `no_used_ignored_variables`: it
+"contradicts their intended purpose and misleads both the compiler and
+human readers".|}
     ()
 
 let declares_unused name =

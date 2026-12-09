@@ -32,28 +32,26 @@ leaves the ladder standing. Two-literal branches are redundant-if-bool's,
 and integer 0/1 branches and user-defined `True`/`False` constructors
 deliberately do not fire.
 
-This family was redundant-if-bool's until field evidence split it
-out: a shape census over real code measured 296 of its 342 sightings
-as scanning-loop ladders —
+The ladder and control-flow exclusions exist because, in real code, 296
+of 342 sightings of the wider shape were scanning-loop ladders —
 `if i = len then true else if … then false else aux (i + 1)` — where
 the operator rewrite is a side-grade that folds match-, let-, and
-multi-line arms into `||`/`&&` operands, and a fix trial produced
-exactly those regressions on real code; the ladder and control-flow
-exclusions above retire that population. A house-idiom claim, off by
-default and opt-in, is what Style means; the unambiguous two-literal
-shapes stayed behind under the old name. The fix performs the table's rewrite
-from the condition's and surviving branch's source slices
-(`Unit.splice`), parenthesizing non-atomic operands; every cell splices
-`not`, `&&`, or `||` — spellings that resolve in the fix site's scope,
-which the rule never checked — so all fixes are unsafe, applied only
-under `--fix --unsafe`. The replacement is an infix expression, and an
+multi-line arms into `||`/`&&` operands. Style, off by default: this is
+a house idiom, not a defect. The fix performs the table's rewrite from
+the condition's and surviving branch's source, parenthesizing
+non-atomic operands; every cell writes `not`, `&&`, or `||` — spellings
+that resolve in the fix site's scope, which the rule never checked — so
+all fixes are unsafe, applied only under `--fix --unsafe`. The replacement is an infix expression, and an
 `if` may legally sit unparenthesized as the right operand of an infix
 operator (`a && if c then true else e`), where the bare rewrite would
 re-associate — `a && c || e` is `(a && c) || e`, a silent behavior
 change; when the `if` is an application's trailing operand the fix
 parenthesizes the rewrite (`a && (c || e)`), and an `if` already
-parenthesized keeps its pair through `Unit.delimited`. A standalone
-`if`, or one that is a `let` body, takes the bare rewrite.|}
+parenthesized keeps its parentheses. A standalone `if`, or one that is a
+`let` body, takes the bare rewrite.
+
+References: Clippy `ifs_as_logical_ops`; camelot `IfToOr`, `IfToAnd`,
+`IfToAndInv`, `IfToOrInv`; zanuda `if_bool`.|}
     ()
 
 let with_else = Pat.(if_ __ __ (some __))

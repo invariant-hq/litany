@@ -20,7 +20,7 @@ base itself.
 
 Fires once per extension-less record expression in which some identifier
 base has at least two fields copied verbatim — `l = b.l`, same label by
-declaration identity: equal name and `Path.same` record head, so the
+declaration identity: equal name and the same record type, so the
 base necessarily has the constructed type and a cross-type rewrite —
 suggesting `{ b with … }` against a different record type — is
 structurally impossible. Fields copied from a different base, and
@@ -42,7 +42,10 @@ the message shows the target form. Fields arrive in the record type's
 declaration order (the typedtree does not record source order), so
 multi-override messages list overrides in declaration order — a
 cosmetic note, not a defect. Same-typed serialization boilerplate that
-copies deliberately for explicitness is what Style/off respects.|}
+copies deliberately for explicitness is what Style/off respects.
+
+References: staticcheck S1016 (manually copied struct fields); zanuda
+`record_punning`, whose text describes `{ r with … }`.|}
     ()
 
 (* A record literal with no [with] extension — an expression already

@@ -22,13 +22,18 @@ markdown doc — the same source odoc renders on the docs site.
   `>= 0`), and non-literal operands deliberately do not fire. The fix
   (`compare with []`) rewrites to `xs = []` or `xs <> []`, preserving the
   relation's polarity; it ships only when the operand's source slices
-  cleanly (`Unit.splice`) and deletes no comment. It is safe where the
-  operator it writes resolves to its `Stdlib` declaration at this spot:
-  always in the cells whose matched operator is the written one (`= 0`
-  and `<> 0`, either operand order), and in the other cells when `=` or
-  `<>` there resolves to `Stdlib` (`Unit.resolves`). Under a fix-site
-  scope shadowing the written operator the rewrite would change the
-  value, so that fix is unsafe, applied only under `--fix --unsafe`.
+  cleanly and deletes no comment. It is safe where the operator it writes
+  resolves to its `Stdlib` declaration at this spot: always in the cells
+  whose matched operator is the written one (`= 0` and `<> 0`, either
+  operand order), and in the other cells when `=` or `<>` there resolves
+  to `Stdlib`. Under a fix-site scope shadowing the written operator the
+  rewrite would change the value, so that fix is unsafe, applied only
+  under `--fix --unsafe`.
+  
+  References: semgrep-rules `ocamllint-length-list-zero`: "You probably
+  want $X = [], which is faster."; zanuda `list_length_comparisons`;
+  Clippy `len_zero`; Credo `ExpensiveEmptyEnumCheck`; Scapegoat
+  `AvoidSizeEqualsZero`.
 
 An unknown name is a refusal with a suggestion, never a silent nothing:
 

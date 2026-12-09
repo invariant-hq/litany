@@ -27,7 +27,9 @@ operators, `String.concat`, and `Bytes.cat` deliberately do not fire.
 The fix replaces the whole application with the other operand: safe for
 `[] @ l` (result, effects, and physical identity all preserved), unsafe
 for the other three legs — they remove a copy, and legacy code copies
-strings via `s ^ ""` deliberately.|}
+strings via `s ^ ""` deliberately.
+
+References: staticcheck SA4021; go vet `appends`; Clippy `identity_op`.|}
     ()
 
 let list_message = "appending the empty list is redundant"

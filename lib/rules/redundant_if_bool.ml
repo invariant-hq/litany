@@ -21,21 +21,21 @@ true` is `not c`. Both rewrites preserve evaluation order and effects.
 Fires when the condition is not itself a boolean literal (that is
 suspicious-literal-condition's finding) and both branches are boolean
 literals — differing ones, by predefined-constructor identity. Equal
-literals (`then true else true`) are a degenerate shape left to a
-future same-arms analysis, and integer 0/1 branches and user-defined
-`True`/`False` constructors deliberately do not fire. The
-one-literal family (`then true else e` ≡ `c || e`, and kin) lived here
-until field evidence split it out: a shape census over real code
-measured 296 of 342 sightings as
-scanning-loop ladders where the operator rewrite is a side-grade, so
-that family is `manual-boolean-operator` — Style, opt-in — while
-the unambiguous two-literal shapes keep this name. The fix performs
-the rewrite from the condition's source slice (`Unit.splice`),
+literals (`then true else true`) are suspicious-if-same-branches'
+finding, and integer 0/1 branches and user-defined `True`/`False`
+constructors deliberately do not fire. The one-literal family
+(`then true else e` ≡ `c || e`, and kin) is `manual-boolean-operator`
+— Style, opt-in: in real code 296 of 342 sightings of it were
+scanning-loop ladders where the operator rewrite is a side-grade. The
+fix performs the rewrite from the condition's source slice,
 parenthesizing a non-atomic slice; preprocessed units ship without
 one, and so does an `if` with a comment outside its condition, which
 the rewrite would delete. The negation cell writes `not`: its fix is
 safe where `not` at the `if` resolves to `Stdlib.not`, and unsafe —
-applied only under `--fix --unsafe` — where a local `not` shadows it.|}
+applied only under `--fix --unsafe` — where a local `not` shadows it.
+
+References: Clippy `needless_bool`; staticcheck `S1008`; Ruff `SIM103`,
+`SIM210`, `SIM211`; zanuda `if_bool`; camelot `IfReturnsLit`.|}
     ()
 
 let with_else = Pat.(if_ __ __ (some __))

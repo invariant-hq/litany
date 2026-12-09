@@ -45,7 +45,13 @@ Deliberately does not fire on:
   (`Failure _`), or-patterns, and wildcard value cases.
 
 No fix: only the author knows which exception was meant. The deliberate
-`with _ -> None` option-izer is one `[@litany.allow]` with its reason.|}
+`with _ -> None` option-izer is one `[@litany.allow]` with its reason.
+
+References: OCaml 5.5 `stdlib.mli:64-66`, on `Invalid_argument`: "As a
+general rule, this exception should not be caught, it denotes a
+programming error and the code should be modified not to trigger it."
+Ruff `BLE001`; Scapegoat `CatchThrowable`; Elvis
+`no_catch_expressions`; merlint E105 "Catch-all exception handler".|}
     ()
 
 let wildcard_message = "wildcard handler swallows every exception"

@@ -40,7 +40,12 @@ identifier itself. `Obj.magic` (its own rule, `unsafe-obj-magic`),
 `Obj.reachable_words`, the tag constants, the `Obj.Extension_constructor`
 and `Obj.Ephemeron` submodules, shadowed same-spelling definitions, and
 unresolved identities deliberately do not fire. There is no automatic
-fix.|}
+fix.
+
+References: OCaml 5.5 stdlib, `obj.mli:16-18`: "Operations on internal
+representations of values. Not for the casual user."; `obj.mli:43-45`,
+when using flambda: "[set_field] MUST NOT be called on immutable
+blocks."|}
     ()
 
 let members =

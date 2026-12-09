@@ -21,15 +21,6 @@ them.
     (* bad *)  really_input_string ic (in_channel_length ic)
     (* good *) In_channel.input_all ic
 
-The stdlib reference (`stdlib.mli`, `in_channel_length`): "Return the size
-(number of characters) of the regular file on which the given channel is
-opened. If the channel is opened on a file that is not a regular file, the
-result is meaningless. The returned size does not take into account the
-end-of-line translations that can be performed when reading from a channel
-opened in text mode." (`in_channel.mli` says the same of
-`In_channel.length`.) `In_channel.input_all` (`@since 4.14`): "reads all
-remaining data from `ic`."
-
 Fires on `really_input_string ic (in_channel_length ic)` with the same
 channel variable in both positions (both resolved to `Stdlib`), and on
 `let n = in_channel_length ic in … really_input_string ic n` where the
@@ -44,7 +35,15 @@ The fix rewrites the call to `In_channel.input_all ic` (and deletes the
 `In_channel.input_all` resolves to `Stdlib` at the call and no comment is
 deleted. It is always unsafe: the two forms differ exactly on the inputs
 where the old one failed (a non-regular file, a file that grows or shrinks
-while read, a text-mode translation), so applying it changes behavior there.|}
+while read, a text-mode translation), so applying it changes behavior there.
+
+References: OCaml 5.5 stdlib, `stdlib.mli:1147-1151`, on
+`in_channel_length`: "If the channel is opened on a file that is not a
+regular file, the result is meaningless. The returned size does not take
+into account the end-of-line translations that can be performed when
+reading from a channel opened in text mode." (`in_channel.mli:195-199`
+says the same of `In_channel.length`); `in_channel.mli:112`:
+"[input_all ic] reads all remaining data from [ic]."|}
     ()
 
 let length_of = Pat.(apply (ident "Stdlib.in_channel_length") (var ^:: nil))

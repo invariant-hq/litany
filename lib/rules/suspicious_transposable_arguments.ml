@@ -25,19 +25,21 @@ the implementation. Units without kind metadata degrade to silence;
 labels break adjacency, which is exactly the remedy the rule teaches.
 No fix: labeling is an API change.
 
-Narrowings, each in the false-negative-safe direction: the spine is
-read from the implementation binding's type rather than the interface
-val (there is no signature dispatch kind yet, and findings anchor only
-in the editable source) — the interface type is always at least as
-specific, so an implementation hit implies an interface hit, never the
-reverse; type equality is syntactic (`Path.same` heads with equal
-arguments, or the same type variable) without abbreviation expansion,
-so `t -> string -> t` with `type t = string` stays silent; and for
-mli-backed units the export gate joins the interface's value names at
-the unit's root (module-level linking is nominal by name), so values
-of nested modules are not reported. Variadic-ish combinator
-signatures where order is conventional are the recorded false-positive
-risk and what Pedantic/off absorbs.|}
+Narrowings: the spine is read from the implementation binding's type
+rather than the interface `val`, so an interface that makes the
+parameters distinct abstract types (each `string` underneath) still
+reports, and one that instantiates type variables can have a hit the
+implementation lacks, which stays silent; type equality is syntactic
+(the same type constructor with equal arguments, or the same type
+variable) without abbreviation expansion, so `t -> string -> t` with
+`type t = string` stays silent; and for mli-backed units only values at
+the unit's root are checked, so values of nested modules are not
+reported.
+Variadic-ish combinator signatures where order is conventional are the
+recorded false-positive risk and what Pedantic/off absorbs.
+
+References: Error Prone `ArgumentSelectionDefectChecker` is the nearest
+counterpart.|}
     ~kind_gated:true ()
 
 let message =

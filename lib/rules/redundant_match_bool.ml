@@ -35,8 +35,11 @@ variants, and matches carrying effect handlers deliberately do not
 fire. The fix rewrites the match form to `if`/`else` (the `function`
 form has no scrutinee to build the condition from and ships none); it
 applies only when the scrutinee's and both arms' source slices cleanly
-(`Unit.splice`) and no comment sits outside them, where the rewrite
-would delete it.|}
+and no comment sits outside them, where the rewrite would delete it.
+
+References: Clippy `match_bool` (pedantic), zanuda `match_bool`, and
+camelot `MatchBool` report every two-case boolean match; this rule
+reports only the cascade positions.|}
     ()
 
 let message = "two-case match on a boolean is an if-then-else in longhand"

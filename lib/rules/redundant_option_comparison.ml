@@ -46,9 +46,9 @@ one such comparison reports it as the standalone form does; a
 comparison below anything other than a chain connective (an argument, a
 `not`) keeps its own finding, and a rebound connective is no chain at
 all. In preprocessed units the collapse is off and every comparison
-reports individually: a rewriter-manufactured chain could anchor the
-collapsed finding at a ghost location the emit contract drops,
-silencing members that are real.|}
+reports individually.
+
+References: Clippy `partialeq_to_none`.|}
     ()
 
 let eq = Pat.(apply (ident "Stdlib.(=)") (__ ^:: __ ^:: nil))

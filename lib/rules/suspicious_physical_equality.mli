@@ -3,13 +3,15 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-(** Physical comparisons whose operands are proved non-immediate.
+(** Physical comparisons whose operands are proved immutable and boxed.
 
-    Reports two-argument applications of [Stdlib.(==)] and [Stdlib.(!=)] when at
-    least one operand's type is proved non-immediate: a function, a tuple, or a
-    predefined boxed type ([string], [bytes], [float], [array], and kin). On
-    boxed values physical identity depends on allocation history, so the
-    comparison rarely means what structural equality would.
+    Reports two-argument applications of [Stdlib.(==)] and [Stdlib.(!=)] (and
+    [Repr.phys_equal]) when at least one operand's type is proved immutable and
+    boxed: a tuple, [string], [float], [int32], [int64], or [nativeint]. On
+    those, whether equal values share one allocation is implementation-dependent
+    ([repr.mli]), so the comparison rarely means what structural equality would.
+    Mutable values ([bytes], arrays, [floatarray]), where identity is defined,
+    and functions stay clean, as does the fast path [a == b || equal a b].
 
     Operands of unknown immediacy (type variables, abbreviations, user-defined
     types), shadowed operators, and partial applications stay clean. Physical

@@ -13,10 +13,7 @@ let meta =
       {|A local reference that is assigned but never read does no work: every
 update is lost. The usual cause is a test that sets a flag in a callback
 and forgets to assert on it, so the test cannot fail on the behaviour it
-was written for. Clippy's `collection_is_never_read` (nursery) gives the
-same reason: "Putting effort into constructing a collection but then never
-querying it might indicate that the author forgot to do whatever they
-intended to do with the collection." The compiler stays silent, because
+was written for. The compiler stays silent, because
 `r := v` counts as a use of `r` for warning 26.
 
     (* bad *)  let fired = ref false in
@@ -43,7 +40,14 @@ pattern bindings, and refs never mentioned again (warning 26's case)
 deliberately do not fire. Writes through `r.contents <- v` and partial
 applications such as `( := ) r` count as reads, so the rule stays
 silent there. There is no automatic fix: the missing read is the
-author's to write.|}
+author's to write.
+
+References: Clippy `collection_is_never_read` (nursery): "Putting effort
+into constructing a collection but then never querying it might indicate
+that the author forgot to do whatever they intended to do with the
+collection." rustc's warn-by-default `unused_assignments`: "Unused
+assignments may signal a mistake or unfinished code."
+(https://doc.rust-lang.org/rustc/lints/listing/warn-by-default.html).|}
     ()
 
 let message name =

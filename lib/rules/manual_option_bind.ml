@@ -28,7 +28,10 @@ non-variable payload patterns (`Some (a, b)` — a recorded false
 negative), `None` arms returning anything but the predefined `None`
 (`Option.fold` territory), and user-defined option lookalikes
 deliberately do not fire. No fix: the rewrite restructures the whole
-expression into a lambda — the message shows the form.|}
+expression into a lambda — the message shows the form.
+
+References: OCaml 5.5 stdlib, `option.mli:42`: "[bind o f] is [f v] if [o]
+is [Some v] and [None] if [o] is [None]." Clippy `question_mark`.|}
     ()
 
 let message =

@@ -20,12 +20,6 @@ suffix dual.
     (* bad *)  String.length s >= 7 && String.sub s 0 7 = "litany."
     (* good *) String.starts_with ~prefix:"litany." s
 
-The stdlib reference (`string.mli`, `@since 4.13`): "`starts_with ~prefix s`
-is `true` if and only if `s` starts with `prefix`." and "`ends_with ~suffix
-s` is `true` if and only if `s` ends with `suffix`."; of `String.sub`:
-"@raise Invalid_argument if `pos` and `len` do not designate a valid
-substring of `s`."
-
 Fires on `String.sub s 0 n` compared with `p` by `=`, `<>`, or
 `String.equal` (either operand order), where `s` is a variable, and `p` is a
 string literal of length `n`, or `n` is `String.length p` (written in place,
@@ -48,7 +42,16 @@ guard the fix is unsafe: the old form raised `Invalid_argument` on a short
 `s` where `starts_with` returns `false` (and there is none when the
 comparison holds the last use of a let-bound length). The fix writes `String.starts_with`
 or `String.ends_with` (and `not` for `<>`); it ships only where those
-resolve to `Stdlib` at the replaced expression and no comment is deleted.|}
+resolve to `Stdlib` at the replaced expression and no comment is deleted.
+
+References: OCaml 5.5 stdlib, `string.mli:169-170`: "[starts_with
+][~prefix s] is [true] if and only if [s] starts with [prefix]." (since
+4.13; `ends_with` at `string.mli:176`); `string.mli:213-214`, on
+`String.sub`: "@raise Invalid_argument if [pos] and [len] do not
+designate a valid substring of [s]." Clippy `manual_strip`: "Using
+`str:strip_{prefix,suffix}` is safer and may have better performance as
+there is no slicing which may panic and the compiler does not need to
+insert this panic code."|}
     ()
 
 type kind = Prefix | Suffix

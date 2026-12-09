@@ -30,13 +30,16 @@ the interface must exist and hide the name — a unit without an `.mli`
 exports everything through its inferred signature and stays silent,
 exactly where an enabled warning 60 is also silent. Module bindings
 nested inside sub-structures need per-path signature reasoning and are
-recorded false negatives; `Pstr_recmodule` groups are not dispatched.
+recorded false negatives; `module rec` groups are not checked.
 The anonymous `module _ = …` is the sanctioned effect-only spelling
-and refuses by construction. The interface substrate is not
-witness-checked in 1.0: a stale `.cmti` can misreport export and skew
-this rule's gate — a named risk for the graduation review. No fix: a
-module body can perform effects at initialization, so deletion is
-never mechanical.|}
+and refuses by construction. A stale `.cmti` can misreport what the
+interface exports and skew the gate. No fix: a module body can perform
+effects at initialization, so deletion is never mechanical.
+
+References: OCaml 5.5 `utils/warnings.ml:485-486`, warning 60
+`unused-module`: "Unused module declaration."; `utils/warnings.ml:884`,
+the compiler's default set, which leaves 60 off:
+`+a-4-7-9-27-29-30-32..42-44-45-48-50-60-66..70-74`.|}
     ()
 
 let local_message = "this local module is never used"

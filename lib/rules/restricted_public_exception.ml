@@ -31,11 +31,9 @@ policy a workspace adopts, cherry-picked by exact name, off even under
 Fires once per exception of the export surface of a public library
 unit — the interface when the unit has one, the implementation's own
 inferred signature when it does not — anchored at the implementation's
-matching root `exception` declaration (the emit contract owns findings
-to the editable source). The gate is the roster's: only units whose
-stanza kind is `Library` and whose visibility is `Public` fire
-(`Unknown` visibility is treated as `Public`, the roster's own root
-convention). Executables and tests have no consumers to protect and
+matching root `exception` declaration. Only units whose stanza kind is
+`Library` and whose visibility is `Public` fire (`Unknown` visibility
+is treated as `Public`). Executables and tests have no consumers to protect and
 never fire; a private library's exceptions are the workspace's own
 business; a unit whose roster carries no kind is deliberately silent —
 a metadata-gated rule degrades to silence, never to guessing. An

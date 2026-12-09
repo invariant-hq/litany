@@ -28,8 +28,9 @@ scrutinee carrying an explicit type constraint or coercion —
 `fun mty -> match (mty : Types.module_type) with …`,
 `fun c -> match (c :> caught) with …` — where the annotation is
 load-bearing (constructor disambiguation, a widened row) and the
-`function` rewrite has nowhere to put it. The drop-parameter rewrite
-has no automatic fix in this release — the promise flips to `Sometimes` when it lands.|}
+`function` rewrite has nowhere to put it. No automatic fix.
+
+References: zanuda `propose_function`.|}
     ()
 
 let message =

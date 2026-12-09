@@ -25,9 +25,8 @@ definition) in any position — an argument, the callee of an immediate
 application, a list element, a pipeline stage — whose parameters are all
 unlabeled plain variables and whose body is one application of an
 identifier callee to exactly those parameters, in order, all unlabeled,
-proved by declaration identity (`Ident.same` positionally, which also
-retires the duplicate-name hazard: in `fun x x -> g x x` both arguments
-carry the second `x` and position one fails). The gate is what makes
+proved by declaration identity (so in `fun x x -> g x x`, where both
+arguments are the second `x`, the first position fails). The gate is what makes
 the reduction exact, and each clause is a deliberate non-firing: the
 callee must be a plain identifier or module path (`(get ()) x` forces
 `get ()` once per call, `f` once at the reduction; a staged `(add 1) x`
@@ -40,12 +39,10 @@ parameters as unlabeled positional arguments (a partial forward
 swapped order, a labeled or optional argument — labels change arity
 semantics); the callee's arrow spine must be unlabeled over the
 forwarded prefix (with `g : ?d:int -> int -> int`, `fun x -> g x` has
-type `int -> int` while `g` keeps the optional — the probe-pinned
-erasure gate eta-reducible-forwarding records); and the lambda, its
+type `int -> int` while `g` keeps the optional); and the lambda, its
 parameters, its callee, its body, and its arguments carry no type
 annotation, coercion, newtype, or attribute the reduction would drop —
-`fun env -> f (env :> t)` forwards a coerced `env`, not `env`, the
-corpus-recorded false positive of this rule's predecessor. A body that
+`fun env -> f (env :> t)` forwards a coerced `env`, not `env`. A body that
 is itself a function (`fun x -> fun y -> f x y`, `fun x -> function
 ...`) is not a forward. The callee's own arity is irrelevant:
 `fun x -> f x` with a binary `f` is `f` at the same type.
@@ -75,10 +72,16 @@ is a fresh allocation, the callee is the one it already was, so `==` on
 them differs — which is not a soundness concern: a program observing it
 compares functions by identity, the one closure comparison that does not
 raise (structural comparison raises and is flagged by
-invalid-function-comparison). Verified OCaml 5.5.0 arm64 non-flambda:
-`fun x -> succ x` and `succ` compile to the same cmm up to symbol names
-(the compiler eta-expands the primitive itself), so the rationale is
-style and identity, never speed.|}
+invalid-function-comparison). The case for the rewrite is readability,
+not speed: the compiler can emit the same code for both (`fun x -> succ
+x` and `succ` compile alike, since the compiler eta-expands the
+primitive itself).
+
+References: Clippy `redundant_closure`; Error Prone
+`UnnecessaryMethodReference`; zanuda `eta_reduction`. Against making it a
+default: elm-review-simplify declines the rewrite — "changing
+`(\data -> fn data)` to `fn` won't be done, because good names can make
+the code more readable in some contexts" (https://jfmengels.net/simplify/).|}
     ()
 
 (* A function whose whole body is one application, all arguments

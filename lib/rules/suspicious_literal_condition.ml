@@ -35,9 +35,9 @@ fire — there is no constant propagation — and neither do runtime
 conditions, `while true` (the idiomatic infinite loop, structurally not
 an `if`), two-literal operations without an absorbing operand
 (`true && true`), shadowed operators, or two-case matches on a boolean
-(redundant-match-bool's business). No automatic fix in this release —
-the promise flips to `Sometimes` when the collapse-to-live-branch
-rewrite lands.|}
+(redundant-match-bool's business). No automatic fix.
+
+References: ESLint `no-constant-condition` is the same check.|}
     ()
 
 let if_true = Pat.(if_ (ebool (cst true)) drop drop)

@@ -15,8 +15,7 @@ splits one question in two: `Option.get` cannot raise only while the
 `Option.is_some` test stays next to it, and nothing checks that it does.
 A `match` asks once and binds the payload in a form the compiler checks
 for exhaustiveness; for the keyed lookups the test also runs the lookup
-twice. `option.mli` on `get`: "@raise Invalid_argument if [o] is
-[None]."
+twice.
 
     (* bad *)  if Option.is_some cfg.timeout then wait (Option.get cfg.timeout)
                else forever ()
@@ -25,11 +24,7 @@ twice. `option.mli` on `get`: "@raise Invalid_argument if [o] is
                | Escape -> (match default with Some d -> Ok d | None -> …)
 
 The code is correct — the accessor cannot raise — so this is style, not
-suspicious. HLint ships these pairs as default warnings while its
-general partial-function group is off — `{lhs: if isJust x then fromJust
-x else y, rhs: fromMaybe y x}` and its siblings (`data/hlint.yaml`) —
-and Clippy's `unnecessary_unwrap` (complexity) says "Using `if let` or
-`match` is more idiomatic."
+suspicious.
 
 Fires on a test of a subject in an `if` condition, a `when` guard
 (of a `match` or `function` case), or the left operand of `&&`, paired
@@ -62,7 +57,14 @@ aggregate form `List.for_all Option.is_some l` guarding
 (rewriting it nests one `match` per arm); shadowed operators and
 functions. No fix: the rewrite restructures the branch. With
 `unsafe-partial-stdlib` also selected, the accessor is reported by both
-rules.|}
+rules.
+
+References: OCaml 5.5 stdlib, `option.mli:39`, on `Option.get`: "@raise
+Invalid_argument if [o] is [None]." HLint ships these pairs as default
+warnings while its general partial-function group is off —
+`{lhs: if isJust x then fromJust x else y, rhs: fromMaybe y x}` and its
+siblings (`data/hlint.yaml`). Clippy `unnecessary_unwrap`: "Using
+`if let` or `match` is more idiomatic."|}
     ()
 
 type kind = Option_get | List_hd | Assoc | Find

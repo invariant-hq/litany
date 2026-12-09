@@ -23,7 +23,15 @@ enabling specifications (`"+a"`), other payload shapes, and similarly
 named attributes deliberately do not fire. A finding describes the
 directive, not the final warning state after sibling or inherited
 attributes. No fix: removing or narrowing an override needs knowledge of
-the warnings intentionally managed at that scope.|}
+the warnings intentionally managed at that scope.
+
+References: OCaml Programming Guidelines, "Compiler Warnings"
+(https://ocaml.org/docs/guidelines): "Compiler warnings are meant to
+prevent potential errors, which is why you absolutely must heed them and
+correct your programs if compiling them produces such warnings." zanuda
+`dont_disable_all_warnings`. elm-review, "How disable comments make static
+analysis tools worse" (https://jfmengels.net/disable-comments/): "it is
+much better to list the rules to disable than to disable all."|}
     ()
 
 (* The standalone disable-everything spellings: lowercase clears set [a]

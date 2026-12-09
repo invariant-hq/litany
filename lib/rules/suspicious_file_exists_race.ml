@@ -57,7 +57,9 @@ probed path (the spelling now names a different file, so slice
 equality would lie — the rebinding subtree is skipped whole), platform
 probes, and existence checks used as values deliberately do not fire;
 each is a recorded false negative in the safe direction. No fix: the
-remedy restructures control flow around the operation's exception.|}
+remedy restructures control flow around the operation's exception.
+
+References: CWE-367.|}
     ()
 
 let message =

@@ -21,10 +21,10 @@ examine it: an error or an absence is part of the answer. Binding it to
                | Error e -> log e
 
 Why restrict this? Discarding a result is sometimes exactly the point —
-field review found every sampled finding intentional (a discarded
-retry result whose side effects were the test). "Never discard a
-result through `_`" is a discipline a codebase adopts, not a defect the
-catalog can claim universally. So the rule is
+every finding sampled in review was intentional, such as a retry run
+for its side effects. "Never discard a result through `_`" is a
+discipline a codebase adopts, not a defect the catalog can claim
+universally. So the rule is
 `restriction`-tier house policy: off even under `--select all`,
 cherry-picked by exact name, with a deliberate `ignore` (or a named
 binding) as the compliant spelling where discarding is meant.
@@ -35,10 +35,13 @@ expression's head type constructor is canonically `Stdlib.result` or
 as `type t = int option` stays clean, as do same-spelling `result` or
 `option` types declared elsewhere. Named bindings (`let _x = …` included),
 unit and every other head type, `ignore e` (an application, not a
-binding), and the discard positions compiler warning 10 already owns —
-structure items, sequence left-hand sides, loop bodies — deliberately do
-not fire. Replacing the wildcard means deciding how to handle the value,
-so there is no fix.|}
+binding), and discards that are not bindings — top-level expressions
+(`;; e`), and the sequence left-hand sides and loop bodies that compiler
+warning 10 reports — deliberately do not fire. Replacing the wildcard
+means deciding how to handle the value, so there is no fix.
+
+References: merlint E107 "Discarded result"; sempatch `Discarded_result`
+(`let _ = e1 in e2`); FSharpLint `FavourIgnoreOverLetWild`.|}
     ()
 
 let result_or_option = Pat.(typ "Stdlib.result" ||| typ "Stdlib.option")

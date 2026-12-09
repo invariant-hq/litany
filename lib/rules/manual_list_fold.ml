@@ -33,7 +33,12 @@ returning a literal
 (no accumulator parameter to keep the signature), changed-and-wrapped
 accumulators, two self-calls, guarded or extra cases, user-defined
 `(::)`/`[]`, and same-named outer functions deliberately do not fire.
-No fix: the rewrite restructures the whole binding.|}
+No fix: the rewrite restructures the whole binding.
+
+References: OCaml 5.5 stdlib, `list.mli:228-229`: "[fold_left f init [b1;
+...; bn]] is [f (... (f (f init b1) b2) ...) bn]."; `list.mli:233-234`:
+"[fold_right f [a1; ...; an] init] is [f a1 (f a2 (... (f an init)
+...))]." zanuda `manual_fold`; camelot `UseFold`.|}
     ()
 
 let fold_left_message = "manual list recursion re-implements List.fold_left"

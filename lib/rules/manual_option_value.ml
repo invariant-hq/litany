@@ -32,7 +32,10 @@ fix rewrites the match form to `Option.value o ~default:D` where the
 sources slice cleanly, no comment of the arms would be deleted, and
 `Option.value` at the match resolves to `Stdlib.Option.value` — under a
 local or opened `Option` module the finding ships without a fix. The
-`function` form has no scrutinee to name and ships none.|}
+`function` form has no scrutinee to name and ships none.
+
+References: OCaml 5.5 stdlib, `option.mli:34`: "[value o ~default] is [v]
+if [o] is [Some v] and [default] otherwise." Clippy `manual_unwrap_or`.|}
     ()
 
 let message = "a trivial-default option match is Option.value in longhand"

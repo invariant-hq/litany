@@ -30,7 +30,10 @@ field or array reads (another domain could write between evaluations),
 and boolean-literal conditions (suspicious-literal-condition's) refuse.
 Only adjacent arms are compared: `if a … else if b … else if a` is a
 recorded false negative. No fix: which arm was meant is the author's
-call.|}
+call.
+
+References: staticcheck `SA4014`; ESLint `no-dupe-else-if`; Clippy
+`ifs_same_cond`.|}
     ()
 
 let message =

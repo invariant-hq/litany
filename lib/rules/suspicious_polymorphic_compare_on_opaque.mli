@@ -8,15 +8,17 @@
     Reports applications of [Stdlib]'s comparison primitives ([=], [<>], [<],
     [>], [<=], [>=], [compare], [min], [max]) and structural membership
     functions ([List.mem], [List.assoc], [List.assoc_opt], [List.mem_assoc])
-    whose subject's type proves an opaque head: [Hashtbl.t], a cross-unit
-    [Set.Make] or [Map.Make] instance, or a [list], [array], or [option] of one.
-    Balanced-tree shape and bucket layout depend on history, so structural
-    comparison answers about representation, not contents.
+    whose subject's type proves an opaque head: [Hashtbl.t], [Buffer.t],
+    [Dynarray.t], [Seq.t], a [Set.Make] or [Map.Make] instance (cross-unit, or
+    bound in the linted unit by a plain alias or functor application), or a
+    [list], [array], or [option] of one. Balanced-tree shape, bucket layout and
+    spare capacity depend on history, so structural comparison answers about
+    representation, not contents; on a [Seq.t] it raises.
 
     Shadowed operators, the modules' own [equal]/[compare], abbreviation heads,
-    physical equality, and partial applications stay clean; same-unit functor
-    instances and tuple components are recorded false negatives. No fix: the
-    remedy needs the author's choice of comparison. *)
+    physical equality, and partial applications stay clean; instances behind an
+    inline signature ascription and tuple components are recorded false
+    negatives. No fix: the remedy needs the author's choice of comparison. *)
 
 val rule : Litany.Rule.t
 (** [rule] is [suspicious-polymorphic-compare-on-opaque]. *)

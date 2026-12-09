@@ -39,7 +39,14 @@ The writers (`Marshal.to_*`, `output_value`), the size queries
 (`Marshal.header_size`, `data_size`, `total_size`), shadowed
 same-spelling definitions, and unresolved identities deliberately do not
 fire; `In_channel` has no unmarshaling function. There is no automatic
-fix.|}
+fix.
+
+References: OCaml 5.5 stdlib, `marshal.mli:25`: "Warning: marshaling is
+currently not type-safe."; `marshal.mli:35-36`, quoted above. CWE-502
+(https://cwe.mitre.org/data/definitions/502.html): "The product
+deserializes untrusted data without sufficiently ensuring that the
+resulting data will be valid." Ruff S301 (`suspicious-pickle-usage`,
+not on by default) is the Python counterpart.|}
     ()
 
 let table =

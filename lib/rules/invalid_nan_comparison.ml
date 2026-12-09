@@ -22,10 +22,14 @@ declaration — or, from OCaml 5.4, `Repr.equal` to its `Stdlib.Repr` one
 Shadowed operators or `nan` names, `nan` reached through an alias
 (`let m = nan in x = m` — identity, not dataflow), `compare` and its kin
 (a defined total order), physical equality (not constant: the same box
-compares true), and other float constants deliberately do not fire. The
-rewrite to `Float.is_nan` changes a constant answer into the intended
-test — unsafe by policy. No automatic fix in this release — the promise
-flips to `Sometimes` when that rewrite lands.|}
+compares true), and other float constants deliberately do not fire. No
+fix: the rewrite to `Float.is_nan` changes a constant answer into the
+intended test, which changes behavior.
+
+References: OCaml 5.5 stdlib, `stdlib.mli:633-634`: "[=], [<], [<=], [>]
+and [>=] return [false] and [<>] returns [true] if one or both of their
+arguments is [nan]." Error Prone `EqualsNaN`; staticcheck SA4012; ESLint
+`use-isnan`; Ruff PLW0177.|}
     ()
 
 let operators =

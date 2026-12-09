@@ -37,17 +37,19 @@ derives from them (`Eio.Path.read_dir` is declared in `Eio__Path`,
 counts, suspending or not: a region whose only Eio call cannot suspend
 (`Eio.Path.( / )`, a `Buf_read` parser over a string) still fires, a
 recorded over-approximation.
-The pass-through condition is meant to be `Eio.Cancel.Cancelled`
-constructor identity by UID; pattern-side exception-constructor
-identity has not landed, so the alias-re-raise shape stands in — a bare
-`Eio.Cancel.Cancelled _` sibling arm does not yet silence (a recorded
-gap), and a sibling alias arm re-raising a non-Cancelled exception
-silences (recorded false negative). Handlers inside
-`Eio.Cancel.protect` and deliberate supervisor recorders are
+Only the alias-re-raise shape counts as passing the exception through;
+the constructor is not checked. So a bare `Eio.Cancel.Cancelled _`
+sibling arm does not silence the finding (a recorded gap), and a
+sibling alias arm re-raising a non-Cancelled exception does (a recorded
+false negative). Handlers inside `Eio.Cancel.protect` and deliberate
+supervisor recorders are
 `[@litany.allow]` cases. The fix inserts the guard arm on its own line
 before the total one, and only when that arm sits on its own
 `| `-prefixed line; it changes behavior — that is its point — so it
-applies only under `--fix --unsafe`.|}
+applies only under `--fix --unsafe`.
+
+References: Error Prone `InterruptedInCatchBlock` is the Java
+counterpart.|}
     ()
 
 let message =

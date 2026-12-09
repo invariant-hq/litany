@@ -27,9 +27,13 @@ predefined-constructor identity). A project's own `bind` and `return`
 never fire, lawful or not: each listed pair is an audited lawfulness
 claim, and other identities match nothing. `let*` syntax, guarded or
 multi-case `function` callbacks, and callbacks returning anything but
-the bound value deliberately do not fire. No automatic fix in this
-release — the promise flips to `Sometimes` when the rewrite to the
-bound computation lands.|}
+the bound value deliberately do not fire. No fix.
+
+References: OCaml 5.5 `option.mli:42`: "[bind o f] is [f v] if [o] is
+[Some v] and [None] if [o] is [None]."; `result.mli:60`: "[bind r f]
+is [f v] if [r] is [Ok v] and [r] if [r] is [Error _]." zanuda
+`monad_laws_simplify`; Clippy `bind_instead_of_map` (its bare-return
+case).|}
     ()
 
 let pair bind returns =

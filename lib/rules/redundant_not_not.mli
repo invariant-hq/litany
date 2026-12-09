@@ -8,7 +8,8 @@
     Reports every application of [Stdlib.not] or [Stdlib.Bool.not] whose
     argument is itself such an application, in any combination: [not (not e)] is
     [e], with identical effects and evaluation. Collapsed [@@] and [|>]
-    spellings fire too; a quadruple negation reports at two nested nodes.
+    spellings fire too; a stack of negations reports once, at its outermost
+    [not].
 
     Single negations, shadowed or rebound [not], [lnot], and rhyming functions
     deliberately do not fire. The fix replaces the application with the operand

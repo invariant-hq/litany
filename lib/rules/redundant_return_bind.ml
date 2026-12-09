@@ -25,7 +25,12 @@ definitional for `Option` and `Result`, documented for `Lwt`. Arbitrary
 scrutinees, `Error` (not a return), partial applications, and a
 project's own `bind`/`return` deliberately do not fire — each listed
 pair is an audited lawfulness claim. No fix: naming the callback's
-argument is editorial.|}
+argument is editorial.
+
+References: OCaml 5.5 `option.mli:42`: "[bind o f] is [f v] if [o] is
+[Some v] and [None] if [o] is [None]."; `result.mli:60`: "[bind r f]
+is [f v] if [r] is [Ok v] and [r] if [r] is [Error _]." zanuda
+`monad_laws_simplify`.|}
     ()
 
 (* The scrutinee is the pair's return applied to a value: the return

@@ -24,9 +24,9 @@ what runs, whatever the other operand does. The absorbing literal
 (`e && false`, `false && e`, `e || true`, `true || e`) makes the whole
 operation a constant: that is suspicious-literal-condition's finding,
 not a redundancy, and never fires here. Shadowed operators and
-two-constant operations deliberately do not fire. No automatic fix in
-this release — the promise flips to `Sometimes` when the simplification
-fix lands.|}
+two-constant operations deliberately do not fire. No fix.
+
+References: camelot `RedundantAnd` and `RedundantOr`.|}
     ()
 
 let conjunction = Pat.(apply (ident "Stdlib.(&&)") (__ ^:: __ ^:: nil))

@@ -29,17 +29,18 @@ as the justification trail for the trampolines it cannot see.
 
 Fires once per resolved reference to `Stdlib.failwith` — aliasing a
 failwith is a failwith — in units whose roster kind is `Library`,
-except references lexically enclosed in a `Texp_try` (the same-function
+except references lexically enclosed in a `try` (the same-function
 trampoline shape: raise here, catch just above). Executables and tests
 fail fast by right and are clean by kind; a unit whose roster carries
 no kind is deliberately silent — a metadata-gated rule degrades to
 silence, never to guessing. A locally shadowed `failwith` resolves to a
-local declaration and never fires. The exemption is meant for a try
-whose handler matches `Stdlib.Failure` alone; handler
-exception-constructor identity needs a pattern-side view that has not
-landed, so any enclosing try exempts — a recorded false negative in
-the safe direction. Cross-function trampolines take one `[@litany.expect]`. No
-fix: the replacement error path is a design decision.|}
+local declaration and never fires. Any enclosing `try` exempts,
+whatever its handler matches — a recorded false negative in the safe
+direction. Cross-function trampolines take one `[@litany.expect]`. No
+fix: the replacement error path is a design decision.
+
+References: Clippy `panic` (restriction); Ruff `TRY002`; zanuda
+`exc_failwith`.|}
     ~kind_gated:true ()
 
 let message = "failwith in library code raises the anonymous Failure"

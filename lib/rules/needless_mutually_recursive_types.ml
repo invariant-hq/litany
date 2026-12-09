@@ -29,10 +29,11 @@ default, so even a self-recursive singleton extracts cleanly, unlike
 group has no `and` to indict. Edges are by
 declaration identity, so a same-named outer type never confuses the
 graph, and under `nonrec` no sibling edge can exist — every member of
-a multi-declaration `nonrec` group is named, derived rather than
-special-cased. No fix: splitting the group is a reordering of
-declarations, not a span edit, and computing a correct order is out of
-scope.|}
+a multi-declaration `nonrec` group is named. No fix: splitting the
+group is a reordering of declarations, not a span edit, and computing a correct order is out of
+scope.
+
+References: zanuda `mutually_rec_types`.|}
     ()
 
 (* [names [a; b; c]] is ["a, b and c"]. *)

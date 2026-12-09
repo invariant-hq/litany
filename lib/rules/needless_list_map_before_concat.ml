@@ -24,12 +24,13 @@ map application feeds the concatenation directly — including
 shape. Shadowed or let-rebound names, `List.concat_map` itself, partial
 applications (`xs |> List.map f |> List.concat` leaves one), and
 anything between the map and the concatenation deliberately do not fire.
-No automatic fix in this release — the promise flips to `Sometimes` when
-the `List.concat_map` fix lands.
+No automatic fix. All 27 sightings reviewed in real code were exactly
+the bad shape.
 
-Stable on field evidence: all 27 reviewed sightings were literally the
-bad shape, unambiguous and
-mechanical — the cleanest graduation case in the catalog.|}
+References: OCaml 5.5 stdlib, `list.mli:215-216`: "[concat_map f l] gives
+the same result as {!concat}[ (]{!map}[ f l)]. Tail-recursive." HLint
+README: "you should always replace a combination of `concat` and `map`
+with `concatMap`"; Clippy `map_flatten`; elm-review-simplify.|}
     ()
 
 let shape =

@@ -31,7 +31,11 @@ variant kind with a manifest is necessarily the re-export form.
 constructor, not a variant declaration — a recorded false negative. No
 fix: the remedy (rename, or prefix with the domain) is a design
 decision, and a DSL that deliberately re-models this vocabulary should
-carry `[@litany.allow]` with the reason at the declaration.|}
+carry `[@litany.allow]` with the reason at the declaration.
+
+References: zanuda `ambiguous_constructors`; G-Research
+`UnionCaseAnalyzer` (F#): "A discriminated union case with the same
+name as a case from `FSharp.Core` is considered harmful."|}
     ()
 
 let shadowed = [ "Some"; "None"; "Ok"; "Error"; "::"; "[]" ]

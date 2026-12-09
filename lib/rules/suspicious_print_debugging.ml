@@ -34,13 +34,17 @@ Fires once per resolved reference to `print_endline`, `print_string`,
 `Printf.printf`, `Printf.eprintf`, or `prerr_endline` — aliases
 included: `let log = Printf.printf` is a printer — and only in units
 whose roster kind is `Library`. Executables and tests print by right,
-and a unit whose roster carries no kind (common under adapters whose
-rosters say nothing yet) is deliberately silent: a metadata-gated rule
-degrades to silence, never to guessing. `Printf.sprintf` and kin build
-strings, `Format.printf` is unlisted in this version, and a shadowing
-local `print_endline` resolves to a local declaration — none fire. No
-fix: the remedy — a logging seam, a formatter parameter, deletion — is
-a design decision.|}
+and a unit whose roster carries no kind is deliberately silent: a
+metadata-gated rule degrades to silence, never to guessing.
+`Printf.sprintf` and kin build strings, `Format.printf` is unlisted in
+this version, and a shadowing local `print_endline` resolves to a local
+declaration — none fire. No fix: the remedy — a logging seam, a
+formatter parameter, deletion — is a design decision.
+
+References: Clippy `print_stdout`, `print_stderr` and `dbg_macro`;
+elm-review `NoDebug.Log`; Credo `IoInspect` and `Dbg`; Elvis
+`no_debug_call`. The last three keep tests out of scope or make the
+check configurable, as the kind gate does here.|}
     ~kind_gated:true ()
 
 let printers =

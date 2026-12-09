@@ -37,7 +37,12 @@ slice cleanly, no comment of the arms would be deleted, no arm is
 coerced as a whole, and the function written resolves to its `Stdlib`
 declaration at the match — under a local or opened `Result` module the
 finding ships without a fix. The `function` form has no scrutinee to
-name and ships none.|}
+name and ships none.
+
+References: OCaml 5.5 stdlib, `result.mli:66`: "[map f r] is [Ok (f v)] if
+[r] is [Ok v] and [r] if [r] is [Error _]."; `result.mli:75-76`:
+"[map_error f r] is [Error (f e)] if [r] is [Error e] and [r] if [r] is
+[Ok _]." Clippy `manual_map`.|}
     ()
 
 let map_message =

@@ -36,7 +36,9 @@ rebinding contributes no edge; an unplaceable use or a non-variable
 pattern refuses the group conservatively. Warning 39 is silent on
 every positive here (it needs the whole group inert). No fix:
 extraction reorders bindings above or below the group — guidance, not
-an edit.|}
+an edit.
+
+References: merlint E219 "Useless `and`".|}
     ()
 
 let self_message name =

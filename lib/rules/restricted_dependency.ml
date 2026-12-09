@@ -46,8 +46,7 @@ ships with the distribution, `invalid_arg` is the stdlib's own
 spelling — so no default may claim them as defects; which dependencies a
 workspace bans is house policy, and the reason travels in the mandatory
 `use` remedy so the finding argues its own case. Litany's own
-`outdated-str-module` is this rule with a hard-coded list — it found a
-real global-state race in field review. Resolution
+`outdated-str-module` is this rule with a hard-coded list. Resolution
 by declaration UID makes this strictly sounder than path matching: a
 rebound or shadowed name never matches, an alias always does. No fix:
 every replacement is a migration.
@@ -63,7 +62,11 @@ modules or values shadowing a forbidden spelling, same-named wrapper
 modules declared in other units (`Re.Str`, its own declarations), later
 uses of a value bound to a forbidden one (the binding's right-hand side
 already fired), and a forbidden module's constructors and types
-(references, not types, are the finding unit) deliberately do not fire.|}
+(references, not types, are the finding unit) deliberately do not fire.
+
+References: Clippy `disallowed_methods` and its `disallowed_*`
+siblings; Error Prone `RestrictedApi`; merlint E221 "Disallowed
+module".|}
     ~requires_options:true ()
 
 (* One configured forbid: the spelled path, the identity pattern

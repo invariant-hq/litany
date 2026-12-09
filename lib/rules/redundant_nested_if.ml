@@ -30,7 +30,9 @@ unless atomic; it ships only when the text between the conditions is
 exactly `then` `if` with whitespace — a parenthesis, `begin`, or
 comment in the gap withholds the fix, not the finding — and only where
 `&&` at the outer `if` resolves to `Stdlib.(&&)`: under a rebound
-`( && )` the finding ships without a fix.|}
+`( && )` the finding ships without a fix.
+
+References: Clippy `collapsible_if`; Ruff `SIM102`.|}
     ()
 
 let message = "if c1 then if c2 then e is longhand for if c1 && c2 then e"

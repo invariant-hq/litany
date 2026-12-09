@@ -31,14 +31,18 @@ identity and never counts. Uses after the group — in the `in` body or
 later in the unit — do not block; they are what the binding is for.
 Partially recursive groups (`let rec f x = f x and g y = y`) never
 fire: dropping `rec` is not their remedy, splitting the group is.
-Class-body groups are a recorded false negative — the group dispatch
-does not see them. The fix deletes the `rec`
-keyword when the unit is not preprocessed and exactly whitespace,
+Class-body groups are a recorded false negative. The fix deletes the
+`rec` keyword when the unit is not preprocessed and exactly whitespace,
 `let`, whitespace, `rec`, whitespace separates the group start from
 its first pattern — an attribute or comment there refuses the fix,
 never the finding. The identity proof is what makes the deletion safe:
 no body resolves any group name, so removing those names from the
-bodies' scope retargets nothing.|}
+bodies' scope retargets nothing.
+
+References: OCaml 5.5 `utils/warnings.ml:397-398`, warning 39
+`unused-rec-flag`: "Unused rec flag."; `utils/warnings.ml:884`, the
+compiler's default set, which leaves 39 off:
+`+a-4-7-9-27-29-30-32..42-44-45-48-50-60-66..70-74`.|}
     ()
 
 let message = "rec is unused: no binding of this group references the group"

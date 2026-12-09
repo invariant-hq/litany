@@ -32,7 +32,13 @@ a same-named outer function without `rec`, a recursion argument other
 than the bound tail, guards, extra cases, and user-defined `(::)`/`[]`
 deliberately do not fire. The `if p x then true else self xs` spelling
 is manual-boolean-operator's inner `if`. No fix: the rewrite restructures
-the whole binding.|}
+the whole binding.
+
+References: OCaml 5.5 stdlib, `list.mli:288-291`: "[exists f [a1; ...;
+an]] checks if at least one element of the list satisfies the predicate
+[f]. That is, it returns [(f a1) || (f a2) || ... || (f an)] for a
+non-empty list and [false] if the list is empty." Clippy
+`unnecessary_fold`.|}
     ()
 
 let message = "manual list recursion re-implements List.exists"

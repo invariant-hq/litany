@@ -43,7 +43,12 @@ scrutinized list, arguments other than the bound tail, user-defined
 `(::)`/`[]` constructors, and same-named outer functions (identity, not
 spelling) deliberately do not fire. No fix: the rewrite restructures
 the whole binding, and it changes the order of `E`'s effects; the
-message names the replacement.|}
+message names the replacement.
+
+References: OCaml 5.5 stdlib, `list.mli:183-185`: "[map f [a1; ...; an]]
+applies function [f] to [a1, ..., an], and builds the list [[f a1; ...;
+f an]] with the results returned by [f]." zanuda `manual_map`; camelot
+`UseMap`.|}
     ()
 
 let message = "manual list recursion hand-rolls List.map"

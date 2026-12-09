@@ -28,8 +28,7 @@ quadratic reversal. `List.fold_right (@) xss []` is **linear** — each
 element is copied once; it is `List.concat` itself — and deliberately
 does not fire, and neither do element-on-the-left lambdas, consing,
 rebound operators, or labeled folds. The recursive spelling
-(`rev xs @ [x]`) is a recorded false negative: it needs a second rule
-kind on one rule, which the engine does not yet allow.
+(`rev xs @ [x]`) is a recorded false negative.
 
 The same copy hides in a loop that appends to a mutable accumulator:
 
@@ -52,7 +51,9 @@ tests membership in the accumulated list
 insert, the "intern in first-seen order" helper) deliberately do not
 fire; neither do a non-literal right operand, the accumulator on the
 right, different places on the two sides, nor labeled iterators. No fix:
-the rewrites restructure the expression; the message names them.|}
+the rewrites restructure the expression; the message names them.
+
+References: Ruff `RUF017` (quadratic-list-summation).|}
     ()
 
 let append_names = [ "Stdlib.(@)"; "Stdlib.List.append" ]

@@ -13,8 +13,7 @@ let meta =
       {|A `ref`, `Hashtbl.t`, or mutable-record value bound at a library's
 toplevel lives for the whole process: every consumer shares it, tests
 interfere through it, two domains race on it, and no caller can create
-a second independent instance. Litany's own law — pure core, state in
-the driver — is this rule, self-applied.
+a second independent instance.
 
     (* bad *)  let registry : (string, handler) Hashtbl.t = Hashtbl.create 16
     (* good *) a table created by the caller and passed down, or a
@@ -31,8 +30,8 @@ pools, and caches are deliberate state, and `[@litany.allow]` with a
 reason is the designed outlet. A toplevel lazy cache
 (`let table = lazy …`) is not an exemption: a suspension is a
 mutable cell, and the stdlib says "using ['a Lazy.t] is incorrect if
-the library may be used in concurrent settings" (`lazy.mli`, at
-`Lazy.Mutexed`) — two domains forcing it at once raise
+the library may be used in concurrent settings" (`lazy.mli:157-158`)
+— two domains forcing it at once raise
 `Lazy.Undefined`. `Lazy.Mutexed` (OCaml 5.5) is the stdlib's
 concurrent spelling and does not fire; nor does a suspension born
 forced — `Lazy.from_val v`, or `lazy` of a constant, a function, a
@@ -51,7 +50,7 @@ deliberately silent — a metadata-gated rule degrades to silence,
 never to guessing. Local bindings inside functions and
 let-expressions, pure records, and functions that merely return fresh
 state deliberately do not fire. Arrays are out of
-scope in v1: the array type does not distinguish a buffer from state —
+scope: the array type does not distinguish a buffer from state —
 a lookup-table literal and a mutable accumulator spell the same type —
 so an array ban would claim a structural proof the type cannot give.
 Abbreviation heads are compared as inferred, never expanded
@@ -60,7 +59,11 @@ unit does not declare at its own root — a nested module's, one
 `include`d from a named module, another unit's — stays clean, and a
 binding that binds no variable or destructures stays clean: each is a
 recorded false negative in the safe direction. No fix: moving state
-into the caller is an API redesign.|}
+into the caller is an API redesign.
+
+References: OCaml 5.5 `hashtbl.mli:53-54`: "Unsynchronized accesses to
+a hash table may lead to an invalid hash table state." merlint E351
+"Exposed global mutable state"; Error Prone `MutablePublicArray`.|}
     ~kind_gated:true ()
 
 let message =

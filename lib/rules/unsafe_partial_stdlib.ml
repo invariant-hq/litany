@@ -38,7 +38,18 @@ Fires once per reference that resolves to a listed `Stdlib` declaration
 through aliases and `open`. Shadowed modules, values merely named `hd`,
 the `_opt`/`value` siblings, and the `Not_found` retrieval protocol
 (`List.find`, `Hashtbl.find`, `Sys.getenv`, …) deliberately do not fire.
-No fix: each remedy restructures control flow.|}
+No fix: each remedy restructures control flow.
+
+References: OCaml 5.5 stdlib, the `@raise` clauses at `list.mli:78`,
+`:83`, `:89-90`, `option.mli:39`, `result.mli:40`, and `stdlib.mli:744-745`
+("Same as {!Stdlib.int_of_string_opt}, but raise [Failure
+"int_of_string"] instead of returning [None]."). Counterparts, all
+opt-in: Clippy `unwrap_used`, `expect_used`, `get_unwrap` and
+`indexing_slicing`; HLint's `partial` group; WartRemover
+`OptionPartial`; FSharpLint `NoPartialFunctions`. When GHC made its
+warning on `head` and `tail` default, the proposal noted that turning
+it off is "a sensible thing to do, for example, in a test suite"
+(https://github.com/haskell/core-libraries-committee/issues/87).|}
     ()
 
 (* One pattern and one remedy-naming message per listed declaration;

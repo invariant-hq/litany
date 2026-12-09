@@ -28,17 +28,16 @@ be a second pattern language smuggled through configuration).
 Why restrict this? Every condemned spelling is legitimate OCaml —
 `f'` is idiomatic mathematics, long underscored names are a taste — so
 no default may claim them as defects; which spellings a house bans is
-policy, cherry-picked, never in `all`. Litany's export index makes
-these checks one walk over resolved exports instead of a text scan. No
-fix: renaming an export is an interface decision.
+policy, cherry-picked, never in `all`. No fix: renaming an export is
+an interface decision.
 
 Fires once per exported name — a value or type of the unit's export
 surface — that a configured restriction condemns: `(forbid-suffix <s>)`
 condemns a name ending in `<s>`, `(max-underscores <n>)` a name
 carrying more than `<n>` underscores. Restrictions are tried in
 configured order and the first condemning one reports, its option named
-in the message. The export surface is the seam's: the unit's interface
-when it has one, the implementation's own inferred signature when it
+in the message. The export surface is the unit's interface when it
+has one, the implementation's own inferred signature when it
 does not — so an `.mli` decides what is exported, and an ml-only unit
 exports every root declaration, executables and tests included: their
 root names are surface to their own readers, and the tier keeps the
@@ -52,7 +51,9 @@ module names, a forbidden suffix occurring mid-name, and names at the
 underscore limit deliberately do not fire. Recorded false negatives, in
 the safe direction: exported members of submodules (the export surface
 joins interface to implementation at the unit's root only) and exports
-satisfied by `include` (no root declaration to anchor at).|}
+satisfied by `include` (no root declaration to anchor at).
+
+References: Clippy `disallowed_names`.|}
     ~requires_options:true ()
 
 (* One configured restriction. The closed vocabulary: a literal suffix

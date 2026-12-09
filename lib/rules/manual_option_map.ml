@@ -33,7 +33,11 @@ comment of the arms would be deleted, no arm is coerced as a whole, and
 `Stdlib.Option.map` — under a local or opened `Option` module the
 finding ships without a fix. A coerced payload (`Some (x :> t)`) is a
 transformation, not the degenerate rebuild. The `function` form has no
-scrutinee to name and ships none.|}
+scrutinee to name and ships none.
+
+References: OCaml 5.5 stdlib, `option.mli:48`: "[map f o] is [None] if [o]
+is [None] and [Some (f v)] if [o] is [Some v]." Clippy `manual_map`; for
+the degenerate rebuild, Clippy `needless_match`.|}
     ()
 
 let map_message =
