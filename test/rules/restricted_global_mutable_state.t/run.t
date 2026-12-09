@@ -71,6 +71,6 @@ executables own their process.
            ^^^^^
   Warning 0 [restricted-global-mutable-state]: a toplevel lazy in a library is forced racily: two domains forcing it at once raise Lazy.Undefined; use Lazy.Mutexed (OCaml 5.5) or create it in the caller
   
-  1 rule selected · 2 units · 4 findings · 0 skipped
+  1 rule selected · 2 of 2 units judged · 4 findings
   [1]
 

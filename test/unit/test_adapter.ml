@@ -32,10 +32,14 @@ let craft () =
   (dir, write)
 
 let dune_roster dir =
-  require_ok ~msg:"dune roster"
-    (Result.map_error
-       (fun e -> `Msg (Format.asprintf "%a" Dune.pp_error e))
-       (Dune.roster ~build:false ~root:dir ()))
+  match
+    require_ok ~msg:"dune roster"
+      (Result.map_error
+         (fun e -> `Msg (Format.asprintf "%a" Dune.pp_error e))
+         (Dune.roster ~build:false ~root:dir ()))
+  with
+  | r, Dune.Not_run -> r
+  | _, (Dune.Succeeded | Dune.Failed) -> fail "build:false ran a build"
 
 let entry_for r source =
   match

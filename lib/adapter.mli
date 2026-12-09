@@ -83,14 +83,15 @@ end
     [--no-build]; [@check] materializes cmt/cmti without linking), with the
     linted root as working directory and dune's root pinned there, so a
     workspace nested under another dune project never root-walks to the
-    outer one. The spawn is bounded in memory — at most 8 MiB of transcript
-    is retained for failure classification (beyond it, classification
-    degrades to the generic refusal — the user saw the stream either way) —
-    and deliberately unbounded in time: a legitimate build may be
-    arbitrarily long, streams to the user, and answers to Ctrl-C. Beside a
-    running watch server the build {e forwards}: a secondary dune hands the
-    request to the lock holder instead of fighting it, so a check pass
-    composes with a live [dune build --watch].
+    outer one. The spawn's output is captured, not streamed: it is printed
+    only when the build fails. The capture is bounded in memory — at most 8
+    MiB of transcript is retained (beyond it the printed copy is cut and says
+    so) — and the spawn is deliberately unbounded in time: a legitimate build
+    may be arbitrarily long, and answers to Ctrl-C. Beside a running watch
+    server the build {e forwards}: a secondary dune hands the request to the
+    lock holder instead of fighting it, so a check pass composes with a live
+    [dune build --watch]; another dune holding the lock outside watch mode
+    makes the build fail like any other failure.
 
     Everything else is read from the build tree dune already materialized —
     no [dune describe], no lock, no second subprocess. The artifact walk of
@@ -121,15 +122,13 @@ end
     by construction and which carries nothing the project rules need.
     Library alias modules stay: library names are unique per workspace. *)
 module Dune : sig
-  (** The type for dune-adapter refusals. Each maps to exit 2 with the
-      documented remedy; nothing runs after one. *)
+  (** The type for dune-adapter refusals: litany could not run here. Each maps
+      to exit 2 with the documented remedy; nothing runs after one. A build
+      that fails is not a refusal (see {!build}). *)
   type error =
     | Dune_missing
         (** No dune on PATH. Remedy: [--units] or [--cmt-root] for artifacts
             built elsewhere. *)
-    | Build_failed
-        (** [dune build @check] failed; its errors already streamed through.
-            Lint presupposes a building project. *)
     | No_check_alias of string
         (** The named context is not merlin-enabled, so [@check] does not exist
             there. Remedy: lint the default context. *)
@@ -140,26 +139,46 @@ module Dune : sig
             roster: silence would read as cleanliness. Remedy: build first,
             or drop [--no-build]. *)
 
+  (** The type for what the build step did. *)
+  type build =
+    | Not_run  (** [build:false]: no dune was spawned. *)
+    | Succeeded  (** [dune build @check] exited 0. *)
+    | Failed
+        (** [dune build @check] exited non-zero, for any reason — a unit
+            that does not compile, another dune holding the build lock. Its
+            output has been printed on standard error. The roster is read
+            from the build tree as the failed build left it, and is never
+            complete: the unit set is not established. *)
+
   val roster :
     ?progress:Progress.t ->
     ?build:bool ->
     root:string ->
     unit ->
-    (Roster.t, error) result
+    (Roster.t * build, error) result
   (** [roster ~root ()] is the roster of the dune workspace at [root] —
       complete, with ownership metadata from the build tree's own layout and
       the cmi search path from the walked object directories plus the
-      dune-pkg store. [build] (defaults to [true]) runs [dune build @check]
-      first; [false] is [--no-build], where stale artifacts surface as
-      skips and never-built modules are absent. Only the build spawns dune;
-      its output streams through to the user before this function returns.
-      The roster read itself takes no lock and asks dune nothing, so it
-      runs beside a live watch server.
+      dune-pkg store — and what the build step did. [build] (defaults to
+      [true]) runs [dune build @check] first; [false] is [--no-build], where
+      stale artifacts surface as skips and never-built modules are absent.
+      Only the build spawns dune; its output (stdout and stderr together) is
+      captured and printed on standard error only when the build fails — a
+      successful build, forwarded to a watch server or not, prints nothing.
+      The roster read itself takes no lock and asks dune nothing, so it runs
+      beside a live watch server.
+
+      After a {!Failed} build the roster is the build tree as the failed
+      build left it, marked incomplete ([Roster.complete] is [false], so
+      project rules do not run), and empty when the failed build left no
+      build tree; per-unit witnesses decide which of its units can be judged.
+
+      Entries are paths relative to [root]: the caller reads them from
+      [root] (the check command enters [root] before it asks).
 
       [progress] names each of the two stretches this function spends its
       time in — the build, the build-tree read — on the caller's meter, and
-      keeps its clock moving while dune runs; dune's own output takes the
-      line back whenever it prints. Defaults to a meter that draws
+      keeps its clock moving while dune runs. Defaults to a meter that draws
       nothing. *)
 
   val pp_error : Format.formatter -> error -> unit

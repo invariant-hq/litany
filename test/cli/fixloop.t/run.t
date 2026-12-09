@@ -35,7 +35,7 @@ the third pass proving convergence.
   fix chain.ml: 1 applied
   pass 2 (rebuild + re-lint): 1 fix applied (1 file)
   pass 3 (rebuild + re-lint): clean
-  29 rules selected · 2 units · 0 findings · 2 fixes applied · 0 skipped · 1 facts-only
+  29 rules selected · 2 of 2 units judged · 0 findings · 2 fixes applied · 1 facts-only
   $ cat chain.ml
   let f xs = (xs = [])
 
@@ -69,14 +69,15 @@ The re-run picks up where the cap stopped and converges.
   fix chain.ml: 1 applied
   pass 1: 1 fix applied (1 file)
   pass 2 (rebuild + re-lint): clean
-  29 rules selected · 2 units · 0 findings · 1 fix applied · 0 skipped · 1 facts-only
+  29 rules selected · 2 of 2 units judged · 0 findings · 1 fix applied · 1 facts-only
   $ cat chain.ml
   let f xs = (Fun.id (Fun.id (xs = [])))
 
-The stop contract: a post-fix build failure stops the run — build error
-first, then the applied-fix list, then the exact stderr line scripts may
-grep for; exit 2 with the tree deliberately left modified. (The trap rule
-stands in for any build that a changed tree breaks.)
+The stop contract: a post-fix build failure stops the loop — dune's
+output on stderr, then the applied-fix list — and the units that still
+admit are judged once more; the page says the build failed, and the exit
+is 1 with the tree deliberately left modified. (The trap rule stands in
+for any build that a changed tree breaks.)
 
   $ cd .. && mkdir stop && cd stop
   $ cat > dune-project <<'EOP'
@@ -92,9 +93,14 @@ stands in for any build that a changed tree breaks.)
   $ env -u INSIDE_DUNE litany check --fix 2> stderr.log
   fix length.ml: 1 applied
   pass 1: 1 fix applied (1 file)
-  [2]
-  $ grep -A2 "dune build @check failed" stderr.log
-  litany: dune build @check failed; its errors are above. Lint presupposes a building project.
+  Warning 0 [not-judged]: the build failed — its output is on standard error; units it did not compile are not judged and project rules did not run [build-failed]
+    Hint: fix the build, then check again
+  
+  28 rules selected · 2 of 2 units judged · build failed · 0 findings · 1 fix applied · 1 facts-only
+  [1]
+  $ grep -v "^ *[0-9]* |\|\^" stderr.log
+  File "dune", line 2, characters 0-82:
+  Command exited with code 1.
   applied fix: length.ml [needless-list-length]: compare with []
   files were modified; git diff shows the applied fixes
   $ cat length.ml
@@ -120,7 +126,7 @@ bytes, so the fixed unit now skips stale — the message's very point.)
   Warning 0 [redundant-not-not]: double negation is redundant
     fix (safe): drop the double negation
   
-  29 rules selected · 2 units · 1 finding (1 fixable) · 1 fix applied · 0 skipped · 1 facts-only
+  29 rules selected · 2 of 2 units judged · 1 finding (1 fixable) · 1 fix applied · 1 facts-only
   [1]
   $ cat chain.ml
   let f xs = (xs = [])
@@ -144,11 +150,11 @@ and the pass line counts it.
   > EOP
   $ env -u INSIDE_DUNE litany check --fix 2>&1 | sed -n '1p;$p'
   fix app.ml: 0 applied, 1 more with --unsafe
-  29 rules selected · 2 units · 1 finding (1 fixable) · 0 fixes applied · 0 skipped · 1 facts-only
+  29 rules selected · 2 of 2 units judged · 1 finding (1 fixable) · 0 fixes applied · 1 facts-only
   $ env -u INSIDE_DUNE litany check --fix --unsafe
   fix app.ml: 1 applied
   pass 1: 1 fix applied (1 file, 1 unsafe)
   pass 2 (rebuild + re-lint): clean
-  29 rules selected · 2 units · 0 findings · 1 fix applied · 0 skipped · 1 facts-only
+  29 rules selected · 2 of 2 units judged · 0 findings · 1 fix applied · 1 facts-only
   $ cat app.ml
   let g xs = xs

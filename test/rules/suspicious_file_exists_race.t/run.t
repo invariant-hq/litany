@@ -45,5 +45,5 @@ silent.
                           ^^^^^^^^^^^^^^^^^^^^^^^^^
   Warning 0 [suspicious-file-exists-race]: the exists check races with the guarded operation; perform it and handle the exception
   
-  1 rule selected · 1 unit · 2 findings · 0 skipped
+  1 rule selected · 1 of 1 unit judged · 2 findings
   [1]

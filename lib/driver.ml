@@ -9,15 +9,15 @@
 
 (* {1 Exit contract}
 
-   The stable exit contract: 0 clean, 1 findings, 2 could-not-run, 3 internal
-   error. The codes live here because they are the driver's results
+   The exit contract: 0 clean (everything asked was judged, nothing open),
+   1 not clean (an open finding, or something not judged), 2 could not run.
+   The codes live here because they are the driver's results
    ([Engine.Report.exit_code] already owns 0/1); the cmdliner-facing
    mapping ([code_of_eval], the documented exits table) stays in bin. *)
 
 let exit_ok = 0
-let exit_findings = 1
+let exit_unclean = 1
 let exit_refusal = 2
-let exit_internal = 3
 
 let refuse fmt =
   Format.kfprintf
@@ -26,21 +26,17 @@ let refuse fmt =
       exit_refusal)
     Format.err_formatter ("litany: " ^^ fmt)
 
-(* The exit precedence law's one home: refusal 2 > internal 3 > findings 1 >
-   clean 0. A refusal names a run that could not stand — the tree or the
-   store is not in a runnable state — and outranks even a fixer bug: the
-   refusal's remedy must run first, and the bug recurs on the re-run. Every
-   return of [run_check] passes through here, so the precedence is declared,
-   never emergent from which return fires first. (The all-skip
-   escalation is the one refinement on top: it fires only on a [Completed]
-   run whose code would otherwise read clean — it refuses silent success,
-   never softens a louder exit.) *)
+(* The exit law's one home. A refusal names a run that could not stand —
+   the adapter could not re-read the roster mid-run — and outranks
+   everything. A fixer bug anywhere in the run is a rule bug: not clean,
+   even when a later pass reads clean. Every return of [run_check] but the
+   corrections lane's stated exception passes through here. *)
 type stop = Completed | Refused
 
 let exit_of stop ~bug report =
   match stop with
   | Refused -> exit_refusal
-  | Completed -> if bug then exit_internal else Engine.Report.exit_code report
+  | Completed -> if bug then exit_unclean else Engine.Report.exit_code report
 
 (* The [_build]-component path test behind the build-scoped fix refusal:
    [--fix] must never write into a build tree, whoever produced it. The
@@ -686,8 +682,13 @@ let resolver_of roster =
 let skip_rank_slug sk = (Unit.Skip.rank sk, Unit.Skip.slug sk)
 
 (* The admission listing, behind [--list-units]: load every entry, print units and
-   skips in (source, artifact) order, then the counted summary. *)
-let listing roster ~build_current =
+   skips in (source, artifact) order, then the counted summary. The roster
+   line says [complete] only when nothing was skipped — a project-capable
+   roster with skips is a universe the project rules would not run over —
+   and the exit is the run's own law for what admission alone can tell: a
+   failed build or an asked skip is not clean. *)
+let listing roster ~build_current ~build_failed ~rules ~keep =
+  let asked = Engine.asked ?keep rules in
   let resolver = resolver_of roster in
   let entries =
     (* The listing's order is its own law: by source path, then artifact. *)
@@ -704,6 +705,7 @@ let listing roster ~build_current =
   in
   let skips = Hashtbl.create 8 in
   let admitted = ref 0 in
+  let unclean = ref build_failed in
   List.iter
     (fun entry ->
       match Unit.load ~resolver ~build_current entry with
@@ -724,6 +726,7 @@ let listing roster ~build_current =
           let key = skip_rank_slug sk in
           Hashtbl.replace skips key
             (1 + Option.value (Hashtbl.find_opt skips key) ~default:0);
+          if asked (Roster.Entry.source entry) then unclean := true;
           Printf.printf "skip %s (%s)\n"
             (Roster.Entry.source entry)
             (Unit.Skip.message sk))
@@ -739,8 +742,16 @@ let listing roster ~build_current =
     !admitted skipped
     (if by_reason = [] then ""
      else Printf.sprintf " (%s)" (String.concat ", " by_reason));
-  if Roster.project_capable roster then print_string "roster: complete\n"
-  else print_string "roster: none (project rules unavailable)\n"
+  if build_failed then print_string "build: failed\n";
+  if not (Roster.project_capable roster) then
+    print_string "roster: none (project rules unavailable)\n"
+  else if skipped > 0 then
+    Printf.printf
+      "roster: incomplete (%d %s skipped; project rules would be withheld)\n"
+      skipped
+      (if skipped = 1 then "entry" else "entries")
+  else print_string "roster: complete\n";
+  if !unclean then exit_unclean else exit_ok
 
 (* {1 Fix application} *)
 
@@ -815,7 +826,7 @@ type pass_result = {
   applied : int;  (** Fixes written this pass. *)
   unsafe_applied : int;  (** The [Unsafe] subset of [applied]. *)
   files : string list;  (** Paths written this pass. *)
-  bug : bool;  (** A fixer bug surfaced (exit 3). *)
+  bug : bool;  (** A fixer bug surfaced (not clean). *)
   log : (string * string * string) list;
       (** (path, rule, title) per applied fix — the stop contract's list. *)
 }
@@ -826,8 +837,8 @@ type totals = {
   run_bug : bool;
 }
 (** Run-spanning totals, threaded through the convergence recursion — the
-    summary's applied count, the stop contract's cumulative list, and the exit-3
-    latch. *)
+    summary's applied count, the stop contract's cumulative list, and the
+    fixer-bug latch. *)
 
 (* One [--fix] pass over the report's kept findings — suppressed and expected
    findings never reach here ([Report.findings] excludes them by
@@ -1073,12 +1084,15 @@ let findings_fingerprint findings =
     (String.concat "\x01" (List.sort String.compare (List.map entry findings)))
 
 (* The specced stop contract (doc/dev/design.md, Fixes): a post-fix
-   build failure stops the run — build error first (it already streamed),
-   then the applied-fix list, then the exact stderr line scripts may grep
-   for; the tree is deliberately left modified. The exit is the caller's,
-   through [exit_of Refused] — the precedence law's home. *)
-let stop_after_build_failure err ~log =
-  Format.eprintf "litany: %a@." Adapter.Dune.pp_error err;
+   rebuild that fails, or that the adapter refuses, stops the fix loop —
+   the build's output first (already printed by the adapter), then the
+   applied-fix list, then the exact stderr line scripts may grep for; the
+   tree is deliberately left modified. A refusal ([err]) names itself; a
+   failed build goes on to one last judging pass (the caller's). *)
+let stop_after_build_failure ?err ~log () =
+  Option.iter
+    (fun err -> Format.eprintf "litany: %a@." Adapter.Dune.pp_error err)
+    err;
   List.iter
     (fun (path, rule, title) ->
       Format.eprintf "applied fix: %s [%s]: %s@." path rule title)
@@ -1234,95 +1248,6 @@ let explain_withheld_page report ~roster =
                   "withheld: nothing else — %s ran over the complete universe\n"
                   (String.concat ", " ran)))
 
-(* The all-skip escalation gate, the policy the unit contract places
-   above the loader (Unit.Skip's headnote) — the wrong-compiler
-   ("cmt magic mismatch") refusal, generalized to every all-skip cause: a
-   non-empty roster of which nothing was analyzed — zero
-   linted, zero facts-only, every unit skipped, whatever the mix of skip
-   kinds — is a refusal, never an all-skipped success. A run that skipped
-   everything analyzed nothing, and "ran fine, reported nothing" must not
-   read as quietly green at the one byte CI reads — silence must stay
-   distinguishable from cleanliness. The page
-   still renders first — the skip listing is the diagnosis — then the
-   refusal is the verdict. Any analyzed unit in the mix keeps the
-   per-unit skip behavior: mixed stores are the common case (one
-   measured real store was 67% foreign) and stay counted skips. An empty
-   roster analyzed nothing
-   because there was nothing; it stays the honest empty report.
-   [--list-units] never escalates: the listing is the diagnosis surface
-   for exactly this state.
-
-   The gate speaks two messages. The specialized arm
-   ([wholesale_mismatch]): every unit a wrong-magic skip under one same
-   foreign compiler generation — a workspace wholesale-built by another
-   compiler — refuses naming both versions and the one remedy.
-   Generation, not magic bytes: one compiler writes two magics — a cmt
-   whose module has no mli leads with its embedded cmi block's magic —
-   so a single foreign store surfaces both, and raw-magic equality read
-   a wholesale 5.5 store (176 [Caml1999I037] beside 488 [Caml1999T037]
-   in one large application store) as mixed. The equality is
-   [Unit.Skip.same_generation], the refusal-side counterpart of
-   admission accepting both of this compiler's magics. The general arm
-   catches every other all-skip roster — all-stale, all-unreadable, a
-   second foreign generation, any mixture — with the skip breakdown and
-   the remedy per kind. *)
-let all_skipped report =
-  match Engine.Report.units report with
-  | [] -> None
-  | units ->
-      let skips =
-        List.filter_map
-          (fun (_, outcome) ->
-            match (outcome : Engine.Report.outcome) with
-            | Skipped sk -> Some sk
-            | Linted | Facts_only -> None)
-          units
-      in
-      if List.compare_lengths skips units = 0 then Some skips else None
-
-(* One remedy per skip kind, for the general arm's refusal line. *)
-let skip_remedy = function
-  | Unit.Skip.Stale | Unit.Skip.Modified_during_run -> "rebuild, then re-run"
-  | Unit.Skip.Wrong_magic _ ->
-      "install litany in the switch that built these artifacts"
-  | Unit.Skip.Missing_source -> "restore the missing sources"
-  | Unit.Skip.Missing_artifact -> "build the project, then re-run"
-  | Unit.Skip.Unreadable _ -> "rebuild to regenerate the artifacts"
-  | Unit.Skip.Derived_needs_build ->
-      "re-run with the build step so derived sources carry its evidence"
-  | Unit.Skip.Partial_or_packed ->
-      "point litany at the unpacked implementation units"
-
-(* The skip kinds present, in slug rank order, each with its count and
-   remedy: "stale 2 (rebuild, then re-run); unreadable 1 (...)". *)
-let skip_breakdown skips =
-  let tally = Hashtbl.create 8 in
-  List.iter
-    (fun sk ->
-      let rank = Unit.Skip.rank sk in
-      match Hashtbl.find_opt tally rank with
-      | Some (n, first) -> Hashtbl.replace tally rank (n + 1, first)
-      | None -> Hashtbl.add tally rank (1, sk))
-    skips;
-  Hashtbl.fold (fun rank group acc -> (rank, group) :: acc) tally []
-  |> List.sort (fun (rank, _) (rank', _) -> Int.compare rank rank')
-  |> List.map (fun (_, (n, sk)) ->
-      Printf.sprintf "%s %d (%s)" (Unit.Skip.slug sk) n (skip_remedy sk))
-  |> String.concat "; "
-
-let wholesale_mismatch report =
-  match Engine.Report.units report with
-  | (_, Engine.Report.Skipped (Unit.Skip.Wrong_magic first)) :: rest
-    when List.for_all
-           (fun (_, outcome) ->
-             match outcome with
-             | Engine.Report.Skipped (Unit.Skip.Wrong_magic { found; _ }) ->
-                 Unit.Skip.same_generation found first.found
-             | Linted | Facts_only | Skipped _ -> false)
-           rest ->
-      Some (Unit.Skip.Wrong_magic first)
-  | _ -> None
-
 (* One mode surface, the illegal combinations unrepresentable: [fix] is an
    option record — no [--unsafe] without [--fix]; [rebuild] is the build
    capability — a lane converges iff it knows how to re-run its build, so
@@ -1353,14 +1278,15 @@ let wholesale_mismatch report =
    report says — dune processes corrections only from actions that exit 0
    (a nonzero exit silently drops them), and the diffs themselves fail
    the build, so findings still gate; no corrections written → the normal
-   law. Litany cannot see whether the invoking stanza carries
+   law. This is the exit contract's one stated exception. Litany cannot see
+   whether the invoking stanza carries
    (corrections produce) — without the field dune discards the corrected
    files silently, a green build with fixes dropped — so the proposal
    note always names the field. *)
 type fix = { unsafe : bool; corrections : string option }
 
 let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
-    ~rules ~catalog ~keep ~fix ~explain_withheld =
+    ~build_failed ~rules ~catalog ~keep ~fix ~explain_withheld =
   let jobs =
     match (fix, jobs) with
     | Some _, given ->
@@ -1384,11 +1310,14 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
      lists, linear overall. *)
   let totals = { run_applied = 0; run_log = []; run_bug = false } in
   (* Exit is the state of the tree left behind — the final pass's report,
-     after revalidation — under [exit_of]'s declared precedence: a refusal
-     outranks a fixer bug, a fixer bug anywhere in the run outranks a later
+     after revalidation, marked when its roster came from a failed build —
+     under [exit_of]'s law: a fixer bug anywhere in the run outranks a later
      clean pass. *)
-  let finish report snapshots ~written ~roster totals =
+  let finish report snapshots ~written ~roster ~build_failed totals =
     let report = revalidate report snapshots ~written in
+    let report =
+      if build_failed then Engine.Report.with_build_failure report else report
+    in
     render_page report snapshots ~format
       ~fixes:
         (match fix with
@@ -1397,26 +1326,7 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
         | None -> `Hint)
       ~notes_detail:explain_withheld;
     if explain_withheld then explain_withheld_page report ~roster;
-    (* [exit_of] first; the all-skip escalation claims only the byte that would
-       otherwise read clean (it refuses silent success, never softens a
-       louder exit). *)
-    let code = exit_of Completed ~bug:totals.run_bug report in
-    if code <> exit_ok then code
-    else
-      match all_skipped report with
-      | None -> exit_ok
-      | Some skips -> (
-          (* The page above is the diagnosis; the refusal is the verdict
-             — the specialized message when the whole store is
-             one foreign generation, the breakdown-plus-remedies
-             otherwise. *)
-          match wholesale_mismatch report with
-          | Some sk ->
-              refuse "artifacts were %s — install litany in this switch"
-                (Unit.Skip.message sk)
-          | None ->
-              refuse "nothing was analyzed — every unit was skipped: %s"
-                (skip_breakdown skips))
+    exit_of Completed ~bug:totals.run_bug report
   in
   let pass_line n result ~clean ~proposed =
     (* Corrections mode narrates once, below — a "pass 1" line would number
@@ -1438,17 +1348,27 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
         Printf.printf "pass %d (rebuild + re-lint): %d %s applied (%s)\n" n
           result.applied (fixes result.applied) detail
     else if n > 1 then
-      if clean then Printf.printf "pass %d (rebuild + re-lint): clean\n" n
-      else Printf.printf "pass %d (rebuild + re-lint): findings remain\n" n
+      Printf.printf "pass %d (rebuild + re-lint): %s\n" n
+        (match clean with
+        | `Clean -> "clean"
+        | `Findings -> "findings remain"
+        | `Not_judged -> "not everything judged")
   in
-  let rec pass n roster ~build_current totals ~fps =
+  (* [fix] is per pass: the last pass after a failed post-fix build judges
+     without fixing. [rebuild] is per pass too: a roster a failed build
+     produced cannot converge by rebuilding, so its pass is one-pass. *)
+  let rec pass n roster ~build_current ~build_failed ~fix totals ~fps =
+    let rebuild = if build_failed then None else rebuild in
+    let finish report snapshots ~written totals =
+      finish report snapshots ~written ~roster ~build_failed totals
+    in
     let report, snapshots, baselines =
       run_engine ~progress
         ~label:(if n = 1 then "" else Printf.sprintf "pass %d" n)
         ~jobs ~cache roster ~build_current ~rules ~catalog ~keep
     in
     match fix with
-    | None -> finish report snapshots ~written:[] ~roster totals
+    | None -> finish report snapshots ~written:[] totals
     | Some { unsafe; corrections } -> (
         let fp = findings_fingerprint (Engine.Report.findings report) in
         match List.find_opt (fun (_, fp') -> String.equal fp' fp) fps with
@@ -1468,7 +1388,7 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
               (if m = n - 1 then "the applied fixes resolved nothing"
                else "antagonistic fixes are undoing each other");
             flush stdout;
-            finish report snapshots ~written:[] ~roster totals
+            finish report snapshots ~written:[] totals
         | None -> (
             let result =
               apply_pass ~unsafe ~into:corrections report ~baselines
@@ -1481,14 +1401,17 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
               }
             in
             pass_line n result
-              ~clean:(Engine.Report.exit_code report = 0)
+              ~clean:
+                (if Engine.Report.exit_code report = exit_ok then `Clean
+                 else if Engine.Report.findings report <> [] then `Findings
+                 else `Not_judged)
               ~proposed:(corrections <> None);
             (* The pass lines are stdout, the rebuild streams on stderr:
                flush at the boundary so a captured transcript interleaves
                determinately. *)
             flush stdout;
             if result.applied = 0 then
-              finish report snapshots ~written:[] ~roster totals
+              finish report snapshots ~written:[] totals
             else
               match (corrections, rebuild) with
               | Some _, _ ->
@@ -1510,28 +1433,27 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
                      exit 0, so any other byte here would silently drop the
                      fixes, while the diffs themselves already fail the
                      build. The page and its code still render first: the
-                     transcript is the evidence either way. *)
-                  let (_ : int) =
-                    finish report snapshots ~written:[] ~roster totals
-                  in
+                     transcript is the evidence either way. The exit
+                     contract's one stated exception. *)
+                  let (_ : int) = finish report snapshots ~written:[] totals in
                   exit_ok
               | None, None ->
                   (* The one-pass direct-write lanes ([--units],
-                     [--cmt-root], [--no-build]): this run cannot re-run
-                     the roster's build, so convergence is the caller's
-                     loop and the note says so. *)
+                     [--cmt-root], [--no-build], a failed build): this run
+                     cannot re-run the roster's build, so convergence is the
+                     caller's loop and the note says so. *)
                   Printf.printf
                     "%d %s applied — artifacts are now stale; rebuild and \
                      re-run to converge\n"
                     result.applied (fixes result.applied);
-                  finish report snapshots ~written:result.files ~roster totals
+                  finish report snapshots ~written:result.files totals
               | None, Some rebuild -> (
                   if n >= max_passes then begin
                     Printf.printf
                       "pass cap (%d) reached — re-run litany check --fix to \
                        continue converging\n"
                       max_passes;
-                    finish report snapshots ~written:result.files ~roster totals
+                    finish report snapshots ~written:result.files totals
                   end
                   else
                     match
@@ -1541,10 +1463,21 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
                         rebuild
                     with
                     | Error err ->
-                        stop_after_build_failure err ~log:totals.run_log;
+                        stop_after_build_failure ~err ~log:totals.run_log ();
                         exit_of Refused ~bug:totals.run_bug report
-                    | Ok roster' ->
-                        pass (n + 1) roster' ~build_current:true totals
+                    | Ok (roster', Adapter.Dune.Failed) ->
+                        (* The fixes left a tree that does not build: stop
+                           fixing, say what was written, and judge what the
+                           failed build left — its page and exit stand. *)
+                        stop_after_build_failure ~log:totals.run_log ();
+                        pass (n + 1) roster' ~build_current:false
+                          ~build_failed:true ~fix:None totals
+                          ~fps:((n, fp) :: fps)
+                    | Ok
+                        ( roster',
+                          (Adapter.Dune.Succeeded | Adapter.Dune.Not_run) ) ->
+                        pass (n + 1) roster' ~build_current:true
+                          ~build_failed:false ~fix totals
                           ~fps:((n, fp) :: fps))))
   in
-  pass 1 roster ~build_current totals ~fps:[]
+  pass 1 roster ~build_current ~build_failed ~fix totals ~fps:[]

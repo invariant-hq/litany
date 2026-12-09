@@ -66,6 +66,10 @@ module Report = struct
     failures : failure list;
     rules_selected : int;
     keep : path:string -> rule:string -> bool;
+    asked : string -> bool;
+        (** Whether the run was asked about a path: some selected rule's
+            reports there survive [keep]. *)
+    build_failed : bool;
     severity_of : string -> Rule.Severity.t option;
     view : view Lazy.t;
   }
@@ -331,11 +335,27 @@ module Report = struct
       rep.project_dropped rep.rows
 
   let rules_selected rep = rep.rules_selected
+  let asked rep path = rep.asked path
 
+  let not_judged rep =
+    List.filter (fun (p, _) -> rep.asked p) (skipped_pairs rep.rows)
+
+  let with_build_failure rep = { rep with build_failed = true }
+  let build_failed rep = rep.build_failed
+
+  (* The verdict: 0 only when every selected rule judged every unit the run
+     was asked about and nothing is open. Everything the run did not judge
+     — an asked skip, a rule that raised, a project rule that did not run, a
+     kind-gated rule with nothing to gate on, a failed build — is as unclean
+     as a finding: the caller's next action differs, the page says which. *)
   let exit_code rep =
-    if rep.failures <> [] then 3
-    else if (Lazy.force rep.view).v_findings <> [] then 1
-    else 0
+    let clean =
+      (Lazy.force rep.view).v_findings = []
+      && rep.failures = [] && (not rep.build_failed) && not_judged rep = []
+      && rep.withheld_rules = []
+      && List.for_all (fun (_, block) -> block = None) (project_rules rep)
+    in
+    if clean then 0 else 1
 
   let remake rep ~rows ~project_findings =
     {
@@ -352,7 +372,7 @@ module Report = struct
      project-rule disposition derives from the rows, moves every project rule
      to [Incomplete] with the demoted unit among the blockers, dropping
      project findings from the page. Rule failures stay — they happened, and
-     exit 3's dominance must not silently soften. *)
+     the bug must not go silent. *)
   let demote ~path skip rep =
     if List.mem_assoc path rep.rows then
       let rows =
@@ -407,8 +427,12 @@ module Summary = struct
     findings : int;
     fixable : int;
     suppressed : int;
-    skipped : int;
-    skipped_by_reason : (string * int) list;
+    not_judged : int;
+    not_judged_by_reason : (string * int) list;
+    ignored : int;
+    rules_withheld : int;
+    rule_failures : int;
+    build_failed : bool;
     dropped : int;
     degraded : int;
     exit_code : int;
@@ -416,20 +440,23 @@ module Summary = struct
 
   let of_report rep =
     let linted = ref 0 and facts_only = ref 0 and skipped = ref 0 in
-    let skips = Hashtbl.create 8 in
     List.iter
       (fun (_, outcome) ->
         match (outcome : Report.outcome) with
         | Report.Linted -> incr linted
         | Report.Facts_only -> incr facts_only
-        | Report.Skipped sk ->
-            incr skipped;
-            (* Grouped by the skip taxonomy's machine slug, in
-               declaration-order rank — the vocabulary both renderers share. *)
-            let key = (Unit.Skip.rank sk, Unit.Skip.slug sk) in
-            Hashtbl.replace skips key
-              (1 + Option.value (Hashtbl.find_opt skips key) ~default:0))
+        | Report.Skipped _ -> incr skipped)
       (Report.units rep);
+    let not_judged = Report.not_judged rep in
+    let skips = Hashtbl.create 8 in
+    List.iter
+      (fun (_, sk) ->
+        (* Grouped by the skip taxonomy's machine slug, in declaration-order
+           rank — the vocabulary both renderers share. *)
+        let key = (Unit.Skip.rank sk, Unit.Skip.slug sk) in
+        Hashtbl.replace skips key
+          (1 + Option.value (Hashtbl.find_opt skips key) ~default:0))
+      not_judged;
     let findings = ref 0 and fixable = ref 0 in
     Report.iter_findings rep (fun ~rule:_ ~severity:_ f ->
         incr findings;
@@ -442,12 +469,19 @@ module Summary = struct
       findings = !findings;
       fixable = !fixable;
       suppressed = List.length (Report.suppressed rep);
-      skipped = !skipped;
-      skipped_by_reason =
+      not_judged = List.length not_judged;
+      not_judged_by_reason =
         List.map
           (fun ((_, slug), n) -> (slug, n))
           (List.sort compare
              (Hashtbl.fold (fun k n acc -> (k, n) :: acc) skips []));
+      ignored = !skipped - List.length not_judged;
+      rules_withheld =
+        List.length
+          (List.filter (fun (_, b) -> b <> None) (Report.project_rules rep))
+        + List.length (Report.withheld_rules rep);
+      rule_failures = List.length (Report.failures rep);
+      build_failed = Report.build_failed rep;
       dropped = Report.dropped rep;
       degraded = List.length (Report.degraded rep);
       exit_code = Report.exit_code rep;
@@ -1338,7 +1372,7 @@ let decode_payload bytes =
         None
 
 (* Cacheable = replayable in any later run: a rule failure must stay live
-   (recomputing keeps the exception and exit 3 honest), and a unit that
+   (recomputing keeps the exception honest), and a unit that
    first demanded a failing cmi read must recompute so its degradation note
    tracks the still-broken state instead of a snapshot of it — which also
    keeps the note's position warm/cold-identical, since its origin unit
@@ -1367,6 +1401,12 @@ end
 
 (* {1 The run} *)
 
+let asked ?keep rules =
+  let names = List.map Rule.name rules in
+  match keep with
+  | None -> fun _ -> true
+  | Some keep -> fun path -> List.exists (fun rule -> keep ~path ~rule) names
+
 let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
   (match duplicate_name rules with
   | Some n -> invalid_arg ("Engine.run: duplicate rule name " ^ n)
@@ -1387,6 +1427,7 @@ let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
      answer to it like any other report — (ignore all) on a path silences
      the auditors there too. Applied in the report's derived views, so a
      stored payload is selection-neutral. *)
+  let keep_given = keep in
   let keep =
     match keep with Some f -> f | None -> fun ~path:_ ~rule:_ -> true
   in
@@ -1580,7 +1621,7 @@ let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
      every consumer page reads: a skip blocks every rule (the universal
      claim), an ambiguous unit name blocks every rule (the engine tabulates
      admitted names itself), a failed [collect] blocks that rule alone (its
-     universe has a hole and the failure, exit 3, is already visible).
+     universe has a hole and the failure is already visible).
      Project findings answer to a reduced emit contract: the units are
      dropped by now, so no corroboration and no attribute suppression
      apply; ghost locations drop (counted), [keep] selects by the finding's
@@ -1645,6 +1686,8 @@ let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
         !failures;
     rules_selected = List.length rules;
     keep;
+    asked = asked ?keep:keep_given rules;
+    build_failed = false;
     severity_of;
     view = Report.make_view ~rows ~capable ~project_findings ~keep ~severity_of;
   }

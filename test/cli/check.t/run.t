@@ -25,13 +25,21 @@ pinned at the first release — dev until then).
   $ cp -R . ../proj-before
 
 The default check runs the launch catalog over every admitted unit and
-prints the report — findings first (this fixture is clean), then one
-summary line. A clean run exits 0. Rule findings are exercised by
-test/rules/check.t.
+prints the report — findings first (this fixture has none), then what was
+not judged, by cause, then one summary line. Exit 0 needs every selected
+rule to judge every unit: here the interface-only gamma.mli has no cmt to
+admit and this lane carries no stanza kinds (the kind-gated rule is
+withheld), so the run is not clean — exit 1. Rule findings are exercised
+by test/rules/check.t.
 
   $ litany check --cmt-root .
-  28 rules selected · 3 units · 0 findings · 1 skipped (missing-artifact 1) · 1 facts-only
+  File "gamma.mli", line 1:
+  Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
+    Hint: build the project, then check again
+  
+  26 rules selected · 3 of 4 units judged · 0 findings · 1 not judged (missing-artifact 1) · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  [1]
 
 A plain check is read-only (pinned by bytes): the workspace
 after it is identical to the copy taken before. The result cache under
@@ -48,15 +56,25 @@ The M2 admission listing lives behind --list-units.
   skip gamma.mli (missing artifact — no cmt to admit for this unit)
   summary: 4 entries, 3 admitted, 1 skipped (missing-artifact 1)
   roster: none (project rules unavailable)
+  [1]
 
 Editing a source after the build makes its digest disagree with the one the
-compiler recorded: the unit is stale, counted, and never linted — in the run
-and in the listing alike.
+compiler recorded: the unit is stale, named as not judged, and never
+linted — in the run and in the listing alike, both exiting 1.
 
   $ printf '(* edited after the build *)\n' >> beta.ml
   $ litany check --cmt-root .
-  28 rules selected · 2 units · 0 findings · 2 skipped (stale 1, missing-artifact 1) · 1 facts-only
+  File "beta.ml", line 1:
+  Warning 0 [not-judged]: stale — the source changed since the compiler read it [stale]
+    Hint: build, then check again
+    
+  File "gamma.mli", line 1:
+  Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
+    Hint: build the project, then check again
+  
+  26 rules selected · 2 of 4 units judged · 0 findings · 2 not judged (stale 1, missing-artifact 1) · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  [1]
   $ litany check --cmt-root . --list-units
   unit alpha.ml (direct)
   skip beta.ml (stale — the source changed since the compiler read it)
@@ -64,6 +82,7 @@ and in the listing alike.
   skip gamma.mli (missing artifact — no cmt to admit for this unit)
   summary: 4 entries, 2 admitted, 2 skipped (stale 1, missing-artifact 1)
   roster: none (project rules unavailable)
+  [1]
 
 An artifact written by another compiler generation is refused at its magic
 number, before any decode. The version this litany reads varies with the
@@ -79,15 +98,28 @@ toolchain, so it is masked here.
   summary: 5 entries, 2 admitted, 3 skipped (stale 1, wrong-magic 1, missing-artifact 1)
   roster: none (project rules unavailable)
   $ litany check --cmt-root .
-  28 rules selected · 2 units · 0 findings · 3 skipped (stale 1, wrong-magic 1, missing-artifact 1) · 1 facts-only
+  File "beta.ml", line 1:
+  Warning 0 [not-judged]: stale — the source changed since the compiler read it [stale]
+    Hint: build, then check again
+    
+  File "junk.ml", line 1:
+  Warning 0 [not-judged]: built with magic "Caml1999T099"; this litany reads OCaml 5.5 [wrong-magic]
+    Hint: install litany in the switch that built these artifacts
+    
+  File "gamma.mli", line 1:
+  Warning 0 [not-judged]: missing artifact — no cmt to admit for this unit [missing-artifact]
+    Hint: build the project, then check again
+  
+  26 rules selected · 2 of 5 units judged · 0 findings · 3 not judged (stale 1, wrong-magic 1, missing-artifact 1) · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  [1]
 
-An uncaught renderer failure follows the internal-error exit contract:
-with stdout closed the report
-write raises, and the CLI exits 3 — internal error, never a silent 0.
+An uncaught renderer failure is an internal error outside any rule: with
+stdout closed the report write raises, and the CLI exits 2 — litany could
+not run, never a silent 0.
 
   $ litany check --cmt-root . 1>&- 2>/dev/null
-  [3]
+  [2]
 
 A missing walk root is a refusal, not a listing.
 
@@ -102,12 +134,15 @@ format is terminal-dependent, plain is not.
   EXIT STATUS
          litany check exits with:
   
-         0   the run completed with no findings.
+         0   every selected rule judged every unit the run was asked about, and
+             no finding is open.
   
-         1   the run completed with findings.
+         1   not clean: at least one open finding, or something was not judged
+             (a skipped unit, a withheld rule, a rule that raised on a unit, a
+             failed build). A --fix run inside dune that wrote corrections
+             exits 0: dune processes corrections only from actions that exit 0.
   
-         2   refusal: adapter error or unusable invocation.
-  
-         3   internal error: a rule failed.
+         2   litany could not run: bad arguments, a configuration that does not
+             parse, an adapter refusal, or an internal error outside a rule.
   
   SEE ALSO

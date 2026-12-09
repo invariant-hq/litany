@@ -3,11 +3,20 @@
 ;   litany check --select all,pedantic,restriction,nursery
 ;
 ; The fixture trees under test/ hold
-; deliberately bad code (FIRE-marked rule provocations) and compiled
-; goldens; findings there are the suites' subject, never defects.
+; deliberately bad code (FIRE-marked rule provocations), compiled goldens
+; and deliberately unadmittable units (test/cli/fixture/gamma.mli, an
+; interface-only unit); findings and skips there are the suites' subject,
+; never defects. An ignored path is not asked about, so its skips do not
+; make the gate unclean.
 (per-path
  (paths test/rules/**/fixtures/** test/rules/fixture/** test/rules/fixture_allow/**
-        test/unit/fixtures/**
+        test/unit/fixtures/** test/cli/fixture/**
         bench/**/fixtures/** _build/**/fixtures/**)
  (ignore all)
  (reason "rule fixtures are deliberate provocations; the suites own them"))
+
+; The gate runs inside dune, where no unit carries a stanza kind: the
+; kind-gated rule could never run here, and a withheld rule is not clean.
+; Deselecting it says so instead of failing every test run.
+(lint
+ (ignore suspicious-str-formatter))

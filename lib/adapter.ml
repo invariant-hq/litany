@@ -386,30 +386,27 @@ let path_has prog =
 
 (* Bounded retention: the one spawn bounds what it retains in memory. It
    deliberately has no timeout: a legitimate dune build may be arbitrarily
-   long, and its output streams to the user who can interrupt it. *)
+   long, and the user can interrupt it. *)
 
-(* The retained-transcript bound for the forwarded build: classification
-   reads only the leading bytes of dune's error output. *)
-let forward_capture_limit = 8 * 1024 * 1024
+(* The retained-transcript bound for the captured build: the copy printed
+   when the build fails stops growing here. *)
+let capture_limit = 8 * 1024 * 1024
 
-(* Runs [argv] with stdout and stderr merged into one stream that is both
-   forwarded to our stderr as it arrives and captured — the build's output
-   must stream through to the user, and the refusal classification needs to
-   read it. Forwarding is unbounded; the retained copy stops growing at
-   [forward_capture_limit] (classification degrades to the generic refusal,
-   never to unbounded memory). *)
-let run_forwarding ~progress ~root argv =
+(* Runs [argv] with stdout and stderr merged into one captured stream —
+   nothing reaches the user while it runs: a build's output is noise on
+   every run but the one where it failed, and that one prints it (the
+   caller's decision). The retained copy stops growing at [capture_limit];
+   [truncated] says it did. The meter keeps its clock moving while the
+   child runs. *)
+let run_captured ~progress ~root argv =
   let r, w = Unix.pipe ~cloexec:true () in
   let pid =
     with_cwd root (fun () -> Unix.create_process argv.(0) argv Unix.stdin w w)
   in
   Unix.close w;
   let buf = Buffer.create 1024 in
+  let truncated = ref false in
   let chunk = Bytes.create 8192 in
-  (* The child's own output owns stderr while it flows: the meter's line is
-     erased before a chunk is forwarded and redrawn on the next quiet poll, so
-     a build that prints and a build that sits silent both read correctly. The
-     poll timeout only paces the clock — the read below is the same read. *)
   let rec drain () =
     match Unix.select [ r ] [] [] 0.1 with
     | exception Unix.Unix_error (Unix.EINTR, _, _) -> drain ()
@@ -420,18 +417,17 @@ let run_forwarding ~progress ~root argv =
         match Unix.read r chunk 0 (Bytes.length chunk) with
         | 0 -> ()
         | n ->
-            if Buffer.length buf < forward_capture_limit then
-              Buffer.add_subbytes buf chunk 0 n;
-            Progress.clear progress;
-            output stderr chunk 0 n;
-            flush stderr;
+            let room = capture_limit - Buffer.length buf in
+            if n > room then truncated := true;
+            Buffer.add_subbytes buf chunk 0 (min n room);
+            Progress.refresh progress;
             drain ()
         | exception Unix.Unix_error (Unix.EINTR, _, _) -> drain ())
   in
   drain ();
   Unix.close r;
   let _, status = Unix.waitpid [] pid in
-  (status, Buffer.contents buf)
+  (status, Buffer.contents buf, !truncated)
 
 (* {1 The unit file} *)
 
@@ -807,9 +803,10 @@ let executable_stanza_names sexps =
 module Dune = struct
   type error =
     | Dune_missing
-    | Build_failed
     | No_check_alias of string
     | No_build_tree of string
+
+  type build = Not_run | Succeeded | Failed
 
   (* Both the build spawn and dune's root resolution pin dune's root to the
      directory litany was pointed at ([--root .] with the child's cwd
@@ -819,20 +816,35 @@ module Dune = struct
      directory", silently breaking litany's own --root promise. The build
      is the one dune subprocess left in this adapter, and it composes with
      a live watch: a secondary [dune build] forwards its request to the
-     watch server holding the lock instead of fighting it. *)
+     watch server holding the lock instead of fighting it.
+
+     The build's output is captured and printed only when the build fails,
+     whatever the reason — a unit that does not compile, another dune
+     holding the lock: the failure is the build's to explain, in its own
+     words, and a failed build is not a refusal. The one exception is a
+     context without the [@check] alias: no build of this workspace can
+     ever succeed there, so litany cannot run. *)
   let build_check ~progress ~root =
-    let status, out =
-      run_forwarding ~progress ~root
+    let status, out, truncated =
+      run_captured ~progress ~root
         [| "dune"; "build"; "--root"; "."; "@check" |]
     in
     match status with
-    | Unix.WEXITED 0 -> Ok ()
+    | Unix.WEXITED 0 -> Ok Succeeded
     | _ ->
         if
           contains_substring ~sub:"Alias \"check\"" out
           && contains_substring ~sub:"not defined" out
         then Error (No_check_alias "default")
-        else Error Build_failed
+        else begin
+          Progress.clear progress;
+          prerr_string out;
+          if truncated then
+            Printf.eprintf "litany: dune's output was cut at %d MiB\n"
+              (capture_limit / (1024 * 1024));
+          flush stderr;
+          Ok Failed
+        end
 
   (* One tolerant scan per stanza directory, memoized — one directory owns
      many walked units. The scan reads the editable dune file: stanza
@@ -1067,29 +1079,41 @@ module Dune = struct
               Progress.phase progress "building";
               build_check ~progress ~root
             end
-            else Ok ()
+            else Ok Not_run
           with
           | Error _ as e -> e
-          | Ok () ->
+          | Ok build -> (
               Progress.phase progress "reading the build tree";
               let context = "_build/default" in
               (* A missing default context is a refusal, never an empty
                  "complete" roster: a workspace that renamed its default
                  context (or was never built, under --no-build) builds
-                 nothing here, and silence would read as cleanliness. *)
-              if not (is_real_dir (root // context)) then
-                Error (No_build_tree context)
-              else Ok (build_tree_roster ~root ~context))
+                 nothing here, and silence would read as cleanliness. After
+                 a failed build the roster is never complete — the unit set
+                 is not established — so project rules do not run, and a
+                 failed build that left no tree is an empty roster: the run
+                 says the build failed and judged nothing. *)
+              let tree = is_real_dir (root // context) in
+              match build with
+              | Failed ->
+                  let roster =
+                    if tree then build_tree_roster ~root ~context
+                    else Roster.v []
+                  in
+                  Ok
+                    ( Roster.v ~complete:false
+                        ~cmi_dirs:(Roster.cmi_dirs roster)
+                        (Roster.entries roster),
+                      Failed )
+              | Not_run | Succeeded ->
+                  if not tree then Error (No_build_tree context)
+                  else Ok (build_tree_roster ~root ~context, build)))
 
   let pp_error ppf = function
     | Dune_missing ->
         Format.fprintf ppf
           "dune is not on PATH. Pass --cmt-root DIR to lint artifacts built \
            elsewhere."
-    | Build_failed ->
-        Format.fprintf ppf
-          "dune build @@check failed; its errors are above. Lint presupposes a \
-           building project."
     | No_check_alias context ->
         Format.fprintf ppf
           "the %s context is not merlin-enabled, so its @@check alias does not \

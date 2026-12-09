@@ -86,7 +86,7 @@ line when the unit has one.
       ^^^^^^^^^^^^^^^
   Warning 0 [unused-export]: alone is exported but never used by another unit in this workspace
   
-  2 rules selected · 5 units · 5 findings · 0 skipped
+  2 rules selected · 5 of 5 units judged · 5 findings
   [1]
 
 Determinism: facts ride the per-unit payloads, so the sharded lane and the
@@ -105,14 +105,20 @@ cache state are unobservable.
 The honesty gate: a project rule's claim is universally quantified, so one
 fact-skip withholds every project report — no findings survive, the
 summary names the blockers, and --explain-withheld spells out which skip
-blocked which rule.
+blocked which rule. The stale unit and the two withheld rules were not
+judged: exit 1.
 
   $ echo "(* edited after the build *)" >> island_top.ml
   $ env -u INSIDE_DUNE litany check --no-build --select unused-export,dead-code --explain-withheld
-  2 rules selected · 4 units · 0 findings · 1 skipped (stale 1)
+  File "island_top.ml", line 1:
+  Warning 0 [not-judged]: stale — the source changed since the compiler read it [stale]
+    Hint: build, then check again
+  
+  2 rules selected · 4 of 5 units judged · 0 findings · 1 not judged (stale 1) · 2 rules withheld
   roster: project rules withheld (island_top.ml: stale — the source changed since the compiler read it)
   withheld dead-code: blocked by island_top.ml (stale — the source changed since the compiler read it)
   withheld unused-export: blocked by island_top.ml (stale — the source changed since the compiler read it)
+  [1]
 
 A rebuild restores the universe; --explain-withheld also answers when
 nothing was withheld.
@@ -169,7 +175,7 @@ rules still run.
   > let () = ignore (Wlib.Walpha.used 2)
   > EOP
   $ env -u INSIDE_DUNE litany check --select unused-export,dead-code --explain-withheld
-  2 rules selected · 4 units · 0 findings · 0 skipped · 1 facts-only
+  2 rules selected · 4 of 4 units judged · 0 findings · 1 facts-only
   note _build/default/wlib.ml-gen: generated (path ends in .ml-gen) — facts-only
   withheld: nothing — dead-code, unused-export ran over the complete universe
 
@@ -182,8 +188,9 @@ per-unit.)
 Duplicate compilation unit names — two executables both named main.ml, an
 ordinary layout — collapse the name-keyed cross-module identity. The engine
 tabulates admitted unit names itself and blocks every project report with
-the duplicates named: never a rule failure (exit 3), never findings (or
-silent false negatives) over a collapsed identity.
+the duplicates named: never a rule failure, never findings (or silent
+false negatives) over a collapsed identity. Withheld rules are not
+judged, so the run is not clean: exit 1.
 
   $ cd .. && mkdir dup && cd dup
   $ cat > dune-project <<'EOP'
@@ -203,10 +210,11 @@ silent false negatives) over a collapsed identity.
   > let () = print_string "b"
   > EOP
   $ env -u INSIDE_DUNE litany check --select unused-export,dead-code --explain-withheld
-  2 rules selected · 2 units · 0 findings · 0 skipped
+  2 rules selected · 2 of 2 units judged · 0 findings · 2 rules withheld
   roster: project rules withheld (duplicate compilation unit name Dune__exe__Main: bin/main.ml, tools/main.ml)
   withheld dead-code: duplicate compilation unit name Dune__exe__Main: bin/main.ml, tools/main.ml — cross-module identity is keyed by unit name
   withheld unused-export: duplicate compilation unit name Dune__exe__Main: bin/main.ml, tools/main.ml — cross-module identity is keyed by unit name
+  [1]
 
 Two pinned classification hazards. The scanned dune files split
 (test)/(tests) stanzas from (executable)/(executables) — kind test, the
@@ -275,7 +283,7 @@ nobody is reported.
           ^^^^^^
   Warning 0 [unused-export]: nobody is exported but never used by another unit in this workspace
   
-  2 rules selected · 9 units · 2 findings · 0 skipped
+  2 rules selected · 9 of 9 units judged · 2 findings
   withheld: nothing — dead-code, unused-export ran over the complete universe
   [1]
 
@@ -302,5 +310,5 @@ withheld (zero findings proves no unused-allow fires either).
   > [@@@litany.allow "unused-export: keep spare"]
   > EOP
   $ env -u INSIDE_DUNE litany check --select unused-export,dead-code
-  2 rules selected · 5 units · 0 findings · 0 skipped
+  2 rules selected · 5 of 5 units judged · 0 findings
   note alpha.ml: directive names project rule "unused-export"; project findings answer to configuration only in this release

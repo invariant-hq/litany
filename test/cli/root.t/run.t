@@ -14,13 +14,17 @@ spawns; the build — the one dune subprocess — must carry --root.
   > SH
   $ chmod +x shim/dune
 
-The build spawn (the shim's failure classifies as an ordinary build
-failure — exit 2, nothing runs after it):
+The build spawn (the shim's failure is an ordinary failed build: its
+captured output is shown, nothing was built so nothing is judged, and
+the page says why — exit 1, never a refusal):
 
   $ ARGLOG=$PWD/args.log PATH=$PWD/shim:$PATH env -u INSIDE_DUNE litany check --root proj
   shim-refused
-  litany: dune build @check failed; its errors are above. Lint presupposes a building project.
-  [2]
+  Warning 0 [not-judged]: the build failed — its output is on standard error; units it did not compile are not judged and project rules did not run [build-failed]
+    Hint: fix the build, then check again
+  
+  28 rules selected · 0 of 0 units judged · build failed · 0 findings
+  [1]
 
 --no-build spawns nothing at all: the roster is read straight from the
 build tree, so a never-built project is an honest refusal — silence must

@@ -5,32 +5,38 @@
 
 open Cmdliner
 
-(* The stable exit contract: 0 clean, 1 findings, 2 could-not-run, 3 internal
-   error — one table, declared on every command. The codes themselves live
-   with the driver ([Litany.Driver] — its results are these codes); this
-   module re-exports them beside the cmdliner-facing mapping below. *)
+(* The stable exit contract: 0 clean, 1 not clean (an open finding or
+   something not judged), 2 could not run — one table, declared on every
+   command. The codes themselves live with the driver ([Litany.Driver] —
+   its results are these codes); this module re-exports them beside the
+   cmdliner-facing mapping below. *)
 let exit_ok = Litany.Driver.exit_ok
-let exit_findings = Litany.Driver.exit_findings
+let exit_unclean = Litany.Driver.exit_unclean
 let exit_refusal = Litany.Driver.exit_refusal
-let exit_internal = Litany.Driver.exit_internal
 
 let exits =
   [
-    Cmd.Exit.info exit_ok ~doc:"the run completed with no findings.";
-    Cmd.Exit.info exit_findings ~doc:"the run completed with findings.";
+    Cmd.Exit.info exit_ok
+      ~doc:
+        "every selected rule judged every unit the run was asked about, and no \
+         finding is open.";
+    Cmd.Exit.info exit_unclean
+      ~doc:
+        "not clean: at least one open finding, or something was not judged (a \
+         skipped unit, a withheld rule, a rule that raised on a unit, a failed \
+         build). A $(b,--fix) run inside dune that wrote corrections exits 0: \
+         dune processes corrections only from actions that exit 0.";
     Cmd.Exit.info exit_refusal
-      ~doc:"refusal: adapter error or unusable invocation.";
-    Cmd.Exit.info exit_internal ~doc:"internal error: a rule failed.";
+      ~doc:
+        "litany could not run: bad arguments, a configuration that does not \
+         parse, an adapter refusal, or an internal error outside a rule.";
   ]
 
 (* cmdliner reserves 124 for command-line parse errors and 125 for
-   unexpected exceptions; the former folds into refusal (2) and
-   the latter is internal (3). The mapping lives here so the contract
-   has one home. *)
-let code_of_eval = function
-  | 124 -> exit_refusal
-  | 125 -> exit_internal
-  | code -> code
+   unexpected exceptions; both fold into could-not-run (2) — an exception
+   that escapes to cmdliner is an internal error outside any rule. The
+   mapping lives here so the contract has one home. *)
+let code_of_eval = function 124 | 125 -> exit_refusal | code -> code
 
 let refuse = Litany.Driver.refuse
 

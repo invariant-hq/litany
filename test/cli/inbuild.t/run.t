@@ -72,7 +72,7 @@ subprocess is spawned by litany; the deps line already built the tree.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  28 rules selected · 3 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  26 rules selected · 3 of 3 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=1
 
@@ -97,7 +97,7 @@ silent on bin/'s, and the root rule above keeps reporting both.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  28 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped
+  26 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`) · 1 rule withheld
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=1
   $ cat > lib/dune <<'EOP'
@@ -132,7 +132,7 @@ dune corrections and never writes a source.)
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  28 rules selected · 3 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  26 rules selected · 3 of 3 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=1
 
@@ -163,8 +163,9 @@ The sources are untouched — the refusal fired before any analysis.
   let drained xs = List.length xs = 0
   let () = assert (drained [] && Store.Depot.is_empty [])
 
-A clean project's report rule is green — the gate passes, and the page
-is the summary alone, shown whenever the action actually runs. (The
+A project with no finding is still not clean while a selected rule was
+withheld: no unit in this lane carries a stanza kind, so the kind-gated
+rule cannot run, and the gate fails with the summary saying so. (The
 findings are fixed by hand here; from a shell, litany check --fix is
 the lane — pinned in fixloop.t.)
 
@@ -183,8 +184,24 @@ the lane — pinned in fixloop.t.)
   >  (action (run litany check)))
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @lint 2>&1; echo "exit=$?"
-  28 rules selected · 3 units · 0 findings · 0 skipped · 1 facts-only
+  File "dune", lines 1-4, characters 0-90:
+  1 | (rule
+  2 |  (alias lint)
+  3 |  (deps (sandbox none) (alias_rec check))
+  4 |  (action (run litany check)))
+  26 rules selected · 3 of 3 units judged · 0 findings · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
+  exit=1
+
+Deselecting the rule the lane cannot run is the caller's explicit
+choice, and narrowing does not make a run unclean: the gate passes, and
+the page is the summary alone.
+
+  $ cat > litany <<'EOP'
+  > (lint (ignore suspicious-str-formatter))
+  > EOP
+  $ env -u INSIDE_DUNE dune build --root . @lint 2>&1; echo "exit=$?"
+  25 rules selected · 3 of 3 units judged · 0 findings · 1 facts-only
   exit=0
 
 The dune lang 3.23 project: every user rule is sandboxed there —
@@ -264,7 +281,7 @@ unsandboxed lane's report.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  28 rules selected · 3 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  26 rules selected · 3 of 3 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=1
 
@@ -300,7 +317,7 @@ and shows the same change.)
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  28 rules selected · 3 units · 2 findings (2 fixable) · 2 fixes proposed · 0 skipped · 1 facts-only
+  26 rules selected · 3 of 3 units judged · 2 findings (2 fixable) · 2 fixes proposed · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   File "bin/main.ml", line 1, characters 0-0:
   --- bin/main.ml
@@ -336,12 +353,21 @@ staging, and dune promote is the writer.
   let ids xs = List.map fst xs
 
 Convergence spans promotions: the promoted sources stale the artifacts,
-the next build rebuilds and re-runs the rule, and the lane is green.
+the next build rebuilds and re-runs the rule, and no finding is left.
+The run wrote no correction, so the exit is the verdict's: the
+kind-gated rule was withheld, which is not clean (deselect it, as
+above, for a green lane).
 
   $ env -u INSIDE_DUNE dune build --root . @lint 2>&1; echo "exit=$?"
-  28 rules selected · 3 units · 0 findings · 0 fixes proposed · 0 skipped · 1 facts-only
+  File "dune", lines 1-5, characters 0-104:
+  1 | (rule
+  2 |  (alias lint)
+  3 |  (deps (alias_rec check))
+  4 |  (corrections produce)
+  5 |  (action (run litany check --fix)))
+  26 rules selected · 3 of 3 units judged · 0 findings · 0 fixes proposed · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
-  exit=0
+  exit=1
 
 --fix without (corrections produce) is the silent-drop hazard: dune
 discards the corrected files at teardown, so the build goes green with
@@ -368,7 +394,7 @@ that line is the only signal.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  28 rules selected · 3 units · 1 finding (1 fixable) · 1 fix proposed · 0 skipped · 1 facts-only
+  26 rules selected · 3 of 3 units judged · 1 finding (1 fixable) · 1 fix proposed · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   exit=0
 

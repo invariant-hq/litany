@@ -8,25 +8,25 @@
     takes. *)
 
 val exit_ok : int
-(** Exit 0: the run completed with no findings. *)
+(** Exit 0: every selected rule judged every unit the run was asked about, and
+    no finding is open. *)
 
-val exit_findings : int
-(** Exit 1: the run completed with findings. *)
+val exit_unclean : int
+(** Exit 1: not clean — an open finding, or something was not judged (a skipped
+    unit, a withheld rule, a rule that raised on a unit, a failed build). *)
 
 val exit_refusal : int
-(** Exit 2: Litany could not run — adapter error or unusable invocation. *)
-
-val exit_internal : int
-(** Exit 3: an internal error — a rule failed. *)
+(** Exit 2: Litany could not run — bad arguments, a configuration that does not
+    parse, an adapter refusal, an internal error outside a rule. *)
 
 val exits : Cmdliner.Cmd.Exit.info list
 (** The exit-code documentation, declared on every command. *)
 
 val code_of_eval : int -> int
 (** [code_of_eval c] maps [Cmdliner.Cmd.eval']'s result onto the contract above:
-    cmdliner's reserved 124 (unusable invocation) becomes {!exit_refusal} and
-    125 (unexpected exception) becomes {!exit_internal}; every other code is a
-    command's own and passes through. *)
+    cmdliner's reserved 124 (unusable invocation) and 125 (an unexpected
+    exception: an internal error outside a rule) become {!exit_refusal}; every
+    other code is a command's own and passes through. *)
 
 val refuse : ('a, Format.formatter, unit, int) format4 -> 'a
 (** [refuse fmt ...] prints [litany: <message>] on standard error and is

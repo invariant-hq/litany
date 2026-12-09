@@ -15,45 +15,44 @@
 
 (** {1:exit Exit contract and refusals}
 
-    0 clean, 1 findings, 2 could-not-run, 3 internal error. The codes live here
-    because they are the driver's results ({!Engine.Report.exit_code} already
-    owns 0/1); the cmdliner-facing mapping (eval-code folding, the documented
-    exits table) stays in [bin/]. *)
+    Three statuses. 0: every selected rule judged every unit the run was asked
+    about, and no finding is open. 1: not clean — an open finding, or something
+    was not judged (a skipped unit, a withheld rule, a rule that raised on a
+    unit, a failed build). 2: litany could not run — bad arguments, a
+    configuration that does not parse, an adapter refusal, an internal error
+    outside a rule. One stated exception: a corrections-lane run that wrote a
+    correction exits 0 ({!type:fix}). The codes live here because they are
+    the driver's results ({!Engine.Report.exit_code} already owns 0/1); the
+    cmdliner-facing mapping (eval-code folding, the documented exits table)
+    stays in [bin/]. *)
 
 val exit_ok : int
-(** Exit 0: the run completed with no findings. *)
+(** Exit 0: clean — everything asked was judged and no finding is open. *)
 
-val exit_findings : int
-(** Exit 1: the run completed with findings. *)
+val exit_unclean : int
+(** Exit 1: not clean — an open finding, or something was not judged. *)
 
 val exit_refusal : int
-(** Exit 2: Litany could not run — adapter error or unusable invocation. *)
-
-val exit_internal : int
-(** Exit 3: an internal error — a rule failed. *)
+(** Exit 2: Litany could not run — adapter refusal, unusable invocation, or an
+    internal error outside a rule. *)
 
 val refuse : ('a, Format.formatter, unit, int) format4 -> 'a
 (** [refuse fmt ...] prints [litany: <message>] on standard error and is
     {!exit_refusal}. Nothing runs after a refusal is printed; the caller returns
     the code. *)
 
-(** The type for how a run ended: it completed, or it refused mid-flight (a
-    post-fix build failure). *)
+(** The type for how a run ended: it completed, or it refused mid-flight (the
+    adapter could not re-read the roster after a fix pass). *)
 type stop = Completed | Refused
 
 val exit_of : stop -> bug:bool -> Engine.Report.t -> int
-(** [exit_of stop ~bug rep] is the run's exit code under the declared precedence
-    law: refusal [2] > internal [3] > findings [1] > clean [0]. A [Refused] stop
-    is {!exit_refusal} regardless of [bug] — the refusal's remedy must run
-    first, and the bug recurs on the re-run; a [Completed] stop with [bug] (a
-    fixer constructed an invalid fix anywhere in the run) is {!exit_internal} —
-    a rule that constructs invalid fixes must not hide behind a later clean
-    pass; otherwise the code is the report's own ([Engine.Report.exit_code]).
-    Every return of {!run_check} passes through this function, so the precedence
-    is declared here, never emergent from which return fires first — with one
-    refinement on top: the all-skip escalation turns a [Completed] run whose
-    code would otherwise be [0] into a refusal, so it refuses silent success
-    without ever softening a louder exit. *)
+(** [exit_of stop ~bug rep] is the run's exit code. A [Refused] stop is
+    {!exit_refusal}: litany could not run to the end. A [Completed] stop with
+    [bug] (a fixer constructed an invalid fix anywhere in the run) is
+    {!exit_unclean} — a rule that constructs invalid fixes must not hide behind
+    a later clean pass; otherwise the code is the report's own
+    ([Engine.Report.exit_code]). Every return of {!run_check} but the
+    corrections lane's stated exception passes through this function. *)
 
 val under_build : string -> bool
 (** [under_build path] is [true] iff [path] has a [_build] component — the path
@@ -169,8 +168,8 @@ end
     the same code path, as the cache's warm-vs-cold identity.
 
     A crashed or garbled child loses exactly its shard: the parent reports it on
-    standard error, its entries become counted skips, every other shard's
-    results land, and the exit law is the report's own. *)
+    standard error, its entries become skips the page names as not judged,
+    every other shard's results land, and the exit law is the report's own. *)
 module Parallel : sig
   val default_jobs : unit -> int
   (** [default_jobs ()] is the default worker count:
@@ -212,10 +211,22 @@ val findings_fingerprint : (string * Finding.t) list -> string
     nothing, a repeat of an earlier one means antagonistic fixes are undoing
     each other. *)
 
-val listing : Roster.t -> build_current:bool -> unit
-(** [listing roster ~build_current] is the [--list-units] surface: load every
-    entry, print units and skips in (source, artifact) order, then the counted
-    summary and the roster's project-capability line. *)
+val listing :
+  Roster.t ->
+  build_current:bool ->
+  build_failed:bool ->
+  rules:Rule.t list ->
+  keep:(path:string -> rule:string -> bool) option ->
+  int
+(** [listing roster ~build_current ~build_failed ~rules ~keep] is the
+    [--list-units] surface and its exit code: load every entry, print units and
+    skips in (source, artifact) order, then the counted summary and the
+    roster's line. The roster line reads [complete] only when the roster is
+    project-capable and no entry was skipped; a project-capable roster with
+    skips reads [incomplete], naming the count. The code is
+    {!exit_unclean} when the build failed or an entry the run would be asked
+    about ({!Engine.asked} over [rules] and [keep]) was skipped — the run would
+    not judge it — and {!exit_ok} otherwise. *)
 
 (** The report formats. [Text] is the report page on stdout — the page humans
     read and the page dune's diagnostic parser accepts from a failing action
@@ -256,12 +267,14 @@ type fix = { unsafe : bool; corrections : string option }
 
 val run_check :
   progress:Progress.t ->
-  rebuild:(unit -> (Roster.t, Adapter.Dune.error) result) option ->
+  rebuild:(unit -> (Roster.t * Adapter.Dune.build, Adapter.Dune.error) result)
+  option ->
   format:format ->
   jobs:int option ->
   cache:Result_cache.t option ->
   Roster.t ->
   build_current:bool ->
+  build_failed:bool ->
   rules:Rule.t list ->
   catalog:Rule.t list ->
   keep:(path:string -> rule:string -> bool) option ->
@@ -269,10 +282,16 @@ val run_check :
   explain_withheld:bool ->
   int
 (** [run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
-     ~rules ~catalog ~keep ~fix ~explain_withheld] is the run, and its exit code
-    under {!exit_of}'s precedence law. The run-spanning invariant: each pass is
-    a complete run over a current roster, and a re-run continues converging —
-    nothing carries between invocations but the tree itself.
+     ~build_failed ~rules ~catalog ~keep ~fix ~explain_withheld] is the run,
+    and its exit code under {!exit_of}. The run-spanning invariant: each pass
+    is a complete run over a current roster, and a re-run continues
+    converging — nothing carries between invocations but the tree itself.
+
+    [build_failed] says the build that produced [roster] failed
+    ({!Adapter.Dune.Failed}): the run judges every unit that passes admission,
+    marks its report ({!Engine.Report.with_build_failure}) so the page says the
+    build failed and the exit is {!exit_unclean} at best, and does not rebuild
+    — a [--fix] run then applies one pass, like a lane without a build.
 
     [progress] is the run's meter ({!Litany.Progress}): the driver counts each
     pass over the roster into it — a [--fix] pass is labelled by its number, a
@@ -294,24 +313,18 @@ val run_check :
 
     Without [fix]: one engine pass (sharded when the worker count exceeds 1),
     end-of-run revalidation (each admitted source re-read at render; a unit
-    whose bytes changed since analysis is demoted to a counted
-    modified-during-run skip), then the report page in [format] — plus the
-    withheld explanation when [explain_withheld]. With [fix]: apply the
-    findings' fixes after each pass; with [rebuild] convergence spans builds —
-    rebuild, re-join, re-lint, deferred conflict losers picked up on later
-    passes, capped at 3 passes. Convergence must observe progress: a pass whose
+    whose bytes changed since analysis is demoted to a modified-during-run
+    skip, not judged), then the report page in [format] — plus the withheld
+    explanation when [explain_withheld]. With [fix]: apply the findings' fixes
+    after each pass; with [rebuild] convergence spans builds — rebuild,
+    re-join, re-lint, deferred conflict losers picked up on later passes,
+    capped at 3 passes. Convergence must observe progress: a pass whose
     finding multiset reproduces an earlier pass's ({!findings_fingerprint})
     stops the loop with the repeat named — no-progress or oscillating fixes —
-    and never advises a re-run that cannot converge. A post-fix build failure
-    stops the run with the applied-fix list and the exact stderr line scripts
-    grep for ([files were modified; git diff shows the applied fixes]) — a
-    refusal, so {!exit_of} yields {!exit_refusal} even when a fixer bug was
-    latched. A non-empty roster of which nothing was analyzed — every unit
-    skipped — renders the page (the skip listing is the diagnosis) and then
-    escalates to a refusal — a store that yields zero analyzed units must never
-    read as success — instead of reading as quietly green: the all-wrong-magic
-    single-generation store refuses naming both compiler versions; every other
-    all-skip mix refuses with the skip breakdown and the remedy per kind. The
-    escalation claims only a run that would otherwise exit {!exit_ok} — failures
-    and findings keep their own, louder exits. An empty roster stays the honest
-    empty report, exit 0. *)
+    and never advises a re-run that cannot converge. A post-fix build that
+    fails stops applying fixes: the applied-fix list and the exact stderr line
+    scripts grep for ([files were modified; git diff shows the applied fixes])
+    print, then one last pass judges the roster the failed build left, without
+    fixing, and its page and exit stand. A roster of which nothing was judged
+    is not clean like any other: the page names every cause. An empty roster
+    is the honest empty report, exit 0 unless its build failed. *)

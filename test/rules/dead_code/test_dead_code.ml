@@ -207,7 +207,7 @@ let honesty =
              executables both named main.ml); a byte-identical copy of
              dcx_lone.ml against the original's cmt admits fine and gives
              Dcx_lone two distinct declaring paths. The run must neither
-             fail (exit 3) nor report over the collapsed identity: the
+             raise in the rule nor report over the collapsed identity: the
              engine tabulates admitted names itself and blocks the report
              with the duplicate named. *)
           let dup =

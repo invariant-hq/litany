@@ -58,7 +58,7 @@ and all — so a plain check runs none of it and says so.
 
   $ env -u INSIDE_DUNE litany check 2>&1 | grep -E "restricted-dependency|rules selected"
   litany: rule "restricted-dependency" is configured but not selected
-  28 rules selected · 3 units · 0 findings · 0 skipped · 1 facts-only
+  28 rules selected · 3 of 3 units judged · 0 findings · 1 facts-only
 
 Selected by exact name: every reference resolving to a forbidden
 declaration fires, the message carrying the configured use remedy
@@ -87,7 +87,7 @@ stay clean.
                                  ^^^^^^^^^
   Warning 0 [restricted-dependency]: Stdlib.Obj is a restricted module; use a typed interface
   
-  1 rule selected · 3 units · 4 findings · 0 skipped · 1 facts-only
+  1 rule selected · 3 of 3 units judged · 4 findings · 1 facts-only
   [1]
 
 
@@ -99,7 +99,7 @@ configured-but-unselected trap, warned on the same channel.
   $ rm litany
   $ env -u INSIDE_DUNE litany check --select restricted-dependency 2>&1 | head -2
   litany: rule "restricted-dependency" is selected but not configured; it reports nothing without a (rule restricted-dependency ...) form
-  1 rule selected · 3 units · 0 findings · 0 skipped · 1 facts-only
+  1 rule selected · 3 of 3 units judged · 0 findings · 1 facts-only
 
 A forbid without its (use ...) remedy is a positioned refusal — the
 mandatory-remedy contract — and nothing runs.
@@ -121,4 +121,4 @@ config serves workspaces that lack the library entirely.
   >   (use "Fun.id")))
   > EOP
   $ env -u INSIDE_DUNE litany check --select restricted-dependency 2>&1 | head -1
-  1 rule selected · 3 units · 0 findings · 0 skipped · 1 facts-only
+  1 rule selected · 3 of 3 units judged · 0 findings · 1 facts-only

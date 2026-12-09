@@ -53,7 +53,7 @@ move — vendor/vlen.ml was analyzed, its report deselected.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
   
-  28 rules selected · 5 units · 1 finding (1 fixable — run `litany check --fix`) · 0 skipped · 2 facts-only
+  28 rules selected · 5 of 5 units judged · 1 finding (1 fixable — run `litany check --fix`) · 2 facts-only
   [1]
   $ env -u INSIDE_DUNE litany check --list-units | grep vendor/vlen.ml
   unit vendor/vlen.ml (direct)
@@ -73,7 +73,7 @@ replaces the default set; extend adds to it.
                       ^^^^^^^^^^^
   Warning 0 [restricted-dependency]: Stdlib.invalid_arg is a restricted value; use Import.invalid_arg'
   
-  1 rule selected · 5 units · 1 finding · 0 skipped · 2 facts-only
+  1 rule selected · 5 of 5 units judged · 1 finding · 2 facts-only
   [1]
 
 The per-rule option is live: the forbid above fires on deny.ml; forbidding
@@ -86,7 +86,7 @@ another value instead leaves the run clean.
   >   (use "Import.failwith'")))
   > EOP
   $ env -u INSIDE_DUNE litany check 2>&1 | head -1
-  1 rule selected · 5 units · 0 findings · 0 skipped · 2 facts-only
+  1 rule selected · 5 of 5 units judged · 0 findings · 2 facts-only
   $ env -u INSIDE_DUNE litany check > /dev/null 2>&1; echo "exit=$?"
   exit=0
 
@@ -96,7 +96,7 @@ errors off), and a given --ignore replaces the file's ignore.
 
   $ env -u INSIDE_DUNE litany check --select default 2>&1 | grep -E "rules selected|restricted"
   litany: rule "restricted-dependency" is configured but not selected
-  28 rules selected · 5 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 2 facts-only
+  28 rules selected · 5 of 5 units judged · 2 findings (2 fixable — run `litany check --fix`) · 2 facts-only
   $ cat > litany <<'EOP'
   > (lint (ignore needless-list-length))
   > EOP

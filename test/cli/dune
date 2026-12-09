@@ -55,6 +55,14 @@
  (applies_to unit)
  (deps %{bin:litany} ../vendor_ocamlc_loc/parse.exe))
 
+; The verdict: a failed build judges what it can and exits 1, the build's
+; own output only on failure, --list-units after a failed build, ignored
+; paths not asked about (a real nested dune project).
+
+(cram
+ (applies_to verdict)
+ (deps %{bin:litany}))
+
 ; The in-build lane: one user-written litany check rule under @lint in a
 ; real nested consumer project — the report page's diagnostics from the
 ; failing rule, --fix writing the real sources with convergence across
@@ -106,12 +114,11 @@
  (applies_to project)
  (deps %{bin:litany}))
 
-; The all-skip refusal pin: a non-empty roster of which nothing was
-; analyzed refuses —
-; the all-wrong-magic single-generation store naming both versions, every
-; other all-skip mix with the skip breakdown and the remedy per kind; any
-; analyzed unit in the mix keeps its counted skips. The fixture artifacts
-; are deps for the magic-independent (all-stale) cases.
+; The not-judged causes: a roster of which nothing was analyzed is never a
+; quiet exit 0 — every unit is named by cause (wrong magic per foreign
+; generation, unreadable, stale, missing artifact) with its remedy, exit 1.
+; The fixture artifacts are deps for the magic-independent (all-stale)
+; cases.
 
 (cram
  (applies_to magic)

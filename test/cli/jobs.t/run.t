@@ -54,7 +54,7 @@ line.
   $ grep -c "needless-list-length" page.j1
   2
   $ grep "rules selected" page.j1
-  28 rules selected · 5 units · 2 findings (2 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  28 rules selected · 5 of 5 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 facts-only
 
 An invalid worker count is a refusal.
 
@@ -97,8 +97,12 @@ assignment exact at -j 2.)
                              ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): compare with []
+    
+  File "two.ml", line 1:
+  Warning 0 [not-judged]: unreadable artifact — worker lost (exited 66) [unreadable]
+    Hint: rebuild to regenerate the artifacts
   
-  28 rules selected · 1 unit · 1 finding (1 fixable — run `litany check --fix`) · 1 skipped (unreadable 1)
+  28 rules selected · 1 of 2 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 not judged (unreadable 1)
   [1]
 
 The signal arm of the same lane names the signal: waitpid reports OCaml's

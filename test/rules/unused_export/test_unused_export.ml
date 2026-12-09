@@ -197,7 +197,7 @@ let honesty =
           | _ ->
               is_true ~msg:"healthy rule ran; failing rule blocked alone" false);
           is_true ~msg:"the healthy rule's findings stand" (view rep <> []);
-          equal ~msg:"the failures are the loud record (exit 3)" int 3
+          equal ~msg:"the failures are the loud record: not clean" int 1
             (Litany.Engine.Report.exit_code rep));
       test "duplicate unit names are engine-detected ambiguity, named"
         (fun () ->

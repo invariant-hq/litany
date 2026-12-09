@@ -75,6 +75,6 @@ exception, and the executable's exception never fire.
                 ^^^^^^^^^^^
   Warning 0 [restricted-public-exception]: exception Parse_error is declared in a public library interface; return a result instead
   
-  1 rule selected · 5 units · 1 finding · 0 skipped · 1 facts-only
+  1 rule selected · 5 of 5 units judged · 1 finding · 1 facts-only
   [1]
 

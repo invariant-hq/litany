@@ -61,6 +61,33 @@ let defuse_header_forgery line =
     ^ String.sub line (start + 5) (n - start - 5)
   else line
 
+(* The not-judged reports' vocabulary. One remedy per skip kind — the fact
+   is [Unit.Skip.message]'s, the next action is the page's. *)
+let skip_remedy = function
+  | Unit.Skip.Stale | Unit.Skip.Modified_during_run -> "build, then check again"
+  | Unit.Skip.Wrong_magic _ ->
+      "install litany in the switch that built these artifacts"
+  | Unit.Skip.Missing_source -> "restore the missing sources"
+  | Unit.Skip.Missing_artifact -> "build the project, then check again"
+  | Unit.Skip.Unreadable _ -> "rebuild to regenerate the artifacts"
+  | Unit.Skip.Derived_needs_build ->
+      "check with the build step so derived sources carry its evidence"
+  | Unit.Skip.Partial_or_packed ->
+      "make the unit compile, or point litany at the unpacked units"
+
+(* A wide cause names this many of its paths, then how many more. *)
+let cause_paths = 3
+
+let path_list paths =
+  let n = List.length paths in
+  String.concat ", " (List.filteri (fun i _ -> i < cause_paths) paths)
+  ^
+  if n > cause_paths then Printf.sprintf " and %d more" (n - cause_paths)
+  else ""
+
+(* The unit path a project rule's raising [report] is recorded at. *)
+let workspace = "(workspace)"
+
 let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
     ~source_of_path ppf rep =
   (* One dial, two derived views: the hint and the applied count cannot
@@ -212,11 +239,106 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
                (Printf.sprintf "fix (%s): %s"
                   (Fix.applicability_to_string (Fix.applicability fx))
                   (Fix.title fx))));
+  (* What was not judged, one report per cause — never one per unit — in the
+     finding grammar, after the findings and before the summary: a cause
+     that is one file is located at it ([File "<path>", line 1:]) so dune and
+     editors show it there; a wider cause is unlocated, names its count and
+     the first [cause_paths] paths. Located reports print first: the parser
+     stops at an unlocated line where a report should start, so a located
+     report after one would be lost to dune. *)
+  let not_judged = Engine.Report.not_judged rep in
+  let causes =
+    let skip_groups =
+      let groups = Hashtbl.create 8 in
+      (* A cause is a skip kind with one message: two foreign compilers,
+         or two different decode failures, are two causes — one report may
+         not name a version or a detail that is not every unit's. *)
+      List.iter
+        (fun (path, sk) ->
+          let key =
+            (Unit.Skip.rank sk, Unit.Skip.slug sk, Unit.Skip.message sk)
+          in
+          match Hashtbl.find_opt groups key with
+          | Some (first, paths) ->
+              Hashtbl.replace groups key (first, path :: paths)
+          | None -> Hashtbl.add groups key (sk, [ path ]))
+        not_judged;
+      Hashtbl.fold (fun key (sk, paths) acc -> (key, sk, List.rev paths) :: acc)
+        groups []
+      |> List.sort (fun (k, _, _) (k', _, _) -> compare k k')
+      |> List.map (fun ((_, slug, _), sk, paths) ->
+          match paths with
+          | [ path ] ->
+              ( Some path,
+                Printf.sprintf "%s [%s]" (Unit.Skip.message sk) slug,
+                [ "Hint: " ^ skip_remedy sk ] )
+          | paths ->
+              ( None,
+                Printf.sprintf "%d units: %s [%s]" (List.length paths)
+                  (Unit.Skip.message sk) slug,
+                [ path_list paths; "Hint: " ^ skip_remedy sk ] ))
+    in
+    let build =
+      if Engine.Report.build_failed rep then
+        [
+          ( None,
+            "the build failed — its output is on standard error; units it \
+             did not compile are not judged and project rules did not run \
+             [build-failed]",
+            [ "Hint: fix the build, then check again" ] );
+        ]
+      else []
+    in
+    let raised =
+      let by_rule = Hashtbl.create 4 in
+      List.iter
+        (fun (fl : Engine.Report.failure) ->
+          match Hashtbl.find_opt by_rule fl.rule with
+          | Some fls -> Hashtbl.replace by_rule fl.rule (fl :: fls)
+          | None -> Hashtbl.add by_rule fl.rule [ fl ])
+        (Engine.Report.failures rep);
+      Hashtbl.fold (fun rule fls acc -> (rule, List.rev fls) :: acc) by_rule []
+      |> List.sort (fun (r, _) (r', _) -> String.compare r r')
+      |> List.map (fun (rule, (fls : Engine.Report.failure list)) ->
+          let first = List.hd fls in
+          let bug = "a bug in the rule, not in this code [rule-raised]" in
+          match fls with
+          | [ fl ] when fl.unit_path <> workspace ->
+              ( Some fl.unit_path,
+                Printf.sprintf "rule %s raised here — %s" rule bug,
+                [ fl.message ] )
+          | fls ->
+              ( None,
+                Printf.sprintf "rule %s raised on %d %s — %s" rule
+                  (List.length fls)
+                  (if List.length fls = 1 then "unit" else "units")
+                  bug,
+                [
+                  path_list
+                    (List.map
+                       (fun (fl : Engine.Report.failure) -> fl.unit_path)
+                       fls);
+                  first.message;
+                ] ))
+    in
+    let all = skip_groups @ build @ raised in
+    List.filter (fun (at, _, _) -> at <> None) all
+    @ List.filter (fun (at, _, _) -> at = None) all
+  in
+  List.iter
+    (fun (at, message, more) ->
+      if !first_finding then first_finding := false else add "  ";
+      Option.iter (fun path -> add "File \"%s\", line 1:" path) at;
+      add "%s 0 [not-judged]: %s"
+        (paint (sev_color Rule.Severity.Warning) "Warning")
+        message;
+      add_continuation (List.concat_map (String.split_on_char '\n') more))
+    causes;
   (* The one aggregation: the counts printed here are the same [Summary] the
      json trailer serializes, so the human page and the machine channel
      cannot disagree on the truth set. *)
   let s = Engine.Summary.of_report rep in
-  if s.findings > 0 then Buffer.add_char buf '\n';
+  if s.findings > 0 || causes <> [] then Buffer.add_char buf '\n';
   let word n w = if n = 1 then w else w ^ "s" in
   let fixable =
     if s.fixable = 0 then ""
@@ -224,30 +346,31 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
       Printf.sprintf " (%d fixable — run `litany check --fix`)" s.fixable
     else Printf.sprintf " (%d fixable)" s.fixable
   in
-  let by_reason =
-    match s.skipped_by_reason with
+  let count n w = if n = 0 then "" else Printf.sprintf " · %d %s" n w in
+  let not_judged =
+    match s.not_judged_by_reason with
     | [] -> ""
     | counts ->
-        " ("
-        ^ String.concat ", "
-            (List.map (fun (slug, n) -> Printf.sprintf "%s %d" slug n) counts)
-        ^ ")"
+        Printf.sprintf " · %d not judged (%s)" s.not_judged
+          (String.concat ", "
+             (List.map (fun (slug, n) -> Printf.sprintf "%s %d" slug n) counts))
   in
-  let facts_only =
-    if s.facts_only > 0 then Printf.sprintf " · %d facts-only" s.facts_only
-    else ""
+  let build = if s.build_failed then " · build failed" else "" in
+  let withheld =
+    count s.rules_withheld (word s.rules_withheld "rule" ^ " withheld")
   in
-  let dropped =
-    match s.dropped with 0 -> "" | n -> Printf.sprintf " · %d dropped" n
+  let failures =
+    count s.rule_failures (word s.rule_failures "rule failure")
   in
-  let degraded =
-    match s.degraded with 0 -> "" | n -> Printf.sprintf " · %d degraded" n
-  in
-  let suppressed =
-    match s.suppressed with 0 -> "" | n -> Printf.sprintf " · %d suppressed" n
-  in
+  let ignored = count s.ignored "skipped in ignored paths" in
+  let facts_only = count s.facts_only "facts-only" in
+  let dropped = count s.dropped "dropped" in
+  let degraded = count s.degraded "degraded" in
+  let suppressed = count s.suppressed "suppressed" in
   (* The selection denominator opens the line: "0 findings" means nothing
-     without how many rules looked; degraded is counted here and
+     without how many rules looked; then how many units were judged out of
+     how many the run was asked about, and every cause of what was not
+     judged — a not-clean run never reads clean. Degraded is counted here and
      itemized below — reduced guarantees never hide in exit 0. *)
   let applied =
     match fixes_applied with
@@ -255,12 +378,14 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
     | Some (n, verb) ->
         Printf.sprintf " · %d %s %s" n (if n = 1 then "fix" else "fixes") verb
   in
-  add "%d %s selected · %d %s · %d %s%s%s · %d skipped%s%s%s%s%s"
+  let asked = s.units + s.not_judged in
+  add "%d %s selected · %d of %d %s judged%s · %d %s%s%s%s%s%s%s%s%s%s%s"
     s.rules_selected
     (word s.rules_selected "rule")
-    s.units (word s.units "unit") s.findings
+    s.units asked (word asked "unit") build s.findings
     (word s.findings "finding")
-    fixable applied s.skipped by_reason facts_only dropped degraded suppressed;
+    fixable applied not_judged withheld failures ignored facts_only dropped
+    degraded suppressed;
   (* The roster lines derive from the per-rule disposition algebra. The
      run-level blocks — not-capable, incomplete, ambiguous — hold for every
      rule identically, so they print once; a collect failure blocks one rule
@@ -321,10 +446,6 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
     (fun (path, note) ->
       if notes_detail || not (census note) then add "note %s: %s" path note)
     (Engine.Report.notes rep);
-  List.iter
-    (fun (fl : Engine.Report.failure) ->
-      add "rule %s failed on %s: %s" fl.rule fl.unit_path fl.message)
-    (Engine.Report.failures rep);
   Format.pp_print_string ppf (Buffer.contents buf)
 
 (* {1 JSON} *)
@@ -469,8 +590,8 @@ let json ppf rep =
   in
   (* The trailer, schema-versioned: the JSONL schema deliberately carries
      [schema_version] on every record and [failures]/[exit_code] in the
-     trailer — exit 3 is driven by failures, so a JSON consumer must see
-     them. [schema] is 1; additive keys do not bump it, a change to an
+     trailer — a failure is not judged work, so a JSON consumer must see
+     it. [schema] is 1; additive keys do not bump it, a change to an
      existing key's meaning does. The counts are [Engine.Summary] —
      the same aggregation the text page prints, serialized field-for-field,
      so the machine channel carries the whole truth set: the selection
@@ -478,19 +599,22 @@ let json ppf rep =
      included. *)
   let s = Engine.Summary.of_report rep in
   raw
-    "{\"summary\":{\"schema\":1,\"rules_selected\":%d,\"findings\":%d,\"fixable\":%d,\"units\":%d,\"linted\":%d,\"facts_only\":%d,\"suppressed\":%d,\"skipped\":["
+    "{\"summary\":{\"schema\":1,\"rules_selected\":%d,\"findings\":%d,\"fixable\":%d,\"units\":%d,\"linted\":%d,\"facts_only\":%d,\"suppressed\":%d,\"not_judged\":%d,\"ignored\":%d,\"rules_withheld\":%d,\"build_failed\":%b,\"skipped\":["
     s.rules_selected s.findings s.fixable s.units s.linted s.facts_only
-    s.suppressed;
+    s.suppressed s.not_judged s.ignored s.rules_withheld s.build_failed;
+  (* Every skipped unit with its reason; [ignored] marks the ones under a
+     path the configuration ignores — skipped, but never asked about. *)
   List.iteri
     (fun i (path, sk) ->
       if i > 0 then Buffer.add_char buf ',';
       Buffer.add_char buf '{';
       bytes_field "path" path;
       raw ",\"reason\":\"%s\"" (Unit.Skip.slug sk);
+      if not (Engine.Report.asked rep path) then raw ",\"ignored\":true";
       Buffer.add_char buf '}')
     skipped;
-  (* Rule failures dominate the exit law (exit 3): full records, so CI can
-     name the failing rule and unit without parsing the text page. *)
+  (* Rule failures are not-judged cells: full records, so CI can name the
+     failing rule and unit without parsing the text page. *)
   Buffer.add_string buf "],\"failures\":[";
   List.iteri
     (fun i (fl : Engine.Report.failure) ->

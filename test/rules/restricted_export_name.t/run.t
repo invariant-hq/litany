@@ -53,7 +53,7 @@ and all — so a plain check runs none of it and says so.
 
   $ env -u INSIDE_DUNE litany check 2>&1 | grep -E "restricted-export-name|rules selected"
   litany: rule "restricted-export-name" is configured but not selected
-  28 rules selected · 3 units · 0 findings · 0 skipped · 1 facts-only
+  28 rules selected · 3 of 3 units judged · 0 findings · 1 facts-only
 
 Selected by exact name: each offending exported name fires once, the
 message naming the condemning option; helper', hidden by naming.mli,
@@ -90,7 +90,7 @@ stays silent, and every root name of bare.ml is export surface.
           ^^^^^^^^^
   Warning 0 [restricted-export-name]: a_b_c_d_e carries 4 underscores, over the (max-underscores 3) limit for exported names
   
-  1 rule selected · 3 units · 6 findings · 0 skipped · 1 facts-only
+  1 rule selected · 3 of 3 units judged · 6 findings · 1 facts-only
   [1]
 
 
@@ -102,7 +102,7 @@ trap, warned on the same channel.
   $ rm litany
   $ env -u INSIDE_DUNE litany check --select restricted-export-name 2>&1 | head -2
   litany: rule "restricted-export-name" is selected but not configured; it reports nothing without a (rule restricted-export-name ...) form
-  1 rule selected · 3 units · 0 findings · 0 skipped · 1 facts-only
+  1 rule selected · 3 of 3 units judged · 0 findings · 1 facts-only
 
 A malformed count is a positioned refusal — the closed schema — and
 nothing runs.

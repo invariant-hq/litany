@@ -117,8 +117,9 @@ let vantage () =
               }
         | _ -> Exec)
 
-(* The roster and whether this run may trust the build system's editable→pp
-   tracking ([build_current] in [Litany.Unit.load]). A refusal is printed by
+(* The roster, whether this run may trust the build system's editable→pp
+   tracking ([build_current] in [Litany.Unit.load]), and whether the build
+   that produced it failed (the dune lane only). A refusal is printed by
    [Cli_common.refuse] and carried out as its exit code. [in_action_ctx] is
    the in-action lane's triple — the real context directory
    (root-relative), the stanza subdir, and, at the sandboxed vantage, the
@@ -142,14 +143,14 @@ let roster_of_flags ~progress ~in_action_ctx ~root ~cmt_root ~units ~build
       | exception Sys_error msg -> Error (Cli_common.refuse "%s" msg)
       | bytes -> (
           match Litany.Adapter.Unit_file.decode bytes with
-          | Ok roster -> Ok (roster, trust_build)
+          | Ok roster -> Ok (roster, trust_build, false)
           | Error e ->
               Error
                 (Cli_common.refuse "%s: %a" file
                    Litany.Adapter.Unit_file.pp_error e)))
   | Some cmt_root, None -> (
       match Litany.Adapter.Walk.roster ~cmt_root ~source_root:root with
-      | Ok roster -> Ok (roster, trust_build)
+      | Ok roster -> Ok (roster, trust_build, false)
       | Error e -> Error (Cli_common.refuse "%a" Litany.Adapter.Walk.pp_error e)
       )
   | None, None -> (
@@ -218,7 +219,7 @@ let roster_of_flags ~progress ~in_action_ctx ~root ~cmt_root ~units ~build
                 end
               in
               if Litany.Roster.entries roster = [] then Error (empty_context ())
-              else Ok (roster, true))
+              else Ok (roster, true, false))
       | None -> (
           (* The dune-exec cell, decided, not accidental:
              under INSIDE_DUNE at the shell vantage the dune lane still
@@ -229,12 +230,15 @@ let roster_of_flags ~progress ~in_action_ctx ~root ~cmt_root ~units ~build
              a watch server, or standalone. [build_current] holds only
              when this run executed the build, or under --trust-build —
              otherwise there is no freshness evidence and Derived
-             witnesses skip honestly. [--fix] never reaches here (refused
-             up front at the exec vantage). *)
+             witnesses skip honestly — a failed build is no evidence
+             either. [--fix] never reaches here (refused up front at the
+             exec vantage). *)
           let inside = Cli_common.inside_dune () in
           let build = build && not inside in
           match Litany.Adapter.Dune.roster ~progress ~build ~root () with
-          | Ok roster -> Ok (roster, build || trust_build)
+          | Ok (roster, b) ->
+              let built = b = Litany.Adapter.Dune.Succeeded in
+              Ok (roster, built || trust_build, b = Litany.Adapter.Dune.Failed)
           | Error e ->
               Error (Cli_common.refuse "%a" Litany.Adapter.Dune.pp_error e)))
 
@@ -450,11 +454,10 @@ let check root cmt_root units no_build trust_build list_units select ignore fix
                                 ~trust_build
                             with
                             | Error code -> code
-                            | Ok (roster, build_current) ->
-                                if list_units then begin
-                                  Litany.Driver.listing roster ~build_current;
-                                  Cli_common.exit_ok
-                                end
+                            | Ok (roster, build_current, build_failed) ->
+                                if list_units then
+                                  Litany.Driver.listing roster ~build_current
+                                    ~build_failed ~rules ~keep
                                 else begin
                                   let cache =
                                     Litany.Driver.Result_cache.setup ~cache_dir
@@ -484,7 +487,8 @@ let check root cmt_root units no_build trust_build list_units select ignore fix
                                   let code =
                                     Litany.Driver.run_check ~progress ~rebuild
                                       ~format ~jobs:jobs_flag ~cache roster
-                                      ~build_current ~rules ~catalog ~keep
+                                      ~build_current ~build_failed ~rules
+                                      ~catalog ~keep
                                       ~fix:
                                         (if fix then
                                            Some
@@ -520,14 +524,15 @@ let units_arg =
      --save), or emitted by any build system (csexp; see the format's \
      documentation). No dune is spawned and no build runs, so the lane works \
      beside a running watch server; per-unit witnesses still gate every join, \
-     and stale entries surface as skips. Under $(b,--fix) exactly one pass \
-     runs — rebuild and re-run to converge."
+     and stale entries are named as not judged. Under $(b,--fix) exactly one \
+     pass runs — rebuild and re-run to converge."
   in
   Arg.(value & opt (some string) None & info [ "units" ] ~docv:"FILE" ~doc)
 
 let no_build =
   let doc =
-    "Do not run $(b,dune build @check) first; stale artifacts surface as skips."
+    "Do not run $(b,dune build @check) first; units whose artifacts are stale \
+     or missing are named as not judged (exit 1)."
   in
   Arg.(value & flag & info [ "no-build" ] ~doc)
 
@@ -618,7 +623,8 @@ let format_arg =
      $(b,GITHUB_ACTIONS) is set and no $(b,--format) is given; an explicit \
      $(b,--format) always wins). The two machine formats render the report \
      page only and refuse $(b,--fix) and $(b,--list-units); anything else the \
-     run prints (build forwarding, rename warnings) keeps its own channel."
+     run prints (a failed build's output, rename warnings) keeps its own \
+     channel."
   in
   Arg.(
     value

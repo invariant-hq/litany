@@ -84,11 +84,14 @@ let dump roster =
 
 (* {1 The command} *)
 
+(* The roster, and whether the build that produced it failed: a failed
+   build still yields the build tree's roster, marked incomplete, and the
+   command is then not clean (exit 1) after it has dumped or saved it. *)
 let roster_of_flags ~root ~cmt_root ~build =
   match cmt_root with
   | Some cmt_root -> (
       match Litany.Adapter.Walk.roster ~cmt_root ~source_root:root with
-      | Ok roster -> Ok roster
+      | Ok roster -> Ok (roster, false)
       | Error e -> Error (Cli_common.refuse "%a" Litany.Adapter.Walk.pp_error e)
       )
   | None -> (
@@ -99,32 +102,35 @@ let roster_of_flags ~root ~cmt_root ~build =
               set).@ Pass --cmt-root DIR to enumerate prebuilt artifacts.")
       else
         match Litany.Adapter.Dune.roster ~build ~root () with
-        | Ok roster -> Ok roster
+        | Ok (roster, b) -> Ok (roster, b = Litany.Adapter.Dune.Failed)
         | Error e ->
             Error (Cli_common.refuse "%a" Litany.Adapter.Dune.pp_error e))
 
 let units root cmt_root no_build save do_dump =
   match roster_of_flags ~root ~cmt_root ~build:(not no_build) with
   | Error code -> code
-  | Ok roster -> (
+  | Ok (roster, build_failed) -> (
       (* [--dump] is the default action: a bare [litany units] shows the
          roster rather than silently doing nothing. *)
       if do_dump || save = None then print_string (dump roster);
+      let ok =
+        if build_failed then Cli_common.exit_unclean else Cli_common.exit_ok
+      in
       match save with
-      | None -> Cli_common.exit_ok
+      | None -> ok
       | Some file -> (
           match Litany.Adapter.Unit_file.encode roster with
           | exception Invalid_argument msg ->
               (* Duplicate sources in a roster litany itself assembled: an
                  adapter bug, not a user mistake. *)
               Format.eprintf "litany: internal error: %s@." msg;
-              Cli_common.exit_internal
+              Cli_common.exit_refusal
           | bytes -> (
               match
                 Out_channel.with_open_bin file (fun oc ->
                     Out_channel.output_string oc bytes)
               with
-              | () -> Cli_common.exit_ok
+              | () -> ok
               | exception Sys_error msg -> Cli_common.refuse "%s" msg)))
 
 let save_arg =

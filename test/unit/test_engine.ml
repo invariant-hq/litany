@@ -622,7 +622,7 @@ let ordering_tests =
 let failure_tests =
   group "rule failure isolation"
     [
-      test "a raising rule fails on that unit only, exit 3" (fun () ->
+      test "a raising rule fails on that unit only, not clean" (fun () ->
           let bomb =
             Rule.expr (meta "bomb") (fun _ e ->
                 match e.Typedtree.exp_desc with
@@ -646,7 +646,14 @@ let failure_tests =
               equal string a_source unit_path;
               contains ~sub:"boom" message
           | fs -> failf "expected one failure, got %d" (List.length fs));
-          equal int 3 (Report.exit_code rep));
+          equal int 1 (Report.exit_code rep));
+      test "a raising rule alone makes the run not clean" (fun () ->
+          (* No finding anywhere, yet the cell (unit × rule) was not judged:
+             exit 1, never a clean 0. *)
+          let bomb = Rule.expr (meta "bomb") (fun _ _ -> failwith "boom") in
+          let rep = run ~rules:[ bomb ] [ entry_a () ] in
+          equal shape_t [] (shape rep);
+          equal int 1 (Report.exit_code rep));
       test "duplicate rule names are refused before any load" (fun () ->
           let loads = ref 0 in
           let load entry =
@@ -939,7 +946,7 @@ let suppression_tests =
           (match Report.failures rep with
           | [ { Report.rule; _ } ] -> equal string "flag-int" rule
           | fs -> failf "expected one failure, got %d" (List.length fs));
-          equal int 3 (Report.exit_code rep));
+          equal int 1 (Report.exit_code rep));
       test "a skipped unit's directives audit nothing" (fun () ->
           let rep =
             run
@@ -950,7 +957,9 @@ let suppression_tests =
               ]
           in
           equal shape_t [] (shape rep);
-          equal int 0 (Report.exit_code rep));
+          (* Nothing audits, and nothing reads clean: the unit was asked
+             about and not judged. *)
+          equal int 1 (Report.exit_code rep));
       test "suppressed findings keep the total order across units" (fun () ->
           let rep =
             run
@@ -1215,7 +1224,10 @@ let m6_tests =
             Report.demote ~path:b_source Litany.Unit.Skip.Modified_during_run
               rep'
           in
-          equal ~msg:"nothing left: exit 0" int 0 (Report.exit_code rep''));
+          equal ~msg:"nothing judged: not clean" int 1
+            (Report.exit_code rep'');
+          equal ~msg:"both demoted units are not judged" int 2
+            (List.length (Report.not_judged rep'')));
       test "demote of an unknown path is a no-op" (fun () ->
           let rep = run ~rules:[ flag_int () ] [ entry_a () ] in
           let rep' =
@@ -1319,7 +1331,7 @@ let unit_cache_tests =
               ~roster:(Litany.Roster.v [ entry_a () ])
               ~load ()
           in
-          equal ~msg:"failure dominates: exit 3" int 3 (Report.exit_code rep);
+          equal ~msg:"a failure is not clean" int 1 (Report.exit_code rep);
           equal ~msg:"nothing stored" int 0 (Hashtbl.length tbl));
     ]
 

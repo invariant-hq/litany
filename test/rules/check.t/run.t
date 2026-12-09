@@ -32,7 +32,7 @@ caret excerpt, then the summary line. Exit 1 — findings, no failures.
       ^^^^^^^^^^^^^^^^^
   Warning 0 [disable-all-warnings]: attribute disables all compiler warnings
   
-  28 rules selected · 6 units · 3 findings (1 fixable — run `litany check --fix`) · 0 skipped · 1 facts-only
+  26 rules selected · 6 of 6 units judged · 3 findings (1 fixable — run `litany check --fix`) · 1 rule withheld · 1 facts-only
   roster: suspicious-str-formatter withheld (kind-gated; no unit in this lane carries a stanza kind)
   [1]
 

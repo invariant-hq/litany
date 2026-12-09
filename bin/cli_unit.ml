@@ -22,36 +22,37 @@ let analyze ~cmt ~source =
      dependency edge is dune's own freshness guarantee (the loader's
      "inside dune with the artifact among the invoking rule's deps"
      judgment); at a bare shell there is no such evidence. *)
-  match
+  let loaded =
     Litany.Unit.load ~resolver ~build_current:(Cli_common.inside_dune ()) entry
-  with
-  | Error sk ->
-      Error
-        (Cli_common.refuse "cannot lint %s: %s" source
-           (Litany.Unit.Skip.message sk))
-  | Ok u -> (
-      let catalog = Cli_common.catalog in
-      match Litany.Rule.select ~catalog ~select:[] ~ignore:[] with
-      | Error message -> Error (Cli_common.refuse "%s" message)
-      | Ok (rules, _) ->
-          let roster = Litany.Roster.v [ entry ] in
-          let report =
-            Litany.Engine.run ~rules ~catalog ~roster ~load:(fun _ -> Ok u) ()
-          in
-          Ok (u, report))
+  in
+  (* A unit that cannot be admitted is a not-judged unit like any other:
+     the engine records the skip, the page names it at the source, and the
+     gate is not clean. *)
+  let catalog = Cli_common.catalog in
+  match Litany.Rule.select ~catalog ~select:[] ~ignore:[] with
+  | Error message -> Error (Cli_common.refuse "%s" message)
+  | Ok (rules, _) ->
+      let roster = Litany.Roster.v [ entry ] in
+      let report =
+        Litany.Engine.run ~rules ~catalog ~roster ~load:(fun _ -> loaded) ()
+      in
+      Ok (Result.to_option loaded, report)
 
 (* The gate lane: the report page on stdout — the grammar dune's
    diagnostic parser accepts from a failing action (dune parses
-   [stdout ^ stderr]), exit 1 on findings. Excerpts come from the bytes
-   the unit was admitted on: the loaded unit's own source and interface
-   source, the same snapshots the loader digested. Isolated rule failures
-   print on the page after the summary (exit 3 dominates). *)
+   [stdout ^ stderr]), exit 1 when not clean: findings, a unit that could
+   not be admitted, a rule that raised. Excerpts come from the bytes the
+   unit was admitted on: the loaded unit's own source and interface
+   source, the same snapshots the loader digested. *)
 let gate u report =
   let source_of_path path =
-    if String.equal path (Litany.Unit.path u) then Some (Litany.Unit.source u)
-    else
-      Option.bind (Litany.Unit.interface_source u) (fun src ->
-          if String.equal (Litany.Source.path src) path then Some src else None)
+    Option.bind u (fun u ->
+        if String.equal path (Litany.Unit.path u) then
+          Some (Litany.Unit.source u)
+        else
+          Option.bind (Litany.Unit.interface_source u) (fun src ->
+              if String.equal (Litany.Source.path src) path then Some src
+              else None))
   in
   Litany.Render.text ~color:(Litany.Driver.color ()) ~source_of_path
     Format.std_formatter report;
@@ -101,7 +102,9 @@ let man =
        subprocess, no lock, no workspace query. The report page prints on \
        standard output — the same page as $(b,litany check): per finding the \
        compiler-shaped $(b,File)/$(b,Warning) block, then one summary line — \
-       and the exit is the gate: 1 when findings exist. Dune parses that \
+       and the exit is the gate: 1 when not clean — findings, a unit that \
+       cannot be admitted (stale, not compiled), a rule that raised. Dune \
+       parses that \
        grammar from failing actions and serves it over RPC, so a rule running \
        $(iname) surfaces findings in editors as ordinary compiler diagnostics. \
        It is the per-module gate for build systems that wire one rule per \

@@ -157,13 +157,11 @@ let golden_tests =
              1 | let answer = 41 + 1\n\
             \                      ^\n\
              Warning 0 [flag-int]: int constant\n\n\
-             1 rule selected \xc2\xb7 1 unit \xc2\xb7 2 findings \xc2\xb7 0 \
-             skipped\n"
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 2 findings\n"
             (render (report ~rules:[ flag_int () ] [ entry_a () ])));
       test "a clean run is the summary line alone" (fun () ->
           equal string
-            "0 rules selected \xc2\xb7 1 unit \xc2\xb7 0 findings \xc2\xb7 0 \
-             skipped\n"
+            "0 rules selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings\n"
             (render (report [ entry_a () ])));
       test "the fix line rides the block; the summary counts it" (fun () ->
           equal string
@@ -172,8 +170,8 @@ let golden_tests =
             \                 ^^\n\
              Warning 0 [fix-int]: int constant\n\
             \  fix (safe): use 42\n\n\
-             1 rule selected \xc2\xb7 1 unit \xc2\xb7 1 finding (1 fixable \
-             \xe2\x80\x94 run `litany check --fix`) \xc2\xb7 0 skipped\n"
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding (1 fixable \
+             \xe2\x80\x94 run `litany check --fix`)\n"
             (render (report ~rules:[ fixer ] [ entry_a () ])));
       test "under --fix the hint yields to the applied count" (fun () ->
           equal string
@@ -182,8 +180,8 @@ let golden_tests =
             \                 ^^\n\
              Warning 0 [fix-int]: int constant\n\
             \  fix (safe): use 42\n\n\
-             1 rule selected \xc2\xb7 1 unit \xc2\xb7 1 finding (1 fixable) \
-             \xc2\xb7 0 fixes applied \xc2\xb7 0 skipped\n"
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding (1 fixable) \
+             \xc2\xb7 0 fixes applied\n"
             (render ~fixes:(`Applied 0)
                (report ~rules:[ fixer ] [ entry_a () ])));
       test "suppressed findings count in the summary; notes follow it"
@@ -205,17 +203,71 @@ let golden_tests =
               ()
           in
           equal string
-            "1 rule selected \xc2\xb7 1 unit \xc2\xb7 0 findings \xc2\xb7 0 \
-             skipped \xc2\xb7 1 suppressed\n\
+            "1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \xc2\xb7 1 suppressed\n\
              note fixtures/engine/allow/ali.ml: suppression attribute names \
              \"old-flag-int\"; the rule is now \"flag-int\" \xe2\x80\x94 \
              update the attribute\n"
             (render (report ~rules:[ aliased ] [ ali_entry ])));
-      test "skips are counted by reason" (fun () ->
+      test "a skipped unit is a not-judged report at its file, then counted"
+        (fun () ->
           equal string
-            "0 rules selected \xc2\xb7 1 unit \xc2\xb7 0 findings \xc2\xb7 1 \
-             skipped (missing-artifact 1)\n"
+            "File \"missing.ml\", line 1:\n\
+             Warning 0 [not-judged]: missing artifact \xe2\x80\x94 no cmt to \
+             admit for this unit [missing-artifact]\n\
+            \  Hint: build the project, then check again\n\
+             \n\
+             0 rules selected \xc2\xb7 1 of 2 units judged \xc2\xb7 0 findings \
+             \xc2\xb7 1 not judged (missing-artifact 1)\n"
             (render (report [ entry_a (); entry_missing () ])));
+      test
+        "a cause wider than one file is one unlocated report: count, three \
+         paths, how many more" (fun () ->
+          let missing n =
+            Entry.v ~source:(Printf.sprintf "m%d.ml" n)
+              ~cmt:(Printf.sprintf "m%d.cmt" n) ()
+          in
+          equal string
+            "Warning 0 [not-judged]: 5 units: missing artifact \xe2\x80\x94 \
+             no cmt to admit for this unit [missing-artifact]\n\
+            \  m1.ml, m2.ml, m3.ml and 2 more\n\
+            \  Hint: build the project, then check again\n\
+             \n\
+             0 rules selected \xc2\xb7 0 of 5 units judged \xc2\xb7 0 findings \
+             \xc2\xb7 5 not judged (missing-artifact 5)\n"
+            (render (report (List.map missing [ 1; 2; 3; 4; 5 ]))));
+      test "a unit under a path the configuration ignores is not asked about"
+        (fun () ->
+          let keep ~path ~rule:_ = not (String.equal path "missing.ml") in
+          let rep =
+            Engine.run ~keep ~rules:[ flag_int () ] ~catalog:[ flag_int () ]
+              ~roster:(Litany.Roster.v [ entry_missing () ])
+              ~load ()
+          in
+          equal string
+            "1 rule selected \xc2\xb7 0 of 0 units judged \xc2\xb7 0 findings \
+             \xc2\xb7 1 skipped in ignored paths\n"
+            (render rep);
+          equal int 0 (Engine.Report.exit_code rep));
+      test "a failed build is its own report and its own summary segment"
+        (fun () ->
+          let rep =
+            Engine.Report.with_build_failure
+              (report ~rules:[ flag_int () ] [ entry_a () ])
+          in
+          let out = render rep in
+          contains
+            ~sub:
+              "\nWarning 0 [not-judged]: the build failed \xe2\x80\x94 its \
+               output is on standard error; units it did not compile are not \
+               judged and project rules did not run [build-failed]\n\
+              \  Hint: fix the build, then check again\n"
+            out;
+          contains
+            ~sub:
+              "1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 build \
+               failed \xc2\xb7 2 findings\n"
+            out;
+          equal int 1 (Engine.Report.exit_code rep));
       test "an error-severity rule renders Error with the rule in the message"
         (fun () ->
           equal string
@@ -228,8 +280,7 @@ let golden_tests =
              1 | let answer = 41 + 1\n\
             \                      ^\n\
              Error: int constant [flag-int]\n\n\
-             1 rule selected \xc2\xb7 1 unit \xc2\xb7 2 findings \xc2\xb7 0 \
-             skipped\n"
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 2 findings\n"
             (render
                (report
                   ~rules:[ flag_int ~group:Rule.Correctness () ]
@@ -241,8 +292,7 @@ let golden_tests =
              \032\032\n\
              File \"fixtures/engine/plain/emit_a.ml\", line 1, characters 18-19:\n\
              Warning 0 [flag-int]: int constant\n\n\
-             1 rule selected \xc2\xb7 1 unit \xc2\xb7 2 findings \xc2\xb7 0 \
-             skipped\n"
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 2 findings\n"
             (render
                ~source_of_path:(fun _ -> None)
                (report ~rules:[ flag_int () ] [ entry_a () ])));
@@ -254,8 +304,7 @@ let golden_tests =
              1 | let answer = 41 + 1\n\
             \        ^^^^^^^^^^^^^^^\n\
              Warning 0 [span]: spans two lines\n\n\
-             1 rule selected \xc2\xb7 1 unit \xc2\xb7 1 finding \xc2\xb7 0 \
-             skipped\n"
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding\n"
             (render (report ~rules:[ two_line_span ] [ entry_a () ])));
       test "multi-line messages continue indented under the severity line"
         (fun () ->
@@ -273,8 +322,7 @@ let golden_tests =
              Warning 0 [flag-int]: first\n\
             \    deeper\n\
             \  last\n\n\
-             1 rule selected \xc2\xb7 1 unit \xc2\xb7 2 findings \xc2\xb7 0 \
-             skipped\n"
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 2 findings\n"
             (render
                (report
                   ~rules:[ flag_int ~message:"first\n  deeper\nlast" () ]
@@ -308,8 +356,7 @@ let golden_tests =
              100-100:\n\
              1 | let answer = 41 + 1\n\
              Warning 0 [bad-offsets]: offsets not trusted\n\n\
-             1 rule selected \xc2\xb7 1 unit \xc2\xb7 1 finding \xc2\xb7 0 \
-             skipped\n"
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding\n"
             (render (report ~rules:[ r ] [ entry_a () ])));
       test "dropped findings surface in the summary" (fun () ->
           let r =
@@ -324,8 +371,7 @@ let golden_tests =
                 | _ -> [])
           in
           equal string
-            "1 rule selected \xc2\xb7 1 unit \xc2\xb7 0 findings \xc2\xb7 0 \
-             skipped \xc2\xb7 1 dropped\n"
+            "1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \xc2\xb7 1 dropped\n"
             (render (report ~rules:[ r ] [ entry_a () ])));
       test "degradations are counted in the summary and listed under it"
         (fun () ->
@@ -333,8 +379,7 @@ let golden_tests =
              every unit — the degradation probe. *)
           let attr = Rule.attribute (meta "attr") (fun _ _ -> []) in
           equal string
-            ("1 rule selected \xc2\xb7 1 unit \xc2\xb7 0 findings \xc2\xb7 0 \
-              skipped \xc2\xb7 1 degraded\n"
+            ("1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \xc2\xb7 1 degraded\n"
            ^ "degraded fixtures/engine/nope/wit_nope.ml: editable source does \
               not parse \xe2\x80\x94 attribute rules, attribute suppression, \
               and corroboration unavailable\n")
@@ -352,19 +397,22 @@ let golden_tests =
               File \"fixtures/engine/nope/wit_nope.ml\", line 1, characters \
               17-18:\n\
               Warning 0 [flag-int]: int constant\n\n\
-              1 rule selected \xc2\xb7 1 unit \xc2\xb7 2 findings \xc2\xb7 0 \
-              skipped \xc2\xb7 1 degraded\n"
+              1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 2 findings \xc2\xb7 1 degraded\n"
            ^ "degraded fixtures/engine/nope/wit_nope.ml: editable source does \
               not parse \xe2\x80\x94 attribute rules, attribute suppression, \
               and corroboration unavailable\n")
             (render (report ~rules:[ flag_int () ] [ entry_nope () ])));
-      test "rule failures are listed under the summary" (fun () ->
+      test "a rule that raised is a not-judged report naming it as a bug"
+        (fun () ->
           let bomb = Rule.expr (meta "bomb") (fun _ _ -> failwith "boom") in
           equal string
-            ("1 rule selected \xc2\xb7 1 unit \xc2\xb7 0 findings \xc2\xb7 0 \
-              skipped\n"
-           ^ "rule bomb failed on fixtures/engine/plain/emit_a.ml: \
-              Failure(\"boom\")\n")
+            ("File \"fixtures/engine/plain/emit_a.ml\", line 1:\n\
+              Warning 0 [not-judged]: rule bomb raised here \xe2\x80\x94 a bug \
+              in the rule, not in this code [rule-raised]\n\
+             \  Failure(\"boom\")\n\
+              \n"
+           ^ "1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \
+              \xc2\xb7 1 rule failure\n")
             (render (report ~rules:[ bomb ] [ entry_a () ])));
     ]
 
@@ -413,10 +461,27 @@ let grammar_tests =
               a_loc "13-15" ^ " warning 0 [flag-int] \"int constant\"";
               a_loc "18-19"
               ^ " warning 0 [flag-int] \"int constant\\n\\n1 rule selected \
-                 \\194\\183 1 unit \\194\\183 2 findings \\194\\183 0 \
-                 skipped\"";
+                 \\194\\183 1 of 1 unit judged \\194\\183 2 findings\"";
             ]
             (parsed out));
+      test
+        "not-judged reports follow the findings, located ones first, and \
+         parse as reports" (fun () ->
+          (* A located cause after an unlocated one would be lost: the
+             parser stops at an unlocated line where a report starts. *)
+          let missing n =
+            Entry.v ~source:(Printf.sprintf "m%d.ml" n)
+              ~cmt:(Printf.sprintf "m%d.cmt" n) ()
+          in
+          let stale = Entry.v ~source:"gone.ml" ~cmt:a_cmt () in
+          let rep =
+            Engine.Report.with_build_failure
+              (report ~rules:[ flag_int () ]
+                 [ entry_a (); missing 1; missing 2; stale ])
+          in
+          equal (list string)
+            [ a_loc "13-15"; a_loc "18-19"; "gone.ml:1:?" ]
+            (locations (render rep)));
       test "the fix line folds into its finding's message" (fun () ->
           let out = render (report ~rules:[ fixer ] [ entry_a () ]) in
           let only =

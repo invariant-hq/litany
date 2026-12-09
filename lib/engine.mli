@@ -101,8 +101,10 @@
     per-unit rename note ({!Report.notes}).
 
     {b Rule failure isolation.} A callback that raises fails that rule on that
-    unit only; every other rule and unit completes, and the report's exit code
-    becomes 3. A rule whose meta promises [Fix.Never] and whose callback returns
+    unit only: that cell (unit × rule) is not judged and is reported as a bug in
+    the rule, every other rule and unit completes and their findings stand, and
+    the report's exit code is 1 ({!Report.exit_code}). A rule whose meta
+    promises [Fix.Never] and whose callback returns
     a fix fails the same way — the promise is checked here per emitted finding.
     The recorded failure message is the exception as printed by
     [Printexc.to_string]; byte-deterministic output therefore requires
@@ -158,8 +160,8 @@ module Report : sig
     | Collect_failed of string list
         (** This rule's [collect] raised on the named units (roster order): its
             own universe has a hole, so its [report] alone is blocked. The
-            failure rows (exit 3) are the loud record; this arm keeps the
-            disposition page honest about it. *)
+            failure rows are the loud record; this arm keeps the disposition
+            page honest about it. *)
 
   (** The type for one unit's reduced-guarantee claims. A degradation is not a
       skip; summaries count and itemize them ({!degraded}). *)
@@ -243,7 +245,8 @@ module Report : sig
       selection order, the reason
       [kind-gated; no unit in this lane carries a stanza kind]. The summary
       prints one [roster:] line per entry and [--explain-withheld] spells them
-      out. A withhold is not a failure: it does not affect {!exit_code}. *)
+      out. A withheld rule judged nothing, so it makes the run not clean
+      ({!exit_code}). *)
 
   val degradations : t -> (string * degradation) list
   (** [degradations rep] is the per-unit degradation claims — (unit path, claim)
@@ -271,11 +274,36 @@ module Report : sig
       summary's denominator: a page reading [0 findings] means nothing without
       knowing how many rules looked. *)
 
+  val asked : t -> string -> bool
+  (** [asked rep path] is [true] iff the run was asked about the unit at [path]:
+      some selected rule's reports at [path] survive [run]'s [keep]. A unit
+      under a path the configuration ignores for every selected rule is not
+      asked about, so a skip there does not make the run unclean
+      ({!not_judged}). *)
+
+  val not_judged : t -> (string * Unit.Skip.t) list
+  (** [not_judged rep] is the skipped units the run was asked about
+      ({!asked}), keyed by source path, in roster order — the units the run
+      should have judged and did not. *)
+
+  val with_build_failure : t -> t
+  (** [with_build_failure rep] is [rep] marked as the result of a run whose
+      build failed: the adapter's unit set is not established, so the run is
+      not clean whatever it judged ({!exit_code}). The driver marks the report
+      of a pass whose roster a failed build produced. *)
+
+  val build_failed : t -> bool
+  (** [build_failed rep] is [true] iff [rep] was marked by
+      {!with_build_failure}. *)
+
   val exit_code : t -> int
-  (** [exit_code rep] is the run's stable exit code: [3] if {!failures} is
-      non-empty (rule failure dominates findings), else [1] if {!findings} is
-      non-empty, else [0]. Exit [2] — refusal — is the driver's: it aborts
-      before any report exists. *)
+  (** [exit_code rep] is the run's exit code: [0] when every selected rule
+      judged every unit the run was asked about and no finding is open; [1]
+      otherwise — an open finding ({!findings}), a skipped unit the run was
+      asked about ({!not_judged}), a rule that raised ({!failures}), a project
+      rule that did not run ({!project_rules}), a kind-gated rule withheld
+      ({!withheld_rules}), or a failed build ({!build_failed}). Exit [2] — litany
+      could not run — is the driver's: it aborts before any report exists. *)
 
   val demote : path:string -> Unit.Skip.t -> t -> t
   (** [demote ~path skip rep] is [rep] with the unit at [path] demoted to
@@ -289,7 +317,7 @@ module Report : sig
       render, and a mismatch — the user edited during the run — demotes the unit
       with [Unit.Skip.Modified_during_run] rather than report findings against
       bytes that no longer exist. Rule {!failures} on [path] stay: they
-      happened, and exit 3's dominance must not soften silently. A [path] that
+      happened, and the bug must not go silent. A [path] that
       is no unit's own but anchors findings — an interface source of the text
       lane — loses exactly those findings, no outcome or disposition touched:
       the revalidation loop covers the [.mli] with the same call. A [path] with
@@ -302,13 +330,23 @@ module Summary : sig
     rules_selected : int;
     linted : int;
     facts_only : int;
-    units : int;  (** [linted + facts_only]. *)
+    units : int;  (** [linted + facts_only]: the units judged. *)
     findings : int;
     fixable : int;  (** The subset of [findings] carrying a fix. *)
     suppressed : int;
-    skipped : int;
-    skipped_by_reason : (string * int) list;
-        (** ([Unit.Skip.slug], count) in the taxonomy's rank order. *)
+    not_judged : int;  (** The units {!Report.not_judged} names. *)
+    not_judged_by_reason : (string * int) list;
+        (** [not_judged] as ([Unit.Skip.slug], count) in the taxonomy's rank
+            order. *)
+    ignored : int;
+        (** Skipped units the run was not asked about ({!Report.asked}): under
+            paths the configuration ignores. Counted, never unclean. *)
+    rules_withheld : int;
+        (** Selected rules that judged nothing: blocked project rules
+            ({!Report.project_rules}) and kind-gated rules
+            ({!Report.withheld_rules}). *)
+    rule_failures : int;  (** {!Report.failures}' length. *)
+    build_failed : bool;  (** {!Report.build_failed}. *)
     dropped : int;
     degraded : int;
     exit_code : int;
@@ -338,8 +376,8 @@ end
     - {b Cache} ({!Unit_cache}): the driver stores payloads under
       content-addressed keys ([Cache]); a replayed unit skips artifact decode
       and analysis entirely. The engine refuses to hand out payloads that must
-      stay live — a unit with rule failures (the exception and exit 3 must
-      recur, not fossilize) or one whose analysis first demanded a failing cmi
+      stay live — a unit with rule failures (the exception must recur, not
+      fossilize) or one whose analysis first demanded a failing cmi
       read (its degradation note must track the still-broken state, and its
       position must stay warm/cold-identical) is analyzed and reported but never
       stored.
@@ -383,6 +421,14 @@ val audit_rules : string list
     findings, and they are not selection vocabulary — drivers use this list to
     refuse [--select]/[--ignore] of an audit name with an honest message instead
     of "unknown". *)
+
+val asked :
+  ?keep:(path:string -> rule:string -> bool) -> Rule.t list -> string -> bool
+(** [asked ?keep rules path] is [true] iff a run of [rules] under [keep] is
+    asked about the unit at [path]: without [keep] every path is; with it,
+    some rule in [rules] keeps its reports there. {!Report.asked} is this
+    predicate over {!run}'s own arguments; a driver previewing admission
+    without running ([--list-units]) uses it directly. *)
 
 val run :
   ?keep:(path:string -> rule:string -> bool) ->
