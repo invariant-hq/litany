@@ -6,7 +6,9 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"manual-eta-lambda" ~group:Rule.Style
+  Rule.meta ~name:"manual-eta-lambda"
+    ~renamed_from:[ "needless-identity-function" ]
+    ~group:Rule.Style
     ~stability:Rule.Stability.Nursery ~since:"1.0" ~fix:Rule.Sometimes
     ~summary:"anonymous function that only forwards its parameters"
     ~doc:
