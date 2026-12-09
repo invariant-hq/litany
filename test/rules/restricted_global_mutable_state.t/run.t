@@ -45,7 +45,8 @@ whole session.)
 
 Selected by exact name — the rule is Restriction, outside default and
 all, so only the exact name runs it. The library's toplevel ref, table,
-and mutable-record global fire; its local ref and lazy cache stay
+mutable-record global, and lazy cache fire (the lazy with its own
+message: concurrent forcing raises Lazy.Undefined); its local ref stays
 clean; and the executable's byte-identical toplevel ref never fires —
 executables own their process.
 
@@ -64,7 +65,12 @@ executables own their process.
   6 | let stats = { hits = 0 }
           ^^^^^
   Warning 0 [restricted-global-mutable-state]: toplevel mutable state in a library is a process-wide global; create it in the caller and pass it down
+    
+  File "lib/statelib.ml", line 13, characters 4-9:
+  13 | let table : (string, int) Hashtbl.t lazy_t = lazy (Hashtbl.create 16)
+           ^^^^^
+  Warning 0 [restricted-global-mutable-state]: a toplevel lazy in a library is forced racily: two domains forcing it at once raise Lazy.Undefined; use Lazy.Mutexed (OCaml 5.5) or create it in the caller
   
-  1 rule selected · 2 units · 3 findings · 0 skipped
+  1 rule selected · 2 units · 4 findings · 0 skipped
   [1]
 

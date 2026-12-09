@@ -35,11 +35,25 @@ let () =
           is_true ~msg:"local rule" (not (Rule.is_project rule));
           equal string "1.0" (Rule.since rule));
       test "fires exactly on the marked toplevel state in a library" (fun () ->
-          Support.check_markers rule ~kind:Litany.Roster.Library
-            ~message:
-              "toplevel mutable state in a library is a process-wide global; \
-               create it in the caller and pass it down"
-            ~source ~cmt);
+          Support.check_markers rule ~kind:Litany.Roster.Library ~source ~cmt);
+      test "a toplevel lazy carries the race message" (fun () ->
+          let rep =
+            Support.report rule ~kind:Litany.Roster.Library ~source ~cmt
+          in
+          let state =
+            "toplevel mutable state in a library is a process-wide global; \
+             create it in the caller and pass it down"
+          and lazy_ =
+            "a toplevel lazy in a library is forced racily: two domains \
+             forcing it at once raise Lazy.Undefined; use Lazy.Mutexed (OCaml \
+             5.5) or create it in the caller"
+          in
+          equal (list string)
+            [ state; state; state; state; state; state; lazy_; lazy_; state;
+              state ]
+            (List.map
+               (fun (_, f) -> Litany.Finding.message f)
+               (Litany.Engine.Report.findings rep)));
       test "an executable unit is silent" (fun () ->
           let rep =
             Support.report rule ~kind:Litany.Roster.Executable ~source ~cmt

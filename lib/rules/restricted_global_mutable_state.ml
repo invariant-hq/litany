@@ -28,21 +28,29 @@ cherry-picked by a
 workspace whose libraries keep state in the caller. The known
 false-positive shapes are named up front: memo tables, interning
 pools, and caches are deliberate state, and `[@litany.allow]` with a
-reason is the designed outlet — a lazy cache (`let table = lazy …`)
-is already the blessed initialize-once spelling and stays clean by
-shape.
+reason is the designed outlet. A toplevel lazy cache
+(`let table = lazy …`) is not an exemption: a suspension is a
+mutable cell, and the stdlib says "using ['a Lazy.t] is incorrect if
+the library may be used in concurrent settings" (`lazy.mli`, at
+`Lazy.Mutexed`) — two domains forcing it at once raise
+`Lazy.Undefined`. `Lazy.Mutexed` (OCaml 5.5) is the stdlib's
+concurrent spelling and does not fire; nor does a suspension born
+forced — `Lazy.from_val v`, or `lazy` of a constant, a function, a
+constant constructor, or an identifier, which the compiler builds as
+the value itself.
 
 Fires once per variable bound by an item of the unit's root structure —
 a root `include struct ... end`'s items included: they land on the
 unit's export surface like any root item — whose type's head is
-`Stdlib.ref`, `Stdlib.Hashtbl.t`, or a record type declared at the
-unit's root with a `mutable` field, in units whose roster kind is
+`Stdlib.ref`, `Stdlib.Hashtbl.t`, a lazy suspension (`lazy_t`,
+`Lazy.t`), or a record type declared at the unit's root with a
+`mutable` field, in units whose roster kind is
 `Library`. Executables and tests own their
 process and never fire; a unit whose roster carries no kind is
 deliberately silent — a metadata-gated rule degrades to silence,
 never to guessing. Local bindings inside functions and
-let-expressions, `lazy` thunks, pure records, and functions that
-merely return fresh state deliberately do not fire. Arrays are out of
+let-expressions, pure records, and functions that merely return fresh
+state deliberately do not fire. Arrays are out of
 scope in v1: the array type does not distinguish a buffer from state —
 a lookup-table literal and a mutable accumulator spell the same type —
 so an array ban would claim a structural proof the type cannot give.
@@ -59,9 +67,39 @@ let message =
   "toplevel mutable state in a library is a process-wide global; create it in \
    the caller and pass it down"
 
+let lazy_message =
+  "a toplevel lazy in a library is forced racily: two domains forcing it at \
+   once raise Lazy.Undefined; use Lazy.Mutexed (OCaml 5.5) or create it in \
+   the caller"
+
 (* The named mutable heads, by declaration identity: aliases and opens
    resolve through, a same-spelled local module's [t] never matches. *)
 let mutable_named_head = Pat.(typ "Stdlib.ref" ||| typ "Stdlib.Hashtbl.t")
+
+(* A suspension: the predefined [lazy_t] that [lazy e] is typed with, and
+   its abbreviations as written ([Lazy.t], [CamlinternalLazy.t]). Heads
+   are compared as inferred, so both spellings are listed. *)
+let lazy_head =
+  Pat.(
+    typ "Stdlib.lazy_t" ||| typ "Stdlib.Lazy.t"
+    ||| typ "CamlinternalLazy.t")
+
+(* A suspension that is born forced cannot race: [lazy] of a constant,
+   a function, a constant constructor, or an identifier compiles to the
+   value itself (translcore's [Texp_lazy] shortcut), and
+   [Lazy.from_val v] is forced by definition. *)
+let from_val = Pat.(apply (ident "Stdlib.Lazy.from_val") (drop ^:: nil))
+
+let born_forced u (e : Typedtree.expression) =
+  match e.exp_desc with
+  | Typedtree.Texp_lazy arg -> (
+      match arg.exp_desc with
+      | Typedtree.Texp_constant _ | Typedtree.Texp_function _
+      | Typedtree.Texp_ident _
+      | Typedtree.Texp_construct (_, _, []) ->
+          true
+      | _ -> false)
+  | _ -> Pat.run from_val u e () <> None
 
 (* The unit's root items, `include struct ... end` payloads flattened in:
    an included structure's bindings land on the unit's root surface, so
@@ -130,9 +168,15 @@ let rule =
   match Unit.kind u with
   | Some Unit.Library -> (
       match Pat.bound_var vb.Typedtree.vb_pat with
-      | Some (name, _)
-        when toplevel_binding u vb
-             && structurally_mutable u vb.Typedtree.vb_pat.pat_type ->
-          [ Finding.v ~loc:name.Location.loc message ]
+      | Some (name, _) when toplevel_binding u vb ->
+          let ty = vb.Typedtree.vb_pat.pat_type in
+          if structurally_mutable u ty then
+            [ Finding.v ~loc:name.Location.loc message ]
+          else if
+            Pat.run lazy_head u ty () <> None
+            && not (born_forced u vb.Typedtree.vb_expr)
+          then
+            [ Finding.v ~loc:name.Location.loc lazy_message ]
+          else []
       | Some _ | None -> [])
   | Some Unit.Executable | Some Unit.Test | None -> []

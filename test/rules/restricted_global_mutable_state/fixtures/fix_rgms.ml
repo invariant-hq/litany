@@ -1,6 +1,7 @@
 (* Fixture for restricted-global-mutable-state: each marked line binds a
    root-structure variable whose type head is structurally mutable — a
-   ref, a Hashtbl.t, or a root-declared record with a mutable field.
+   ref, a Hashtbl.t, a lazy suspension, or a root-declared record with a
+   mutable field.
    The other lines are the spec's negatives plus adversarial extras.
    The kind gate is roster metadata, so the suite runs this one
    artifact under Library (fires), Executable, Test, and no kind (all
@@ -39,8 +40,23 @@ let tick () =
   incr c;
   !c
 
-(* negative: a lazy cache is the blessed initialize-once spelling. *)
-let table : (string, int) Hashtbl.t lazy_t = lazy (Hashtbl.create 16)
+(* A toplevel lazy cache: forcing it from two domains at once raises
+   Lazy.Undefined (lazy.mli, at Lazy.Mutexed), so it is not exempt — in
+   both the inferred and the Lazy.t spelling. *)
+let table : (string, int) Hashtbl.t lazy_t = lazy (Hashtbl.create 16) (* FIRE *)
+let config : string Lazy.t = Lazy.from_fun (fun () -> "cfg") (* FIRE *)
+
+(* negative: the stdlib's concurrent suspension. *)
+let guarded : string Lazy.Mutexed.t = Lazy.Mutexed.from_fun (fun () -> "cfg")
+
+(* negative: suspensions born forced cannot race — the compiler builds
+   [lazy] of a constant or a function as the value itself. *)
+let answer = lazy 42
+let succ_lazy = lazy (fun x -> x + 1)
+let forced = Lazy.from_val "cfg"
+
+(* negative: a lazy local to a function lives in its frame. *)
+let local_lazy () = Lazy.force (lazy 1)
 
 (* negative: a function returning fresh state constructs, not holds. *)
 let make_counter () = ref 0
