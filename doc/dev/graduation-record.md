@@ -471,3 +471,17 @@ physical-equality finding opened, 21 catch-all sites judged).
 
 Default set: 28 before, 28 after (one in, one out). Restriction: 15 → 16
 (cherry-pick only). Nursery: 16 → 15.
+
+### 2026-12-09 — `unsafe-obj-repr`
+
+Counts are `litany / windtrap / mosaic / raven / dependency store`, the
+full-catalog spelling over each workspace's existing build.
+
+| Rule | Group | Stability | Default | Evidence |
+| --- | --- | --- | --- | --- |
+| `unsafe-obj-repr` | restriction | nursery → stable | no (outside `all`) | 0 / 4 / 20 / 59 / 464 before the narrowing; of 15 judged, 11 contract-true and 4 debatable in two shapes: `Obj.repr a == Obj.repr b` (windtrap `multiset.ml:78`, raven `norn_model.ml:97`, `link.ml:629`) and `Obj.reachable_words (Obj.repr r)` (raven `test_lzw.ml:453`), which read and cast nothing. Those two shapes no longer fire (34 sites, every one read); after: 0 / 2 / 20 / 39 / 452. Suite: 17 FIRE; the two shapes are negatives, a `repr` feeding another primitive stays positive. |
+
+The committed-ppx-output gate (findings inside `[@@deriving_inline] …
+[@@@end]` are dropped by the engine) lands the narrowing named as
+`used-underscore-binding`'s blocker above: 137 → 29 in the dependency
+store. The rule stays in the nursery until a sweep reads the remainder.

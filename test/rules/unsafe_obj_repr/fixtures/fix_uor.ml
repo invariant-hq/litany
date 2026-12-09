@@ -35,6 +35,23 @@ let magic (x : int) : string = Obj.magic x
 let words (x : Obj.t) = Obj.reachable_words x
 let closure_tag = Obj.closure_tag
 
+(* Inert uses of Obj.repr (2026-12 review): an identity test across
+   types and a size measurement read and cast nothing. *)
+let same_block (v : t) (w : int list) = Obj.repr v == Obj.repr w
+let other_block (v : t) (x : Obj.t) = x != Obj.repr v
+let size_of (v : t) = Obj.reachable_words (Obj.repr v)
+
+(* A repr feeding anything else still fires, under == or not. *)
+let tag_eq (v : t) =
+  Obj.tag (* FIRE *)
+    (Obj.repr v) (* FIRE *)
+  == 0
+
+let sized (v : t) =
+  Obj.reachable_words
+    (Obj.dup (* FIRE *)
+       (Obj.repr v)) (* FIRE *)
+
 (* A later use of an alias is a different identity. *)
 let use (v : t) = first_class v
 

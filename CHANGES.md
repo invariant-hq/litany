@@ -42,6 +42,9 @@
 - `suspicious-polymorphic-compare-on-opaque` looks into tuples, and no
   longer reports a comparison with a closed literal (`xs = []`,
   `o = None`).
+- `unsafe-obj-repr` is stable (a `restriction` rule, still adopted by
+  exact name). It no longer reports `Obj.repr` as an operand of `==` or
+  `!=`, or as the argument of `Obj.reachable_words`.
 - `unsafe-partial-stdlib` no longer reports in test units.
 
 ### New rules (stable)
