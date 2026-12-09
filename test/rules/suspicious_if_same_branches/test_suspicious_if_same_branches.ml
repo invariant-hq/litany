@@ -30,3 +30,4 @@ let () =
           Support.check_markers ~message rule ~source:"fixtures/ws_sisb.ml"
             ~cmt:"fixtures/.ws_sisb.objs/byte/ws_sisb.cmt");
     ]
+  |> exit

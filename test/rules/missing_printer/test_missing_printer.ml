@@ -56,3 +56,4 @@ let () =
           check_clean rep;
           equal (list int) [] (finding_lines rep));
     ]
+  |> exit

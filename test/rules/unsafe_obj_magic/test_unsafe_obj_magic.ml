@@ -25,3 +25,4 @@ let () =
           Support.check_markers rule
             ~message:"Obj.magic bypasses the type system" ~source ~cmt);
     ]
+  |> exit

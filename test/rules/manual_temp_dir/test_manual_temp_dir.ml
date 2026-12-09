@@ -41,3 +41,4 @@ let () =
           equal ~msg:"exactly two findings ship without a fix" int 2
             (List.length fixless));
     ]
+  |> exit

@@ -26,3 +26,4 @@ let () =
           Support.check_markers rule
             ~message:"wildcard handler swallows every exception" ~source ~cmt);
     ]
+  |> exit

@@ -42,3 +42,4 @@ let () =
         (fun () ->
           Support.check_markers rule ~source:nomli_source ~cmt:nomli_cmt);
     ]
+  |> exit

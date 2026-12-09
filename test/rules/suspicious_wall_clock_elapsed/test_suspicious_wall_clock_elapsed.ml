@@ -28,3 +28,4 @@ let () =
                clock"
             ~source ~cmt);
     ]
+  |> exit

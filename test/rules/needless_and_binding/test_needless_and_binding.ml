@@ -53,3 +53,4 @@ let () =
                (fun (_, f) -> Litany.Finding.message f)
                (Litany.Engine.Report.findings rep)));
     ]
+  |> exit

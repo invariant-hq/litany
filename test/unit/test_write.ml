@@ -57,3 +57,4 @@ let () =
           ignore (W.atomic ~path:(Filename.concat clash "no/way") "x");
           equal string "keep" (read path));
     ]
+  |> exit

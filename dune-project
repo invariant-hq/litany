@@ -23,21 +23,6 @@
 
 (license ISC)
 
-(pin
- (url "git+https://github.com/invariant-hq/thumper.git")
- (package
-  (name thumper)))
-
-(pin
- (url "git+https://github.com/invariant-hq/windtrap.git")
- (package
-  (name windtrap)))
-
-(pin
- (url "git+https://github.com/invariant-hq/windtrap.git")
- (package
-  (name ppx_windtrap)))
-
 (package
  (name litany)
  (synopsis "A linter for OCaml")
@@ -54,11 +39,14 @@
   (windtrap
    (and
     :with-test
-    (>= 0.2.0)))
+    (>= 0.3.1)))
   (ppx_windtrap
    (and
     :with-test
-    (>= 0.2.0)))
-  (thumper :with-test))
+    (>= 0.3.1)))
+  (thumper
+   (and
+    :with-test
+    (>= 0.1.0))))
  (tags
   (linter static-analysis developer-tools ocaml org:invariant-hq)))

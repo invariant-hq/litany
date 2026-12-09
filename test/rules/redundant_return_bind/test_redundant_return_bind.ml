@@ -28,3 +28,4 @@ let () =
                the callback directly"
             ~source ~cmt);
     ]
+  |> exit

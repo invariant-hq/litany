@@ -1,7 +1,6 @@
 ; bench_traversal is the runtest-wired thumper suite (hermetic fixture,
-; committed baseline; thumper is an ordinary test dependency since the 5.5
-; re-lock — see dune-project); bench_corpus takes a corpus directory
-; argument like bench/decode and is run by hand.
+; committed baseline); bench_corpus takes a corpus directory argument like
+; bench/decode and is run by hand.
 ;
 ; The committed traversal.thumper baseline records all three cases — load,
 ; analyze, and check: analyze pre-pays the demand-gated parse in its setup,

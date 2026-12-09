@@ -41,3 +41,4 @@ let () =
                (fun m -> m = prefix ^ "eta-reducible to Stdlib.+")
                messages));
     ]
+  |> exit

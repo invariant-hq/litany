@@ -40,3 +40,4 @@ let () =
           equal ~msg:"exactly one finding ships without a fix" int 1
             (List.length fixless));
     ]
+  |> exit

@@ -28,3 +28,4 @@ let () =
       test "fires exactly on the marked float comparisons" (fun () ->
           Support.check_markers ~message rule ~source ~cmt);
     ]
+  |> exit

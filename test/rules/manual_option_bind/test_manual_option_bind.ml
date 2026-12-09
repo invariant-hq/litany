@@ -27,3 +27,4 @@ let () =
       test "fires exactly on the marked manual binds" (fun () ->
           Support.check_markers ~message rule ~source ~cmt);
     ]
+  |> exit

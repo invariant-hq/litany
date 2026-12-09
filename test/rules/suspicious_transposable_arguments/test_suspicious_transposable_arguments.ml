@@ -46,3 +46,4 @@ let () =
           equal ~msg:"no findings for executables" int 0
             (List.length (Litany.Engine.Report.findings rep)));
     ]
+  |> exit

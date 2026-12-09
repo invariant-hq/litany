@@ -68,3 +68,4 @@ let () =
                   (fun (c : Litany.Apply.candidate) -> Litany.Fix.edits c.fix)
                   (Litany.Apply.selected plan))));
     ]
+  |> exit

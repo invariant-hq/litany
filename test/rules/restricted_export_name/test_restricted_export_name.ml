@@ -128,3 +128,4 @@ let () =
             "expected (forbid-suffix <suffix>) or (max-underscores <count>)"
             (refused [ atom "forbid-suffix" ]));
     ]
+  |> exit

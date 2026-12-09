@@ -496,3 +496,4 @@ let () =
     [
       keys; storing; corruption; eviction; workspaces; concurrency; resolve_root;
     ]
+  |> exit

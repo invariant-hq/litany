@@ -25,3 +25,4 @@ let () =
             ~message:"boolean operator has a redundant constant operand" ~source
             ~cmt);
     ]
+  |> exit

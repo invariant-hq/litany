@@ -25,3 +25,4 @@ let () =
           Support.check_markers rule
             ~message:"underscore-prefixed binding is used" ~source ~cmt);
     ]
+  |> exit

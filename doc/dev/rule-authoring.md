@@ -242,7 +242,7 @@ three things, engine end to end:
 
 ```ocaml
 let () =
-  Windtrap.run "needless-list-length"
+  exit @@ Windtrap.run "needless-list-length"
     [
       test "declares its one metadata record" (fun () -> ...);
       test "fires exactly on the marked emptiness comparisons" (fun () ->

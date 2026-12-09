@@ -28,3 +28,4 @@ let () =
                or bind it as let (_ : _ -> _)"
             ~source ~cmt);
     ]
+  |> exit

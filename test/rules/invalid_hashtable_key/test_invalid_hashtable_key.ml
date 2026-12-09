@@ -28,3 +28,4 @@ let () =
                nondeterministic per run, and lookups miss or raise"
             ~source ~cmt);
     ]
+  |> exit

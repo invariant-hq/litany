@@ -69,3 +69,4 @@ let () =
       test "unsafe fixes round-trip to the compiled golden" (fun () ->
           check_fixed_unsafe ~golden:"fixtures/fix_mfq.fixed.ml");
     ]
+  |> exit

@@ -32,10 +32,14 @@
   ; measured 81.5% on 2026-08-21 (settled tree); ratchet up, never down
   (run %{bin:windtrap} coverage --min 79)))
 
-; dune build @mutate --instrument-with ppx_windtrap.mutate
+; dune build @mutate merges the verdicts of a mutation run (see CI).
+; windtrap mutants exits 1 on survivors; the survey is a reading list,
+; so that exit is a report, not a failure.
 
 (rule
  (alias mutate)
  (deps (universe))
  (action
-  (run %{bin:windtrap} mutate)))
+  (with-accepted-exit-codes
+   (or 0 1)
+   (run %{bin:windtrap} mutants))))

@@ -27,3 +27,4 @@ let () =
               "an immediate if-then-else in a case body could be a when guard"
             ~source ~cmt);
     ]
+  |> exit

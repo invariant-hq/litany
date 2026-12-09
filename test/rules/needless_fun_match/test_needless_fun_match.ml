@@ -28,3 +28,4 @@ let () =
                function"
             ~source ~cmt);
     ]
+  |> exit

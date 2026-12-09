@@ -110,3 +110,4 @@ let () =
               equal string "rule \"needless-list-length\" takes no options"
                 e.Rule.Options.message);
     ]
+  |> exit

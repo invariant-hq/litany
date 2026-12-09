@@ -85,3 +85,4 @@ let () =
                 spans
           | _ -> failf "missing-final-newline is not a source rule");
     ]
+  |> exit

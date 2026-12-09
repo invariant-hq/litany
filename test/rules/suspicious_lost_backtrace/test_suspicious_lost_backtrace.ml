@@ -29,3 +29,4 @@ let () =
                with Printexc.raise_with_backtrace"
             ~source ~cmt);
     ]
+  |> exit

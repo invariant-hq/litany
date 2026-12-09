@@ -119,3 +119,4 @@ let () =
           is_false ~msg:"the second M's use is NOT Stdlib.Hashtbl.t"
             (Scope.matches_type sc (name "Stdlib.Hashtbl.t") second));
     ]
+  |> exit

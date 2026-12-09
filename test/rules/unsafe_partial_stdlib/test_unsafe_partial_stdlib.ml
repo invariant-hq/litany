@@ -27,3 +27,4 @@ let () =
              check asserts lines, not one shared message. *)
           Support.check_markers rule ~source ~cmt);
     ]
+  |> exit

@@ -44,3 +44,4 @@ let () =
           Support.check_fixed rule ~source ~cmt
             ~golden:"fixtures/fix_rgt.fixed.ml");
     ]
+  |> exit

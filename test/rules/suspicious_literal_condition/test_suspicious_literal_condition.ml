@@ -25,3 +25,4 @@ let () =
           (* The message names the literal, so no single expected message. *)
           Support.check_markers rule ~source ~cmt);
     ]
+  |> exit

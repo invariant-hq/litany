@@ -27,3 +27,4 @@ let () =
             ~message:"result or option value is discarded by a wildcard binding"
             ~source ~cmt);
     ]
+  |> exit

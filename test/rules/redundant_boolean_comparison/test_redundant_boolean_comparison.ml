@@ -33,3 +33,4 @@ let () =
           Support.check_fixed ~unsafe:true rule ~source ~cmt
             ~golden:"fixtures/fix_rbc.unsafe.ml");
     ]
+  |> exit

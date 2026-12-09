@@ -28,3 +28,4 @@ let () =
                List.concat, List.concat_map, or :: with List.rev"
             ~source ~cmt);
     ]
+  |> exit

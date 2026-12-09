@@ -29,3 +29,4 @@ let () =
                Float.is_nan"
             ~source ~cmt);
     ]
+  |> exit

@@ -24,3 +24,4 @@ let () =
           Support.check_markers rule
             ~message:"structural comparison has a function operand" ~source ~cmt);
     ]
+  |> exit

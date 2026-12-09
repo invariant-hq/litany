@@ -27,3 +27,4 @@ let () =
               "option-to-list conversion followed by List.nth_opt is redundant"
             ~source ~cmt);
     ]
+  |> exit

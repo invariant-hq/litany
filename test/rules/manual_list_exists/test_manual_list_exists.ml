@@ -26,3 +26,4 @@ let () =
             ~message:"manual list recursion re-implements List.exists" ~source
             ~cmt);
     ]
+  |> exit

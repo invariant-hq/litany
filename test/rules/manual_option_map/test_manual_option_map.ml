@@ -48,3 +48,4 @@ let () =
           Support.check_fixed rule ~source ~cmt
             ~golden:"fixtures/fix_mom.fixed.ml");
     ]
+  |> exit

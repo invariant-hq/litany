@@ -23,3 +23,4 @@ let () =
           Support.check_markers rule
             ~message:"attribute disables all compiler warnings" ~source ~cmt);
     ]
+  |> exit

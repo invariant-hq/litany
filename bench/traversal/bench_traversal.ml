@@ -123,12 +123,10 @@ let whole_suite_check argv =
   Array.to_list argv |> List.tl
   |> List.for_all (fun arg -> List.mem arg [ "check"; "--quick"; "--precise" ])
 
+let budgets =
+  [ Thumper.Budget.no_slower_than 0.15; Thumper.Budget.no_more_alloc_than 0.02 ]
+
 let () =
-  Thumper.run "traversal"
-    ~budgets:
-      [
-        Thumper.Budget.no_slower_than 0.15;
-        Thumper.Budget.no_more_alloc_than 0.02;
-      ]
-    cases;
+  let code = Thumper.run "traversal" ~budgets cases in
+  if code <> 0 then exit code;
   if whole_suite_check Sys.argv then rule7_gate ()

@@ -29,3 +29,4 @@ let () =
                contents"
             ~source ~cmt);
     ]
+  |> exit

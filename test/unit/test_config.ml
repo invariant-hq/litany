@@ -434,8 +434,8 @@ let glob_matching_tests =
           let g = glob "a" in
           List.iter
             (fun path ->
-              raises_match (Exn.invalid_arg ~substring:"non-canonical")
-                (fun () -> Glob.matches g path))
+              raises_match (Exn.invalid_arg ~sub:"non-canonical") (fun () ->
+                  Glob.matches g path))
             [ ""; "/a"; "a/"; "a//b"; "a/./b"; "a/../b"; "a\000b" ]);
       test "of_string reasons stand alone" (fun () ->
           equal string "empty glob" (glob_err "");
@@ -545,3 +545,4 @@ let () =
       glob_matching_tests;
       property_tests;
     ]
+  |> exit

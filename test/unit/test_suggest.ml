@@ -56,3 +56,4 @@ let () =
           if String.equal a b then
             equal (option string) (Some b) (S.suggest ~candidates:[ b ] a));
     ]
+  |> exit

@@ -29,3 +29,4 @@ let () =
                and handle the exception"
             ~source ~cmt);
     ]
+  |> exit

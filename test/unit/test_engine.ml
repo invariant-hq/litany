@@ -1329,3 +1329,4 @@ let () =
       m6_tests;
       unit_cache_tests;
     ]
+  |> exit

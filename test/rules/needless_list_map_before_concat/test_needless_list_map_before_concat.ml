@@ -29,3 +29,4 @@ let () =
                intermediate list"
             ~source ~cmt);
     ]
+  |> exit

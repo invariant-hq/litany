@@ -26,3 +26,4 @@ let () =
             ~message:"physical comparison has a non-immediate operand" ~source
             ~cmt);
     ]
+  |> exit

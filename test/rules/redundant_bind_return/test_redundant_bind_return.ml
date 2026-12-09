@@ -28,3 +28,4 @@ let () =
                computation directly"
             ~source ~cmt);
     ]
+  |> exit

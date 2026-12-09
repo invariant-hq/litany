@@ -25,3 +25,4 @@ let () =
           Support.check_markers rule
             ~message:"manual list recursion hand-rolls List.map" ~source ~cmt);
     ]
+  |> exit

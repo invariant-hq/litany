@@ -28,3 +28,4 @@ let () =
                String.concat"
             ~source ~cmt);
     ]
+  |> exit

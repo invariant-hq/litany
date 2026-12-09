@@ -27,3 +27,4 @@ let () =
               "list-to-sequence conversion followed by List.of_seq is redundant"
             ~source ~cmt);
     ]
+  |> exit
