@@ -1,3 +1,13 @@
 (library
  (name fix_spd)
  (modules fix_spd))
+
+; The inline-test fixture: sed blanks the extension names byte for byte,
+; standing in for the test ppx (see the fixture's header).
+
+(library
+ (name fix_spd_inline)
+ (modules fix_spd_inline)
+ (preprocess
+  (action
+   (run sed -e "s/%expect_test/            /g;s/%test/     /g" %{input-file}))))

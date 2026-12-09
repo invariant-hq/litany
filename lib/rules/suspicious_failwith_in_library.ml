@@ -31,7 +31,9 @@ Fires once per resolved reference to `Stdlib.failwith` — aliasing a
 failwith is a failwith — in units whose roster kind is `Library`,
 except references lexically enclosed in a `try` (the same-function
 trampoline shape: raise here, catch just above). Executables and tests
-fail fast by right and are clean by kind; a unit whose roster carries
+fail fast by right and are clean by kind, and so are the bodies of an
+`(inline_tests)` library's `let%test`, `let%test_unit`,
+`let%expect_test` and `module%test` items; a unit whose roster carries
 no kind is deliberately silent — a metadata-gated rule degrades to
 silence, never to guessing. A locally shadowed `failwith` resolves to a
 local declaration and never fires. Any enclosing `try` exempts,
@@ -84,7 +86,9 @@ let rule =
       match e.exp_desc with
       | Typedtree.Texp_ident _ -> (
           match Pat.run failwith_ref u e () with
-          | Some () when not (enclosed_in_try (Unit.implementation u) e) ->
+          | Some ()
+            when (not (enclosed_in_try (Unit.implementation u) e))
+                 && not (Inline_test.inside u e.exp_loc) ->
               [ Finding.v ~loc:e.exp_loc message ]
           | Some () | None -> [])
       | _ -> [])

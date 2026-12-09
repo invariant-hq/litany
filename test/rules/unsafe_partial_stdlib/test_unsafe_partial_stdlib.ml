@@ -26,5 +26,15 @@ let () =
           (* Messages name each eliminator's own remedy, so the marker
              check asserts lines, not one shared message. *)
           Support.check_markers rule ~source ~cmt);
+      test "library and executable units fire as a kind-less unit does"
+        (fun () ->
+          Support.check_markers rule ~kind:Litany.Roster.Library ~source ~cmt;
+          Support.check_markers rule ~kind:Litany.Roster.Executable ~source ~cmt);
+      test "a test unit is silent" (fun () ->
+          let rep = Support.report rule ~kind:Litany.Roster.Test ~source ~cmt in
+          equal ~msg:"rule failures" int 0
+            (List.length (Litany.Engine.Report.failures rep));
+          equal ~msg:"findings" int 0
+            (List.length (Litany.Engine.Report.findings rep)));
     ]
   |> exit

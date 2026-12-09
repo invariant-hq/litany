@@ -34,8 +34,12 @@ Fires once per resolved reference to `print_endline`, `print_string`,
 `Printf.printf`, `Printf.eprintf`, or `prerr_endline` — aliases
 included: `let log = Printf.printf` is a printer — and only in units
 whose roster kind is `Library`. Executables and tests print by right,
-and a unit whose roster carries no kind is deliberately silent: a
-metadata-gated rule degrades to silence, never to guessing.
+and so do inline tests: a reference inside a `let%test`,
+`let%test_unit`, `let%expect_test` or `module%test` item of an
+`(inline_tests)` library is test code, and an expect test's prints are
+its output. A unit whose roster carries no kind is deliberately silent: a
+metadata-gated rule degrades to silence, never to guessing. Helpers at
+the toplevel of a test-only library are library code by kind and fire.
 `Printf.sprintf` and kin build strings, `Format.printf` is unlisted in
 this version, and a shadowing local `print_endline` resolves to a local
 declaration — none fire. No fix: the remedy — a logging seam, a
@@ -63,7 +67,7 @@ let rule =
   match Unit.kind u with
   | Some Unit.Library -> (
       match Pat.run printers u e () with
-      | Some () ->
+      | Some () when not (Inline_test.inside u e.exp_loc) ->
           [ Finding.v ~loc:e.exp_loc "library code prints to the console" ]
-      | None -> [])
+      | Some () | None -> [])
   | Some Unit.Executable | Some Unit.Test | None -> []

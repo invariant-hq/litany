@@ -67,6 +67,31 @@ let n4 =
 (* The Not_found retrieval protocol is deliberately unlisted. *)
 let n5 = List.find (fun x -> x > 1) xs
 
+(* Proven safe on the spot (2026-12 review): the last element of a list
+   an earlier [[]] arm proved non-empty. *)
+let g1 = function [] -> 0 | l -> List.nth l (List.length l - 1)
+let g2 l = match l with [] -> 0 | _ -> List.nth l (List.length l - 1)
+let g3 l = match l with [] -> 0 | _ :: _ -> List.nth l (List.length l - 2) (* FIRE *)
+let g4 = function [] when false -> 0 | l -> List.nth l (List.length l - 1) (* FIRE *)
+let g5 l = match l with _ :: _ -> List.nth l (List.length l - 1) (* FIRE *) | [] -> 0
+
+(* Option.get under a test that the same immutable place is Some. *)
+let g6 o = if Option.is_some o then Option.get o else 0
+let g7 o = if o <> None && Option.get o > 0 then 1 else 0
+let g8 o = match () with () when None <> o -> Option.get o | () -> 0
+let g9 o = if Option.is_some o then 0 else Option.get o (* FIRE *)
+let g10 o o' = if Option.is_some o' then Option.get o (* FIRE *) else 0
+let g11 r = if Option.is_some !r then Option.get !r (* FIRE *) else 0
+
+(* A conversion called inside a try whose handler catches Failure. *)
+let g12 s = try Some (int_of_string s) with Failure _ -> None
+let g13 s = try Int64.of_string s with _ -> 0L
+let g14 s = match float_of_string s with x -> x | exception Failure _ -> 0.
+let g15 s = try int_of_string s with Not_found -> 0 (* FIRE *)
+let g16 s = try fun () -> int_of_string s (* FIRE *) with Failure _ -> fun () -> 0
+let g17 s = try bool_of_string s (* FIRE *) with Failure _ -> false
+let g18 s = try int_of_string s (* FIRE *) with Failure m when m = "" -> 0
+
 (* A shadowed module carries local UIDs (adversarial shadowing). *)
 module List = struct
   let hd = function x :: _ -> x | [] -> 0

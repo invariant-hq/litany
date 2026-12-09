@@ -7,4 +7,9 @@
   compiler-libs.common
   litany
   litany_rules)
- (deps fixtures/fix_spd.ml fixtures/.fix_spd.objs/byte/fix_spd.cmt))
+ (deps
+  fixtures/fix_spd.ml
+  fixtures/.fix_spd.objs/byte/fix_spd.cmt
+  fixtures/fix_spd_inline.ml
+  fixtures/fix_spd_inline.pp.ml
+  fixtures/.fix_spd_inline.objs/byte/fix_spd_inline.cmt))

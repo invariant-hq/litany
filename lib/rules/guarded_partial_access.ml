@@ -56,8 +56,9 @@ aggregate form `List.for_all Option.is_some l` guarding
 `List.mem_assoc` as one arm of an `else if` chain of three or more arms
 (rewriting it nests one `match` per arm); shadowed operators and
 functions. No fix: the rewrite restructures the branch. With
-`unsafe-partial-stdlib` also selected, the accessor is reported by both
-rules.
+`unsafe-partial-stdlib` also selected, a guarded `List.hd` is reported
+by both rules; a guarded `Option.get` only here, since that rule takes
+the test as proof that the call cannot raise.
 
 References: OCaml 5.5 stdlib, `option.mli:39`, on `Option.get`: "@raise
 Invalid_argument if [o] is [None]." HLint ships these pairs as default

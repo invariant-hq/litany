@@ -42,6 +42,7 @@
 - `suspicious-polymorphic-compare-on-opaque` looks into tuples, and no
   longer reports a comparison with a closed literal (`xs = []`,
   `o = None`).
+- `unsafe-partial-stdlib` no longer reports in test units.
 
 ### New rules (stable)
 
@@ -112,6 +113,13 @@
   `[@@deriving_inline ...]` and `[@@@end]`; such findings are counted as
   dropped (366 of 4,193 findings in a store of third-party packages, most
   in base).
+- `suspicious-print-debugging` and `suspicious-failwith-in-library` no
+  longer report inside inline tests (`let%test`, `let%expect_test`,
+  `module%test`): an expect test's prints are its output.
+- `unsafe-partial-stdlib` no longer reports three calls the code around
+  them proves cannot raise: `List.nth l (List.length l - 1)` after a `[]`
+  case, `Option.get s` under a test that `s` is `Some`, and a conversion
+  called inside a `try` that catches `Failure`.
 
 # 1.0.0 (2026-08-21)
 

@@ -14,8 +14,10 @@ let cmt = "fixtures/.fix_spd.objs/byte/fix_spd.cmt"
 (* The kind gate is roster metadata, so the suite builds its own entry
    per kind over the same fixture artifact — [Support.report] carries no
    kind, which is exactly the unknown-kind run. *)
-let report ?kind () =
-  let entry = Litany.Roster.Entry.v ~source ~cmt ?kind () in
+let report ?(source = source) ?(cmt = cmt) ?preprocessed_source ?kind () =
+  let entry =
+    Litany.Roster.Entry.v ~source ~cmt ?preprocessed_source ?kind ()
+  in
   let resolver =
     Litany.Naming.Resolver.create
       ~cmi_dirs:[ Filename.dirname cmt; Config.standard_library ]
@@ -56,6 +58,19 @@ let () =
               equal ~msg:"message" string "library code prints to the console"
                 (Litany.Finding.message f))
             (Litany.Engine.Report.findings rep);
+          equal ~msg:"finding lines vs (* FIRE *) markers" (list int)
+            (Support.fire_lines ~source)
+            (finding_lines rep));
+      test "inline test bodies are silent, their library's helpers fire"
+        (fun () ->
+          let source = "fixtures/fix_spd_inline.ml" in
+          let rep =
+            report ~source
+              ~cmt:"fixtures/.fix_spd_inline.objs/byte/fix_spd_inline.cmt"
+              ~preprocessed_source:"fixtures/fix_spd_inline.pp.ml"
+              ~kind:Litany.Roster.Library ()
+          in
+          check_clean rep;
           equal ~msg:"finding lines vs (* FIRE *) markers" (list int)
             (Support.fire_lines ~source)
             (finding_lines rep));

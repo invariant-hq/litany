@@ -38,6 +38,29 @@ let () =
           Support.check_markers rule ~kind:Litany.Roster.Library
             ~message:"failwith in library code raises the anonymous Failure"
             ~source ~cmt);
+      test "inline test bodies are silent, their library's helpers fire"
+        (fun () ->
+          let source = "fixtures/fix_sfil_inline.ml" in
+          let entry =
+            Litany.Roster.Entry.v ~source
+              ~cmt:"fixtures/.fix_sfil_inline.objs/byte/fix_sfil_inline.cmt"
+              ~preprocessed_source:"fixtures/fix_sfil_inline.pp.ml"
+              ~kind:Litany.Roster.Library ()
+          in
+          let resolver =
+            Litany.Naming.Resolver.create
+              ~cmi_dirs:[ Filename.dirname cmt; Config.standard_library ]
+          in
+          let rep =
+            Litany.Engine.run ~rules:[ rule ] ~catalog:[ rule ]
+              ~roster:(Litany.Roster.v [ entry ])
+              ~load:(Litany.Unit.load ~resolver ~build_current:true)
+              ()
+          in
+          check_clean rep;
+          equal ~msg:"finding lines vs (* FIRE *) markers" (list int)
+            (Support.fire_lines ~source)
+            (finding_lines rep));
       test "an executable unit is silent" (fun () ->
           let rep =
             Support.report rule ~kind:Litany.Roster.Executable ~source ~cmt
