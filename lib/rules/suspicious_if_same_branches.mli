@@ -6,7 +6,8 @@
 (** [if] whose two branches are written identically.
 
     Reports every [if c then A else B] of a non-preprocessed unit where the
-    branches' source slices are byte-identical after whitespace normalization:
+    branches' source slices are identical after whitespace normalization
+    outside literals:
     the conditional decides nothing, and one branch was likely meant to differ.
 
     Equality is normalized source text, nothing deeper: comment-only differences

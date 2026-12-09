@@ -20,7 +20,9 @@ certainly an unedited paste.
 
 Fires when, in a non-preprocessed unit, an `if`'s else branch is
 directly another `if`, the two conditions' source slices are
-byte-identical after whitespace normalization, and the condition is
+identical after whitespace normalization (between tokens only: string
+and character literals compare as written, so `s = "a  b"` and
+`s = "a b"` are different conditions), and the condition is
 syntactically pure — built only of identifiers, constants, constructors,
 and applications of the `Stdlib` boolean and comparison operators.
 Conditions with any other call (it may be effectful), dereferences,

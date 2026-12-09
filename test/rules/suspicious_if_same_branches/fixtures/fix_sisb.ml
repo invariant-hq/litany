@@ -25,6 +25,15 @@ let p3 c =
 (* The equal-literal pair redundant-if-bool deliberately refuses. *)
 let p4 c = if c then true else true (* FIRE *)
 
+(* The tuple paste whose swap was never written (the mosaic sighting,
+   matrix_charts.ml). *)
+let p5 horizontal a b =
+  let a, b = if horizontal then (a, b) else (a, b) (* FIRE *) in
+  a - b
+
+(* Equal string literals are equal bytes. *)
+let p6 c = if c then log "a b" else log "a b" (* FIRE *)
+
 (* negative: different bytes. *)
 let n1 c x y = if c then f x else f y
 

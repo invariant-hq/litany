@@ -35,6 +35,9 @@ let p4 x =
    the conditions alone (pinned both ways with n5). *)
 let p5 x = if x = 1 (* first *) then a else if x = 1 then b (* FIRE *) else c
 
+(* Equal string literals are equal bytes. *)
+let p6 s = if s = "a b" then a else if s = "a b" then b (* FIRE *) else c
+
 (* negative: an effectful call repeated is not a repeated condition. *)
 let n1 () = if f () then a else if f () then b else c
 
@@ -67,3 +70,7 @@ let n6 y = if true then a else if true then b else y
 (* negative (adversarial extra): an array read reaches mutable state
    through an unlisted callee. *)
 let n7 (t : int array) = if t.(0) = 1 then a else if t.(0) = 1 then b else c
+
+(* negative: whitespace inside a string literal is the value, not
+   layout — two different conditions. *)
+let n8 s = if s = "a  b" then a else if s = "a b" then b else c
