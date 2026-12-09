@@ -1,3 +1,4 @@
 (library
  (name fix_slb)
- (modules fix_slb))
+ (modules fix_slb)
+ (libraries unix))

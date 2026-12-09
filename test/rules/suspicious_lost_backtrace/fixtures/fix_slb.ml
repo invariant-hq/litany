@@ -14,10 +14,11 @@ let p1 f =
     log_error e;
     raise e (* FIRE *)
 
-(* Cleanup-then-reraise. *)
+(* Cleanup-then-reraise through a function that can catch inside. *)
 let p2 f =
   try f ()
   with e ->
+    cleanup ();
     Mutex.unlock m;
     raise e (* FIRE *)
 
@@ -104,3 +105,45 @@ let n9 e2 f =
   with e ->
     log_error e;
     raise e2
+
+(* negative: every statement is a primitive that cannot catch inside —
+   a raise in it escapes instead of rewriting the buffer *)
+type gate = { fd : Unix.file_descr; lock : Mutex.t; mutable busy : bool }
+
+let n10 f =
+  try f ()
+  with e ->
+    Mutex.unlock m;
+    raise e
+
+let n11 g f =
+  match f () with
+  | v -> v
+  | exception e ->
+      g.busy <- false;
+      Unix.close g.fd;
+      Mutex.unlock g.lock;
+      raise e
+
+let n12 count f =
+  try f ()
+  with e ->
+    decr count;
+    raise e
+
+(* close_out_noerr is two [try … with _ -> ()]: the hidden caught raise
+   itself, never on the allowlist (mosaic frame_dump.ml's shape). *)
+let p6 oc f =
+  try f ()
+  with e ->
+    close_out_noerr oc;
+    raise e (* FIRE *)
+
+(* An allowlisted primitive on a computed operand runs that code first. *)
+let fd_of () = Unix.stdin
+
+let p7 f =
+  try f ()
+  with e ->
+    Unix.close (fd_of ());
+    raise e (* FIRE *)

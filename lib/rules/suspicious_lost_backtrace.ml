@@ -31,7 +31,16 @@ bare `try f () with e -> raise e` already preserves the backtrace and
 does not fire; neither do guards, `raise_notrace` (explicit discard),
 `Printexc.raise_with_backtrace` (the remedy), re-raises of a different
 or wrapped exception, or handlers matching a specific exception pattern.
-No fix: the rewrite introduces a binding and reorders the handler.|}
+Nor does a handler whose every statement is a field assignment or a call,
+on plain variables, field reads, or constants, of a primitive that cannot
+catch an exception internally: `Unix.close`, `Mutex.lock`,
+`Mutex.unlock`, `Condition.signal`, `Condition.broadcast`, `close_in`,
+`:=`, `incr`, and `decr` — C or compiler primitives, so a raise inside
+them propagates instead of rewriting the buffer and returning.
+`close_out_noerr` and `close_in_noerr` are not on that list: each is
+`try … with _ -> ()` around the close, exactly the hidden caught raise
+this rule is about. No fix: the rewrite introduces a binding and
+reorders the handler.|}
     ()
 
 let message =
@@ -48,30 +57,94 @@ let match_arms = Pat.(match_ drop __)
 let handler_case = Pat.(case pvar none __)
 let exception_arm = Pat.(case (pexception pvar) none __)
 
-(* The statement spine: sequences (keep the right leg) and lets (keep
-   the body). [let P = E in BODY] with a constructor pattern — [let () =
-   restore () in …] especially — typechecks as a one-case match, and a
-   guard-less single value case cannot select: it is a let in compiled
-   form and belongs to the spine too (pinned in the fixture). *)
-let let_match = Pat.(match_ drop (case (pvalue drop) none __ ^:: nil))
-let spine_step = Pat.(seq_ drop __ ||| let_body __ ||| let_match)
+(* The statement spine: sequences (keep both legs) and lets (keep the
+   bound expressions and the body). [let P = E in BODY] with a
+   constructor pattern — [let () = restore () in …] especially —
+   typechecks as a one-case match, and a guard-less single value case
+   cannot select: it is a let in compiled form and belongs to the spine
+   too (pinned in the fixture). *)
+let seq_step = Pat.(seq_ __ __)
+let let_match = Pat.(match_ __ (case (pvalue drop) none __ ^:: nil))
+
+let spine_step u (e : Typedtree.expression) =
+  match Pat.run seq_step u e (fun s rest -> ([ s ], rest)) with
+  | Some _ as step -> step
+  | None -> (
+      match e.exp_desc with
+      | Typedtree.Texp_let (_, vbs, body) ->
+          Some
+            ( List.map (fun (vb : Typedtree.value_binding) -> vb.vb_expr) vbs,
+              body )
+      | _ -> Pat.run let_match u e (fun s rest -> ([ s ], rest)))
 
 (* The residue must be exactly [raise e] on the bound variable. *)
 let reraise = Pat.(apply (ident "Stdlib.raise") (var ^:: nil))
 
+(* Primitives that cannot catch an exception internally: C externals or
+   compiler primitives (checked in the 5.5 sources), so any raise inside
+   them escapes rather than rewriting the backtrace buffer and returning.
+   The list is the review's sightings ([Unix.close], [Mutex.unlock]) and
+   their direct kin; [close_out_noerr]/[close_in_noerr] are [try … with _
+   -> ()] in [stdlib.ml] and must never join it. *)
+let primitive_call =
+  Pat.(
+    apply
+      (idents
+         [
+           "Unix.close";
+           "Stdlib.Mutex.lock";
+           "Stdlib.Mutex.unlock";
+           "Stdlib.Condition.signal";
+           "Stdlib.Condition.broadcast";
+           "Stdlib.close_in";
+           "Stdlib.(:=)";
+           "Stdlib.incr";
+           "Stdlib.decr";
+         ])
+      __)
+
+let field_read = Pat.(efield __)
+
+(* Operands that evaluate without running code: variables, constants,
+   constant constructors, and field reads of those. *)
+let rec plain u (e : Typedtree.expression) =
+  match e.exp_desc with
+  | Typedtree.Texp_ident _ | Typedtree.Texp_constant _
+  | Typedtree.Texp_construct (_, _, []) ->
+      true
+  | _ -> (
+      match Pat.run field_read u e (fun _ subject -> subject) with
+      | Some subject -> plain u subject
+      | None -> false)
+
+(* A statement that cannot hide a caught raise: an allowlisted primitive
+   on plain operands, a field assignment of plain operands, or a plain
+   expression (a [let x = y]). *)
+let inert u (e : Typedtree.expression) =
+  plain u e
+  ||
+  match Pat.run primitive_call u e Fun.id with
+  | Some args -> List.for_all (plain u) args
+  | None -> (
+      match e.exp_desc with
+      | Typedtree.Texp_setfield (subject, _, _, value) ->
+          plain u subject && plain u value
+      | _ -> false)
+
 let check_case u (id, rhs) =
-  let rec strip n e =
-    match Pat.run spine_step u e Fun.id with
-    | Some e' -> strip (n + 1) e'
-    | None -> (n, e)
+  let rec strip stmts e =
+    match spine_step u e with
+    | Some (s, e') -> strip (List.rev_append s stmts) e'
+    | None -> (stmts, e)
   in
-  let steps, residue = strip 0 rhs in
-  if steps = 0 then None
-  else
-    match Pat.run reraise u residue Fun.id with
-    | Some p when Path.same p (Path.Pident id) ->
-        Some (Finding.v ~loc:residue.Typedtree.exp_loc message)
-    | Some _ | None -> None
+  match strip [] rhs with
+  | [], _ -> None
+  | stmts, _ when List.for_all (inert u) stmts -> None
+  | _, residue -> (
+      match Pat.run reraise u residue Fun.id with
+      | Some p when Path.same p (Path.Pident id) ->
+          Some (Finding.v ~loc:residue.Typedtree.exp_loc message)
+      | Some _ | None -> None)
 
 let rule =
   Rule.expr meta @@ fun u e ->
