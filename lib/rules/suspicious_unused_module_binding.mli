@@ -14,7 +14,8 @@
     every mainstream default).
 
     A unit without an [.mli] exports everything and stays silent; [module _] is
-    the sanctioned effect-only spelling and refuses by construction; module
+    the sanctioned effect-only spelling and refuses by construction; a toplevel
+    [module M = struct end] is a deliberate shadow and stays silent; module
     bindings nested inside sub-structures and [Pstr_recmodule] groups are
     recorded non-goals. The interface substrate is not witness-checked in 1.0: a
     stale [.cmti] can misreport export and skew the gate — a named

@@ -629,9 +629,7 @@ let pvalue pp =
 (* Tuple views. [Tuple] is the version seam over the payload shape
    (labeled components from 5.4, see dune); both legs deliver unlabeled
    components only, so one labeled component refuses here without this
-   module naming the 5.4 shape. The expression side ([etuple]) ships with its
-   first consuming rule, not before; [Tuple.expr_components] stays
-   in the seam for its return. *)
+   module naming the 5.4 shape. *)
 
 let ptuple pps =
   {
@@ -639,6 +637,24 @@ let ptuple pps =
       (fun u (p : Typedtree.pattern) s ->
         match Tuple.pat_components p with
         | Some ps -> pps.exec u ps s
+        | None -> fail ());
+  }
+
+let etuple pes =
+  {
+    exec =
+      (fun u (e : Typedtree.expression) s ->
+        match Tuple.expr_components e with
+        | Some es -> pes.exec u es s
+        | None -> fail ());
+  }
+
+let ttuple pts =
+  {
+    exec =
+      (fun u (t : Typedtree.core_type) s ->
+        match Tuple.typ_components t with
+        | Some ts -> pts.exec u ts s
         | None -> fail ());
   }
 

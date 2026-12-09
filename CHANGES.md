@@ -90,6 +90,12 @@
   `manual-option-bind` says `Option.map` when every tail of the `Some`
   arm is a `Some _`; `eta-reducible-forwarding` names the callee as
   written, not its resolved path (`Litany__.Span.compare`).
+- `suspicious-variant-arity-tuple` skips re-exports with a manifest
+  (`type t = M.t = …`) and labelled-tuple payloads;
+  `suspicious-lost-backtrace` treats `external` calls, allocations of
+  plain operands (`r := Failed e`) and `ignore` of those as inert;
+  `suspicious-unused-module-binding` skips a toplevel
+  `module M = struct end` shadow.
 
 # 1.0.0 (2026-08-21)
 

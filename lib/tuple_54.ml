@@ -1,9 +1,9 @@
 (* Tuple compat, 5.4/5.5 leg: the tuple payloads carry labeled components —
-   [(string option * _) list] for [Texp_tuple] and [Tpat_tuple] (5.3 keeps
-   plain lists; see tuple_53.ml). Selected by a copy rule in [dune] — the
-   same version-selected-copy seam as apply_arg.
+   [(string option * _) list] for [Texp_tuple], [Tpat_tuple] and
+   [Ttyp_tuple] (5.3 keeps plain lists; see tuple_53.ml). Selected by a
+   copy rule in [dune] — the same version-selected-copy seam as apply_arg.
 
-   Both views admit unlabeled tuples only: one [Some _] component label
+   The views admit unlabeled tuples only: one [Some _] component label
    refuses the node, because a labeled tuple is a different shape from the
    [(a, b)] every rule speaks about. *)
 
@@ -31,4 +31,16 @@ let pat_components (p : Typedtree.pattern) =
         | (Some _, _) :: _ -> None
       in
       go [] pps
+  | _ -> None
+
+(* [typ_components t] is [expr_components] for tuple type expressions. *)
+let typ_components (t : Typedtree.core_type) =
+  match t.ctyp_desc with
+  | Typedtree.Ttyp_tuple pts ->
+      let rec go acc = function
+        | [] -> Some (List.rev acc)
+        | (None, (x : Typedtree.core_type)) :: rest -> go (x :: acc) rest
+        | (Some _, _) :: _ -> None
+      in
+      go [] pts
   | _ -> None

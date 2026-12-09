@@ -434,13 +434,20 @@ val pvalue :
     components at 5.4 ((string option * _) list; plain lists in 5.3). The view
     is seam-normalized behind a version-selected-copy leg pair
     ([tuple_53.ml]/[tuple_54.ml], the [apply_arg] pattern) and matches
-    {e unlabeled} tuples only: one labeled component refuses the node. The
-    expression-side twin ([etuple]) ships with its first rule, not before. *)
+    {e unlabeled} tuples only: one labeled component refuses the node. *)
 
 val ptuple : (Typedtree.pattern list, 'k, 'r) t -> (Typedtree.pattern, 'k, 'r) t
 (** [ptuple pps] matches an unlabeled tuple pattern, its components as a list
     against [pps] (component count is the list's length; [Tpat_tuple]'s n >= 2
     invariant holds). Labeled components refuse. *)
+
+val etuple :
+  (Typedtree.expression list, 'k, 'r) t -> (Typedtree.expression, 'k, 'r) t
+(** [etuple pes] is {!ptuple} for tuple expressions ([Texp_tuple]). *)
+
+val ttuple :
+  (Typedtree.core_type list, 'k, 'r) t -> (Typedtree.core_type, 'k, 'r) t
+(** [ttuple pts] is {!ptuple} for tuple type expressions ([Ttyp_tuple]). *)
 
 (** {1:records Record views}
 

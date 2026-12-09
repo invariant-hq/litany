@@ -32,8 +32,13 @@ exactly where an enabled warning 60 is also silent. Module bindings
 nested inside sub-structures need per-path signature reasoning and are
 recorded false negatives; `module rec` groups are not checked.
 The anonymous `module _ = …` is the sanctioned effect-only spelling
-and refuses by construction. A stale `.cmti` can misreport what the
-interface exports and skew the gate. No fix: a module body can perform
+and refuses by construction. A toplevel `module List = struct end` is
+a deliberate shadow — it makes every later `List.x` an error — and does
+not fire. A binding under `[@@@warning "-60"]` (the compiler's ocamldep
+idiom, `module Str = Ast_helper.Str`) is a known false positive: the
+rule does not read warning attributes; allow it with its reason. A
+stale `.cmti` can misreport what the interface exports and skew the
+gate. No fix: a module body can perform
 effects at initialization, so deletion is never mechanical.
 
 References: OCaml 5.5 `utils/warnings.ml:485-486`, warning 60
@@ -58,6 +63,26 @@ let exports_module (sg : Typedtree.signature) name =
       | _ -> false)
     sg.sig_type
 
+(* [empty_shadow u m] is [true] iff the unit's root binds [m] to
+   [struct end]: a deliberate shadow, unused by design. *)
+let empty_shadow u m =
+  List.exists
+    (fun (item : Typedtree.structure_item) ->
+      match item.str_desc with
+      | Typedtree.Tstr_module
+          {
+            mb_id = Some id;
+            mb_expr =
+              {
+                mod_desc = Typedtree.Tmod_structure { str_items = []; _ };
+                _;
+              };
+            _;
+          } ->
+          Ident.same id m
+      | _ -> false)
+    (Unit.implementation u).str_items
+
 (* Structural gates first, [module_uses] last: units that
    cannot fire never build the index. *)
 let rule =
@@ -77,7 +102,11 @@ let rule =
             | None -> false
             | Some sg -> not (exports_module sg (Ident.name m)))
       in
-      if eligible && Unit.module_uses u m = [] then
+      if
+        eligible
+        && Unit.module_uses u m = []
+        && not (position = Rule.Module_binding.Toplevel && empty_shadow u m)
+      then
         let message =
           match position with
           | Rule.Module_binding.Local -> local_message

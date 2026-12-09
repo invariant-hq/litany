@@ -28,9 +28,13 @@ parenthesized tuple type, at that type — GADT constructors included:
 `D of (int * int)`. Declarations under `[@@unboxed]` are exempt (the
 attribute requires the single-argument form, so the boxing complaint
 is void), as is a tuple among several fields (`C of (int * int) *
-string` has no flat spelling — the parentheses are load-bearing) and a
+string` has no flat spelling — the parentheses are load-bearing), a
 named tuple type (`C of point` — the sanctioned spelling when the
-tuple-as-one-value is the choice). No fix: flattening changes the
+tuple-as-one-value is the choice), a labelled tuple (`C of (int *
+ms:int)`, OCaml 5.4: constructor fields cannot carry labels, so there
+is no flat spelling either), and a re-export with a manifest (`type t =
+M.t = C of (int * int)` must repeat `M.t`'s constructors; the finding
+belongs at `M.t`). No fix: flattening changes the
 runtime representation and breaks every `C p`-as-value use site; the
 remedy is a decision, stated in the message.|}
     ()
@@ -48,22 +52,25 @@ let unboxed (attrs : Parsetree.attributes) =
       || String.equal a.attr_name.txt "ocaml.unboxed")
     attrs
 
-(* The tuple payload is wildcarded: the component list is labeled from
-   5.4 and this rule never reads it, so the match is source-stable
-   across the window. *)
-let decl_findings (d : Typedtree.type_declaration) =
+(* [Pat.ttuple] admits unlabeled tuple types only: a labelled one (5.4)
+   refuses, and the component list is never read. *)
+let tuple = Pat.(ttuple drop)
+
+(* A manifest ([type t = M.t = …]) repeats another declaration's
+   constructors: the spelling is fixed there. *)
+let decl_findings u (d : Typedtree.type_declaration) =
   match d.typ_kind with
-  | Typedtree.Ttype_variant cds when not (unboxed d.typ_attributes) ->
+  | Typedtree.Ttype_variant cds
+    when Option.is_none d.typ_manifest && not (unboxed d.typ_attributes) ->
       List.filter_map
         (fun (cd : Typedtree.constructor_declaration) ->
           match cd.cd_args with
-          | Typedtree.Cstr_tuple [ ct ] -> (
-              match ct.ctyp_desc with
-              | Typedtree.Ttyp_tuple _ ->
-                  Some (Finding.v ~loc:ct.ctyp_loc (message cd.cd_name.txt))
-              | _ -> None)
+          | Typedtree.Cstr_tuple [ ct ]
+            when Option.is_some (Pat.run tuple u ct ()) ->
+              Some (Finding.v ~loc:ct.ctyp_loc (message cd.cd_name.txt))
           | _ -> None)
         cds
   | _ -> []
 
-let rule = Rule.type_decl meta @@ fun _u ds -> List.concat_map decl_findings ds
+let rule =
+  Rule.type_decl meta @@ fun u ds -> List.concat_map (decl_findings u) ds

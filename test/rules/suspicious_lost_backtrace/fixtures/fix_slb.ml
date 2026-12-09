@@ -147,3 +147,54 @@ let p7 f =
   with e ->
     Unix.close (fd_of ());
     raise e (* FIRE *)
+
+(* negative: an [external] (Sys.remove), an allocation of plain operands
+   ([state := Failed e]: raven lz_bytesrw.ml, the compiler's
+   lazy_backtrack.ml), and [ignore] of an inert call run no OCaml code
+   that could catch *)
+type state = Running | Failed of exn
+
+let n13 path f =
+  try f ()
+  with e ->
+    Sys.remove path;
+    raise e
+
+let n14 st f =
+  try f ()
+  with e ->
+    st := Failed e;
+    raise e
+
+let n15 r f =
+  match f () with
+  | v -> v
+  | exception e ->
+      ignore (Sys.opaque_identity (r, e));
+      raise e
+
+(* An [external] that applies its function argument runs arbitrary code;
+   so may one handed a closure. *)
+let p8 f =
+  try f ()
+  with e ->
+    log_error @@ e;
+    raise e (* FIRE *)
+
+let p9 f =
+  try f ()
+  with e ->
+    ignore (log_error e);
+    raise e (* FIRE *)
+
+let p10 f =
+  try f ()
+  with e ->
+    Sys.opaque_identity log_error e;
+    raise e (* FIRE *)
+
+let p11 l f =
+  try f ()
+  with e ->
+    Lazy.force l;
+    raise e (* FIRE *)

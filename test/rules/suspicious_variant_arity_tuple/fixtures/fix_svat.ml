@@ -38,3 +38,11 @@ type fn = F of (int -> int)
 (* Adversarial: the qualified attribute spelling is the same
    exemption. *)
 type ub2 = Ub2 of (int * int) [@@ocaml.unboxed]
+
+(* Negative: a re-export with a manifest must repeat the constructors of
+   the type it equates to (ppxlib ast.ml); the finding belongs there. *)
+type vt2 = vt = Pair of (int * int)
+
+(* Negative: a labelled tuple (OCaml 5.4) has no flat spelling —
+   constructor fields cannot carry labels (raven falcon.ml:49). *)
+type lt = Poll of (int * ms:int)

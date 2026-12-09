@@ -6,6 +6,10 @@
    every mainstream default — including dune's dev profile building
    this fixture. *)
 
+(* Negative: an empty toplevel shadow is deliberate — every later
+   [Seq.x] is now an error (re's cset.ml:1 [module List = struct end]). *)
+module Seq = struct end
+
 let f x = x + 1
 
 (* Spec positive 1: an interface-hidden helper orphaned by a
