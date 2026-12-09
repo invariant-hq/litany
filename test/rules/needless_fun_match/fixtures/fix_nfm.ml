@@ -51,5 +51,12 @@ let n7 x = match x with n when x <> [] -> List.length n | _ -> 0
    load-bearing and function has nowhere to put it *)
 let n8 x = match (x : int list) with [] -> 1 | _ -> 2
 
+(* negative: the scrutinee is a coercion — not the bare parameter, and
+   the widened row is load-bearing *)
+type narrow = [ `A | `B ]
+type wide = [ `A | `B | `C ]
+
+let n9 (x : narrow) = match (x :> wide) with `A -> 1 | `B | `C -> 2
+
 (* the same shape without the constraint still fires *)
 let p5 x = match x with [] -> 1 | _ -> 2 (* FIRE *)

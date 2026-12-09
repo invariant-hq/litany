@@ -24,12 +24,12 @@ identities and do not block. Labeled parameters (the rewrite would
 change call sites), scrutinees that are not the bare parameter, matches
 that are only part of the body, and matches with `exception` cases
 (`function` cannot carry them) deliberately do not fire. Neither does a
-scrutinee carrying an explicit type constraint —
-`fun mty -> match (mty : Types.module_type) with …` — where the
-annotation is load-bearing (constructor disambiguation) and the
-`function` rewrite has nowhere to put it: in field review the
-constrained sites were the rule's only mis-advised sightings. The drop-parameter rewrite has no automatic
-fix in this release — the promise flips to `Sometimes` when it lands.|}
+scrutinee carrying an explicit type constraint or coercion —
+`fun mty -> match (mty : Types.module_type) with …`,
+`fun c -> match (c :> caught) with …` — where the annotation is
+load-bearing (constructor disambiguation, a widened row) and the
+`function` rewrite has nowhere to put it. The drop-parameter rewrite
+has no automatic fix in this release — the promise flips to `Sometimes` when it lands.|}
     ()
 
 let message =
@@ -40,11 +40,14 @@ let message =
    scrutinee's path, and the cases. *)
 let shape = Pat.(fun_body (last (param pvar)) (as__ (match_ (as__ var) __)))
 
-(* An explicit constraint on the scrutinee is load-bearing — `function`
-   has nowhere to carry it. *)
+(* An explicit constraint or coercion on the scrutinee is load-bearing —
+   `function` has nowhere to carry it, and a coerced scrutinee is not the
+   bare parameter. *)
 let constrained (e : Typedtree.expression) =
   List.exists
-    (function Typedtree.Texp_constraint _, _, _ -> true | _ -> false)
+    (function
+      | (Typedtree.Texp_constraint _ | Typedtree.Texp_coerce _), _, _ -> true
+      | _ -> false)
     e.exp_extra
 
 (* Every case must be a plain value case — `function` cannot carry an
