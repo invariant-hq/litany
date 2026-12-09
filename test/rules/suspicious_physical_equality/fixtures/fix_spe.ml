@@ -1,73 +1,68 @@
 (* Fixture for suspicious-physical-equality: positives carry the FIRE
-   marker; the rest are the prior implementation's conservative exclusions. *)
+   marker; the rest are named negatives. A positive compares against a
+   block the operand itself allocates, so the answer is fixed. *)
 
 let s = "litany"
-let by = Bytes.of_string s
 let fl = 1.0
 let arr = [| 1 |]
-let i32 = 0l
-let n64 = 0n
-let tup = (1, 2)
 let fn x = x + 1
 
-(* Proven immutable boxed operands under the canonical operators. *)
-let p1 = s == "other" (* FIRE *)
-let p3 = fl == 2.0 (* FIRE *)
-let p5 = i32 == 1l (* FIRE *)
-let p6 = n64 != 1n (* FIRE *)
-let p7 = tup == (3, 4) (* FIRE *)
-let p9 = 1 == 2 || s != s (* FIRE *)
+type r = { name : string; size : int }
+type m = { mutable count : int }
+type 'a box = Box of 'a
+type u = U of string [@@unboxed]
+type ur = { inner : string } [@@unboxed]
 
-(* Mutable operands: identity is defined there ("physical modification of
-   e1 also affects e2", repr.mli) — a sentinel array, a shared buffer. *)
-let n12 = by != by
-let n13 = arr == [| 2 |]
-let n14 = Float.Array.make 1 0. == Float.Array.make 1 0.
+(* A tuple with a variable component: the raven test_npy.ml:399 shape. *)
+let p1 r m r' m' = (r, m) != (r', m') (* FIRE *)
 
-(* Functions: [==] is the one comparison that does not raise, so it is
-   the remedy invalid-function-comparison points to. *)
-let n15 = fn == fn
+(* Either side, every allocating form. *)
+let p2 x y = y == (x, 1) (* FIRE *)
+let p3 x y = { name = x; size = 1 } == y (* FIRE *)
+let p4 x y = y == { x with size = 2 } (* FIRE *)
+let p5 x y = Some x == y (* FIRE *)
+let p6 x y = Box x != y (* FIRE *)
+let p7 x y = `Tag x == y (* FIRE *)
+let p8 x = x ^ "!" == s (* FIRE *)
+let p9 = "a" ^ "b" == "ab" (* FIRE *)
+let p10 = fn == fun x -> x + 1 (* FIRE *)
+let p11 x = [ x ] == [] (* FIRE *)
 
-(* The identity fast path before a structural test, on operands typed
-   [string] (an operand typed through [String.equal]'s [String.t] is an
-   abbreviation head and stays clean regardless). *)
-let s2 = "other"
-let n16 = s == s2 || String.equal s s2
-let n17 = s != s2 && not (String.equal s2 s)
+(* A mutable record is always fresh, constant fields or not. *)
+let p12 y = { count = 0 } == y (* FIRE *)
 
-type r = { name : string }
+(* Constants: ocamlopt emits one static copy of an immutable constant
+   block, so [(1, 2) == (1, 2)] is true natively and false in bytecode —
+   not the always-wrong shape. *)
+let n1 = (1, 2) == (1, 2)
+let n2 x = x == Some "a"
+let n3 x = x == [ 1; 2 ]
+let n4 x = x == { name = "a"; size = 1 }
+let n5 x = x == `Tag (1, None)
+let n6 = s == "litany"
+let n7 = fl == 2.0
 
-let n18 x y = x.name == y.name || x.name = y.name
+(* Constant constructors and immediates. *)
+let n8 x = x == None
+let n9 = 1 == 2
+let n10 x = x != []
 
-(* A fast path guarding a test of other operands is no fast path; a [!=]
-   before [||] is not the idiom either. *)
-let p10 = s == s2 || String.equal s "x" (* FIRE *)
-let p11 = s != s2 || String.equal s s2 (* FIRE *)
-let p12 x y = x.name == y.name || x.name = x.name (* FIRE *)
+(* Variables, field reads, and calls: identity may be the point (a
+   sentinel, a cache, an unchanged-result fast path). *)
+let n11 a b = a == b
+let n12 x y = x.name == y.name || x.name = y.name
+let n13 x = fn x == fn x
 
-(* Immediate operands: physical comparison is exact there. *)
-let n1 = 1 == 2
-let n2 = 'a' != 'b'
-let n3 = true == false
-let n4 = () == ()
+(* An [@@unboxed] constructor or record is its argument: no block. *)
+let n14 x y = U x == U y
+let n15 x y = { inner = x } == { inner = y }
 
-(* Unknown immediacy stays clean: variables, user types, abbreviations,
-   parameterized predefs. *)
-let n5 a b = a == b
-
-type t = A | B
-
-let n6 = A == B
-
-type alias = string
-
-let n7 (x : alias) (y : alias) = x == y
-let n8 = Some s == Some s
-let n9 = [ 1 ] == [ 1 ]
+(* Array literals: a recorded false negative ([[||]] is a shared atom). *)
+let n16 = arr == [| 2 |]
 
 (* Shadowed operators and partial applications. *)
-let n10 (a : string) b =
+let n17 a b =
   let ( == ) _ _ = false in
-  a == b
+  (a, 1) == b
 
-let n11 (a : string) = Stdlib.( == ) a
+let n18 a = Stdlib.( == ) (a, 1)

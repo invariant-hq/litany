@@ -57,7 +57,7 @@ let restock t = t
 
 let check t = if List.length t.stock = 0 then restock t else t
 
-let find t name = List.find (fun (n, _) -> n == name) t.stock
+let mem t name count = List.exists (fun item -> item == (name, count)) t.stock
 ```
 
 ```
@@ -67,10 +67,10 @@ File "lib/inventory.ml", line 5, characters 17-40:
                      ^^^^^^^^^^^^^^^^^^^^^^^
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   fix (safe): compare with []
-File "lib/inventory.ml", line 7, characters 43-52:
-7 | let find t name = List.find (fun (n, _) -> n == name) t.stock
-                                               ^^^^^^^^^
-Warning 0 [suspicious-physical-equality]: physical comparison has a non-immediate operand
+File "lib/inventory.ml", line 7, characters 48-69:
+7 | let mem t name count = List.exists (fun item -> item == (name, count)) t.stock
+                                                    ^^^^^^^^^^^^^^^^^^^^^
+Error: physical comparison with a value built in place is always false; compare with = [suspicious-physical-equality]
 
 28 rules selected · 1 unit · 2 findings (1 fixable — run `litany check --fix`) · 0 skipped
 ```
@@ -102,10 +102,10 @@ $ litany check --fix
 fix lib/inventory.ml: 1 applied
 pass 1: 1 fix applied (1 file)
 pass 2 (rebuild + re-lint): findings remain
-File "lib/inventory.ml", line 7, characters 43-52:
-7 | let find t name = List.find (fun (n, _) -> n == name) t.stock
-                                               ^^^^^^^^^
-Warning 0 [suspicious-physical-equality]: physical comparison has a non-immediate operand
+File "lib/inventory.ml", line 7, characters 48-69:
+7 | let mem t name count = List.exists (fun item -> item == (name, count)) t.stock
+                                                    ^^^^^^^^^^^^^^^^^^^^^
+Error: physical comparison with a value built in place is always false; compare with = [suspicious-physical-equality]
 
 28 rules selected · 1 unit · 1 finding · 1 fix applied · 0 skipped
 ```
@@ -132,9 +132,9 @@ disable-all-warnings                      suspicious   stable   never      on   
 eta-reducible-forwarding                  style        nursery  never      off  binding that only forwards its arguments
 ...
 suspicious-lost-backtrace                 suspicious   stable   never      on   work between catching and re-raising can overwrite the backtrace
-suspicious-physical-equality              suspicious   stable   never      on   physical comparison with a non-immediate operand
+suspicious-physical-equality              correctness  stable   never      on   physical comparison with a value built in place
 ...
-85 rules · 28 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 15 restriction (cherry-picked; outside all) · 16 nursery
+85 rules · 28 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 16 restriction (cherry-picked; outside all) · 15 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it

@@ -12,7 +12,7 @@ Attach either to any expression or item. The floating form scopes to the
 rest of the file:
 
 ```ocaml
-[@@@litany.allow "suspicious-physical-equality: interned atoms, identity is the point"]
+[@@@litany.allow "suspicious-catch-all-handler: best-effort cleanup, every failure ignored"]
 ```
 
 A suppressed finding still counts, and the summary says so:

@@ -16,7 +16,8 @@ let () =
     [
       test "declares its one metadata record" (fun () ->
           equal string "suspicious-catch-all-handler" (Rule.name rule);
-          is_true ~msg:"group is Suspicious" (Rule.group rule = Rule.Suspicious);
+          is_true ~msg:"group is Restriction — off by default"
+            (Rule.group rule = Rule.Restriction);
           is_true ~msg:"stable — graduated on reviewed field evidence"
             (Rule.stability rule = Rule.Stability.Stable);
           is_true ~msg:"fix promise is Never" (Rule.fix rule = Rule.Never);

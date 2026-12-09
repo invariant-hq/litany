@@ -16,19 +16,30 @@ let () =
     [
       test "declares its one metadata record" (fun () ->
           equal string "suspicious-physical-equality" (Rule.name rule);
-          is_true ~msg:"group is Suspicious" (Rule.group rule = Rule.Suspicious);
+          is_true ~msg:"group is Correctness"
+            (Rule.group rule = Rule.Correctness);
           is_true
-            ~msg:
-              "nursery — demoted: no actionable finding after the narrowing"
-            (Rule.stability rule = Rule.Stability.Nursery);
+            ~msg:"stable — narrowed to the always-wrong shape, then graduated"
+            (Rule.stability rule = Rule.Stability.Stable);
           is_true ~msg:"fix promise is Never" (Rule.fix rule = Rule.Never);
           equal string "1.0" (Rule.since rule));
-      test "fires exactly on proven immutable boxed operands" (fun () ->
-          Support.check_markers rule
-            ~message:
-              "physical comparison of an immutable boxed value: whether \
-               equal values share an allocation is up to the compiler"
-            ~source
-            ~cmt);
+      test "fires exactly on comparisons with a value built in place"
+        (fun () -> Support.check_markers rule ~source ~cmt);
+      test "the message names the fixed answer" (fun () ->
+          let messages =
+            List.sort_uniq String.compare
+              (List.map
+                 (fun (_, f) -> Litany.Finding.message f)
+                 (Litany.Engine.Report.findings
+                    (Support.report rule ~source ~cmt)))
+          in
+          equal (list string)
+            [
+              "physical comparison with a value built in place is always \
+               false; compare with =";
+              "physical comparison with a value built in place is always \
+               true; compare with <>";
+            ]
+            messages);
     ]
   |> exit

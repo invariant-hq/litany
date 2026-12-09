@@ -6,7 +6,7 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"suspicious-catch-all-handler" ~group:Rule.Suspicious
+  Rule.meta ~name:"suspicious-catch-all-handler" ~group:Rule.Restriction
     ~since:"1.0" ~fix:Rule.Never
     ~summary:"catch-all exception handler swallows every exception"
     ~doc:
@@ -19,6 +19,14 @@ swallows exactly the same set.
     (* bad *)  try f () with _ -> default
     (* bad *)  try f () with e -> default
     (* good *) try f () with Not_found -> default
+
+Why restrict this? Most catch-alls are deliberate: teardown that must
+not fail, a forked child about to `_exit`, a retry loop, a toplevel
+runner that reports and goes on, an option-izer, a compiler fallback.
+Of 21 sites read on five corpora (2026-12), about 5 were worth
+changing. "Name the exception you handle" is a policy a workspace
+adopts, so the rule sits in the `restriction` tier, cherry-picked by
+exact name.
 
 Fires once per catch-all, guard-less handler case — a wildcard, or a
 variable the case's body never uses — in `try` handlers and in `match`

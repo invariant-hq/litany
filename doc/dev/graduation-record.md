@@ -446,9 +446,28 @@ named for any of the four: GRADUATE.
 
 | Quantity | Before | After |
 | --- | --- | --- |
-| Rules in the catalog | 83 | 83 |
+| Rules in the catalog | 85 | 85 |
 | Stable | 65 | 69 |
 | — in the default set | 26 | 28 |
 | — stable style | 24 | 25 |
 | — stable restriction | 12 | 13 |
-| Nursery | 18 | 14 |
+| Nursery | 20 | 16 |
+
+## Regroupings
+
+A rule that changes group keeps its name; only the selection tokens that
+reach it change.
+
+### 2026-12-09 — findings audit
+
+From the 2026-12 findings audit (`--select all,pedantic,restriction,nursery`
+over litany, windtrap, mosaic, raven, and the dependency store; every
+physical-equality finding opened, 21 catch-all sites judged).
+
+| Rule | Move | Evidence |
+| --- | --- | --- |
+| `suspicious-physical-equality` | suspicious, nursery → correctness, stable (on, error) | Narrowed first: it fired on any immutable boxed operand, 29 findings (mosaic 2, raven 8, store 19 counting duplicate package copies; 24 distinct, all opened), every one but one deliberate — sentinels (uucp `== snil`, tolk `ops.ml`, flambda `id_types.ml`), unchanged-result fast paths (sexplib0 `sexp.ml`, brot `normalizer.ml`, astring), caches (mosaic `editor.ml`, `code.ml`, rig `memory.ml`, ppxlib `driver.ml`). It now fires only where an operand is built in place with a non-constant part, where `==` is always false; that leaves 1, a real bug: raven `nx/test/io/test_npy.ml:399`, `(r, m) != (r', m')`, always true, so `overlap` pairs every window with itself and the `cover "overlapping windows"` count it feeds (`:436`) is inflated (`-w +A` is silent). Constant blocks stay silent: `(1, 2) == (1, 2)` is `true` under `ocamlopt` 5.5.2 and `false` under `ocamlc`. Always wrong as written is the `correctness` definition. |
+| `suspicious-catch-all-handler` | suspicious → restriction (stable, off) | 65 findings (0 / 4 / 2 / 23 / 36 in the audit's store sample), after one narrowing (`7237785`); 21 judged, about 5 actionable (windtrap `run.ml:1024`, `csexp.ml:228`, base `string.ml:683`, `topcommon.ml:372`, raven `test_interrupt.ml:45`), 16 deliberate: teardown, a forked child before `_exit`, an option-izer, a retry loop, toplevel runners, compiler fallbacks. 5 of 21 is below the default set's bar; naming the handled exception is a house policy. |
+
+Default set: 28 before, 28 after (one in, one out). Restriction: 15 → 16
+(cherry-pick only). Nursery: 16 → 15.

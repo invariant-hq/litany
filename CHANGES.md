@@ -3,11 +3,17 @@
 ### Behaviour changes
 
 - The default set is 28 rules, down from 30.
-  `suspicious-write-only-ref` and `manual-input-all` graduate into it.
-  `suspicious-wall-clock-elapsed` and `suspicious-exit-in-library` move to
-  `restriction`, `redundant-boolean-comparison` to `style`, and
-  `suspicious-physical-equality`, narrowed, to the nursery.
+  `suspicious-write-only-ref` and `manual-input-all` graduate into it,
+  and `suspicious-physical-equality`, narrowed, joins it as a
+  correctness rule. `suspicious-wall-clock-elapsed`,
+  `suspicious-exit-in-library` and `suspicious-catch-all-handler` move
+  to `restriction`, `redundant-boolean-comparison` to `style`.
   `suspicious-variant-arity-tuple` moves to `perf` and stays on.
+- `suspicious-physical-equality` reports only `==`/`!=` against a value
+  the operand builds in place (a tuple, record or constructor with a
+  non-constant part, a closure, a `^`), which is always false (`!=`:
+  always true), and moves to `correctness`: it reports as an error. Its
+  other findings were deliberate sentinels, caches and fast paths.
   `invalid-function-comparison` moves to `correctness` and reports as an
   error.
 - **`all` no longer includes `pedantic` rules.** `all`
