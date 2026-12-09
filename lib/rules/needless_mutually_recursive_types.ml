@@ -20,25 +20,48 @@ dependency structure is hidden.
     (* good *) type t1 = A of t2 and t2 = B of t1
                type t3 = C of t1
 
-Fires once per member of a multi-declaration group that is mutually
-reachable with no sibling over the identity-resolved reference graph —
-each such declaration can stand as its own `type` item (type
-declarations are recursive by default, so even a self-recursive
-singleton extracts cleanly, unlike `let`). Members of a genuine cycle
-never fire, and a singleton group has no `and` to indict. Edges are by
+Fires once per multi-declaration group that has a member mutually
+reachable with no sibling over the identity-resolved reference graph,
+at the first such member, the message naming every such member — each
+can stand as its own `type` item (type declarations are recursive by
+default, so even a self-recursive singleton extracts cleanly, unlike
+`let`). Members of a genuine cycle are never named, and a singleton
+group has no `and` to indict. Edges are by
 declaration identity, so a same-named outer type never confuses the
 graph, and under `nonrec` no sibling edge can exist — every member of
-a multi-declaration `nonrec` group reports, derived rather than
+a multi-declaration `nonrec` group is named, derived rather than
 special-cased. No fix: splitting the group is a reordering of
 declarations, not a span edit, and computing a correct order is out of
 scope.|}
     ()
 
-let message name =
-  Printf.sprintf
-    "%s is declared with 'and' but is not mutually recursive with its group — \
-     declare it as its own type"
-    name
+(* [names [a; b; c]] is ["a, b and c"]. *)
+let names = function
+  | [] -> ""
+  | [ a ] -> a
+  | l -> (
+      match List.rev l with
+      | last :: rest -> String.concat ", " (List.rev rest) ^ " and " ^ last
+      | [] -> "")
+
+(* One message per group, naming every extractable member: [~whole] when
+   no member of the group is in a cycle. *)
+let message ~whole = function
+  | [ name ] when not whole ->
+      Printf.sprintf
+        "%s is declared with 'and' but is not mutually recursive with its \
+         group — declare it as its own type"
+        name
+  | members when whole ->
+      Printf.sprintf
+        "%s are declared with 'and' but none is mutually recursive with \
+         another — declare each as its own type"
+        (names members)
+  | members ->
+      Printf.sprintf
+        "%s are declared with 'and' but are not mutually recursive with \
+         their group — declare each as its own type"
+        (names members)
 
 (* Edges by declaration identity: [di -> dj] iff [dj]'s ident appears as
    a [Pident] head in [di]'s type references. Sibling references are
@@ -80,9 +103,18 @@ let rule =
         done;
         !found
       in
-      List.concat
-        (List.mapi
-           (fun i (d : Typedtree.type_declaration) ->
-             if mutual i then []
-             else [ Finding.v ~loc:d.typ_name.loc (message d.typ_name.txt) ])
-           ds)
+      (* One finding per group, at the first extractable member's name:
+         one [and] chain is one decision, however many members it
+         carries. *)
+      let extractable = List.filteri (fun i _ -> not (mutual i)) ds in
+      match extractable with
+      | [] -> []
+      | (first : Typedtree.type_declaration) :: _ ->
+          let whole = List.length extractable = n in
+          [
+            Finding.v ~loc:first.typ_name.loc
+              (message ~whole
+                 (List.map
+                    (fun (d : Typedtree.type_declaration) -> d.typ_name.txt)
+                    extractable));
+          ]

@@ -1,13 +1,15 @@
 (* Fixture for needless-mutually-recursive-types: each FIRE marker sits
-   on the name of an and-chained declaration that is mutually reachable
-   with no sibling; every other declaration is a spec negative plus one
-   adversarial extra. Nothing in the compiler diagnoses any of this. *)
+   on the name of the first and-chained declaration of a group that is
+   mutually reachable with no sibling — one finding per group, naming
+   every such member; every other declaration is a spec negative plus
+   one adversarial extra. Nothing in the compiler diagnoses any of
+   this. *)
 
-(* Spec positive 1: a chain with no cycle — every member reports,
-   including the head nothing points back at. *)
+(* Spec positive 1: a chain with no cycle — one finding naming every
+   member, including the head nothing points back at. *)
 type t1 = A (* FIRE *) of { a : t2; b : t3 }
-and t2 = B of t3 (* FIRE *)
-and t3 = C of int (* FIRE *)
+and t2 = B of t3
+and t3 = C of int
 
 (* Spec positive 2: the cycle is clean, the rider reports. *)
 type q1 = Q1 of q2
@@ -15,22 +17,23 @@ and q2 = Q2 of q1
 and q3 = Q3 of q1 (* FIRE *)
 
 (* Spec positive 3: the nine-member group — the g5/g6 cycle is clean,
-   every chained member reports, the manifest-only tail included. *)
+   one finding names every chained member, the manifest-only tail
+   included. *)
 type g1 = G1 of g2 (* FIRE *)
-and g2 = G2 of g3 (* FIRE *)
-and g3 = G3 of g4 (* FIRE *)
-and g4 = G4 of g5 (* FIRE *)
+and g2 = G2 of g3
+and g3 = G3 of g4
+and g4 = G4 of g5
 and g5 = G5 of g6
 and g6 = G6 of g5 * g7
-and g7 = G7 of int (* FIRE *)
-and g8 = G8 of g5 (* FIRE *)
-and g9 = int (* FIRE *)
+and g7 = G7 of int
+and g8 = G8 of g5
+and g9 = int
 
 (* Spec positive 4: under nonrec no sibling edge can exist — every
-   member of a multi-declaration nonrec group reports, derived rather
+   member of a multi-declaration nonrec group is named, derived rather
    than special-cased. *)
 type nonrec na = NA (* FIRE *)
-and nb = NB (* FIRE *)
+and nb = NB
 
 (* Spec negative 1: one cycle, silent. *)
 type c1 = D of c2

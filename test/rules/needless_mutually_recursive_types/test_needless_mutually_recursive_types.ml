@@ -17,6 +17,18 @@ let message name =
      declare it as its own type"
     name
 
+let whole names =
+  Printf.sprintf
+    "%s are declared with 'and' but none is mutually recursive with another \
+     — declare each as its own type"
+    names
+
+let some names =
+  Printf.sprintf
+    "%s are declared with 'and' but are not mutually recursive with their \
+     group — declare each as its own type"
+    names
+
 let () =
   Windtrap.run "needless-mutually-recursive-types"
     [
@@ -29,26 +41,16 @@ let () =
           equal string "1.0" (Rule.since rule));
       test "fires exactly on the marked extractable declarations" (fun () ->
           Support.check_markers rule ~source ~cmt);
-      test "each message names the extractable declaration" (fun () ->
+      test "one message per group names every extractable declaration" (fun () ->
           let rep = Support.report rule ~source ~cmt in
           equal (list string)
-            (List.map message
-               [
-                 "t1";
-                 "t2";
-                 "t3";
-                 "q3";
-                 "g1";
-                 "g2";
-                 "g3";
-                 "g4";
-                 "g7";
-                 "g8";
-                 "g9";
-                 "na";
-                 "nb";
-                 "sc";
-               ])
+            [
+              whole "t1, t2 and t3";
+              message "q3";
+              some "g1, g2, g3, g4, g7, g8 and g9";
+              whole "na and nb";
+              message "sc";
+            ]
             (List.map
                (fun (_, f) -> Litany.Finding.message f)
                (Litany.Engine.Report.findings rep)));
