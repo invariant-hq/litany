@@ -40,3 +40,24 @@ disagree:
   $ litany rules > /dev/null 2> rules.err; echo "exit=$?"; wc -c < rules.err | tr -d ' '
   exit=0
   0
+
+--format json is JSON Lines: one object per rule, the catalog and
+nothing else. Every line parses, and each carries the name, group,
+stability, fix promise, the option keys the rule accepts, whether it is
+on by default, and the summary:
+
+  $ JSON=$PWD/../../json_lines/json_lines.exe
+  $ litany rules --format json | $JSON name group stability fix options on_by_default summary > rules.json; echo "exit=$?"
+  exit=0
+  $ wc -l < rules.json | tr -d ' '
+  87
+  $ grep -E '^"(needless-list-length|used-underscore-binding|restricted-dependency|restricted-export-name)" ' rules.json
+  "needless-list-length" "perf" "stable" "sometimes" [] true "List.length compared with 0 or 1 to test emptiness"
+  "restricted-dependency" "restriction" "stable" "never" ["forbid"] false "reference to a dependency forbidden by workspace policy"
+  "restricted-export-name" "restriction" "stable" "never" ["forbid-suffix","max-underscores"] false "exported name breaking the configured naming policy"
+  "used-underscore-binding" "suspicious" "nursery" "never" [] false "underscore-prefixed binding is used"
+
+The text table's census agrees with the JSON:
+
+  $ grep -c ' true "' rules.json
+  28

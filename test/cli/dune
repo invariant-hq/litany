@@ -77,7 +77,7 @@
 
 (cram
  (applies_to rules explain)
- (deps %{bin:litany}))
+ (deps %{bin:litany} ../json_lines/json_lines.exe))
 
 ; M7: check --format text|json|github, the text page proved through the
 ; vendored parser.

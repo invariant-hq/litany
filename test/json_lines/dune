@@ -1,0 +1,6 @@
+; Cram-side oracle for litany's JSON Lines: parses every line of standard
+; input as one JSON value, refuses anything else, and prints the fields
+; asked for. TEST-ONLY — no public_name, never shipped.
+
+(executable
+ (name json_lines))

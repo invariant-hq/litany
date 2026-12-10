@@ -48,3 +48,33 @@ Refusals live on stderr; stdout stays empty.
 
   $ litany explain zzz 2> /dev/null; echo "exit=$?"
   exit=2
+
+explain answers for every name the report page prints in brackets, not
+only the rules: a not-judged report's cause says what it means and what
+to do.
+
+  $ litany explain stale
+  stale — a unit whose source changed since the compiler read it
+  
+  The artifact describes other bytes than the file holds now, so nothing
+  in it can be checked against the file.
+  
+  What to do: build, then check again.
+  $ litany explain build-failed
+  build-failed — the build failed
+  
+  Its output is on standard error. The units it did not compile are not
+  judged and project rules did not run; everything else was judged.
+  
+  What to do: fix the build, then check again.
+
+The engine-owned unused-allow is a name the page prints too:
+
+  $ litany explain unused-allow | head -n 1
+  unused-allow — an allow that matched no finding
+
+A near miss of a cause is suggested like a near miss of a rule:
+
+  $ litany explain stael
+  litany: unknown name "stael" (did you mean "stale"?)
+  [2]
