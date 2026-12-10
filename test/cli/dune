@@ -132,3 +132,17 @@
 (cram
  (applies_to world)
  (deps %{bin:litany} ../vendor_ocamlc_loc/parse.exe))
+
+; Pairing from the artifact: a copy_files# copy anchors in its origin, a
+; plain copy and a rule's output are generated (a real nested dune project).
+
+(cram
+ (applies_to pairing)
+ (deps %{bin:litany}))
+
+; The voucher: a preprocessed unit and the project rules need it, and a
+; run without it cannot be clean (a real nested dune project).
+
+(cram
+ (applies_to voucher)
+ (deps %{bin:litany}))

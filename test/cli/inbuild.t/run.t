@@ -100,6 +100,28 @@ alias module is among lib's units (facts-only).
   
   28 rules selected · 2 of 2 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
   exit=1
+
+A whole-workspace rule needs the whole workspace: from a subdirectory's
+rule the roster is that subtree, so project rules are withheld — not
+run over the part as if it were the whole. Here unused-export would
+otherwise call Depot.ids unused, since bin/ is out of view.
+
+  $ cat > lib/dune <<'EOP'
+  > (library (name store))
+  > (rule
+  >  (alias lint)
+  >  (deps (sandbox none) (alias_rec check))
+  >  (action (run litany check --select unused-export)))
+  > EOP
+  $ env -u INSIDE_DUNE dune build --root . @lint 2>&1; echo "exit=$?"
+  File "lib/dune", lines 2-5, characters 0-113:
+  2 | (rule
+  3 |  (alias lint)
+  4 |  (deps (sandbox none) (alias_rec check))
+  5 |  (action (run litany check --select unused-export)))
+  1 rule selected · 2 of 2 units judged · 0 findings · 1 rule withheld · 1 facts-only
+  roster: project rules withheld (the roster is lib/, not the whole workspace)
+  exit=1
   $ cat > lib/dune <<'EOP'
   > (library (name store))
   > EOP
