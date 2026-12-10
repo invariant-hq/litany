@@ -115,7 +115,7 @@ let keys = [ "forbid-suffix"; "max-underscores" ]
 let rec with_restrictions restrictions =
   Rule.with_options ~keys schema (Rule.export meta (check restrictions))
 
-and schema payload =
+and schema ~at:_ payload =
   let err at fmt =
     Printf.ksprintf (fun m -> Error (Rule.Options.v ~at m)) fmt
   in

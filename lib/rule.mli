@@ -505,26 +505,33 @@ module Options : sig
 end
 
 val with_options :
-  keys:string list -> (Sexp.t list -> (t, Options.error) result) -> t -> t
+  keys:string list ->
+  (at:Sexp.t -> Sexp.t list -> (t, Options.error) result) ->
+  t ->
+  t
 (** [with_options ~keys schema r] is [r] declaring [schema] as its option
     schema, and [keys] as the option keys it accepts ({!options}).
-    [schema payload] consumes one config form's payload — every s-expression
-    after the rule name, verbatim and in order — and returns the reconfigured
-    rule (typically by re-running [r]'s own constructor with the parsed values,
-    so the result carries the same schema and can be configured again) or the
-    first positioned error. A schema must be total over payloads: an unknown
-    key, duplicate key, or malformed value is an [Error] with a suggestion where
-    one is near, never an exception. *)
+    [schema ~at payload] consumes one config form's payload — every
+    s-expression after the rule name, verbatim and in order, possibly none —
+    and returns the reconfigured rule (typically by re-running [r]'s own
+    constructor with the parsed values, so the result carries the same schema
+    and can be configured again) or the first positioned error. [at] is the
+    form's rule-name atom: the position of an error about the form as a whole,
+    such as a required option the form leaves out. A schema must be total over
+    payloads: an unknown key, duplicate key, missing required key, or
+    malformed value is an [Error] with a suggestion where one is near, never an
+    exception. *)
 
 val options : t -> string list
 (** [options r] is the option keys [r] accepts — [keys] of {!with_options},
     [[]] for a rule that takes none. [litany rules --format json] lists them. *)
 
-val configure : t -> Sexp.t list -> (t, Options.error) result
-(** [configure r payload] applies [r]'s option schema to [payload]. An empty
-    [payload] is [Ok r] for every rule; a non-empty payload for a rule that
-    declared no schema is an [Error] at the first form —
-    [rule "<name>" takes no options].
+val configure : t -> at:Sexp.t -> Sexp.t list -> (t, Options.error) result
+(** [configure r ~at payload] applies [r]'s option schema to [payload], [at]
+    being the form's rule-name atom ({!with_options}). For a rule that declared
+    no schema an empty [payload] is [Ok r] and a non-empty one is an [Error] at
+    its first form — [rule "<name>" takes no options]; a schema sees every
+    payload, the empty one included.
 
     Raises [Invalid_argument] if the schema returns a rule whose {!name} differs
     from [r]'s — options reconfigure a rule, they never substitute one. *)

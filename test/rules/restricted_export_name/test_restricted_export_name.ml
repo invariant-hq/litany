@@ -27,12 +27,12 @@ let max_underscores n = form [ atom "max-underscores"; atom (string_of_int n) ]
 let payload = [ forbid_suffix "'"; max_underscores 3 ]
 
 let configured payload =
-  match Rule.configure rule payload with
+  match Rule.configure rule ~at:(atom "restricted-export-name") payload with
   | Ok r -> r
   | Error e -> failf "schema refused: %s" (Rule.Options.to_string e)
 
 let refused payload =
-  match Rule.configure rule payload with
+  match Rule.configure rule ~at:(atom "restricted-export-name") payload with
   | Ok _ -> fail "schema accepted; expected a refusal"
   | Error e -> e.Rule.Options.message
 
@@ -99,7 +99,11 @@ let () =
           equal (list string) [] (messages rep));
       test "the reconfigured rule re-attaches the schema" (fun () ->
           let once = configured [ forbid_suffix "'" ] in
-          match Rule.configure once [ max_underscores 2 ] with
+          match
+            Rule.configure once
+              ~at:(atom "restricted-export-name")
+              [ max_underscores 2 ]
+          with
           | Ok _ -> ()
           | Error e ->
               failf "second configure refused: %s" (Rule.Options.to_string e));

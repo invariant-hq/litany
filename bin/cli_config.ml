@@ -103,7 +103,16 @@ let configured_catalog { cfg; display } =
                         "rule %S is configured twice (%S names the same rule)"
                         rule_name first_spelling))
             | None -> Hashtbl.replace configured rule_name spelled);
-            match Litany.Rule.configure r (Config.Rule_options.options ro) with
+            let at =
+              {
+                Litany.Sexp.desc = Litany.Sexp.Atom spelled;
+                line = head.Config.line;
+                col = head.Config.col;
+              }
+            in
+            match
+              Litany.Rule.configure r ~at (Config.Rule_options.options ro)
+            with
             | Error e ->
                 raise_notrace
                   (Refused

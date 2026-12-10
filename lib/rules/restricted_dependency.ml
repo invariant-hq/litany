@@ -120,7 +120,7 @@ let rec with_forbids forbids =
        ~first:(List.map (fun f -> Pat.first f.pat) forbids)
        meta (check forbids))
 
-and schema payload =
+and schema ~at:_ payload =
   let err at fmt =
     Printf.ksprintf (fun m -> Error (Rule.Options.v ~at m)) fmt
   in

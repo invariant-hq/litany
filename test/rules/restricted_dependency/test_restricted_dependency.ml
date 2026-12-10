@@ -44,12 +44,12 @@ let payload =
   ]
 
 let configured payload =
-  match Rule.configure rule payload with
+  match Rule.configure rule ~at:(atom "restricted-dependency") payload with
   | Ok r -> r
   | Error e -> failf "schema refused: %s" (Rule.Options.to_string e)
 
 let refused payload =
-  match Rule.configure rule payload with
+  match Rule.configure rule ~at:(atom "restricted-dependency") payload with
   | Ok _ -> fail "schema accepted; expected a refusal"
   | Error e -> e.Rule.Options.message
 
@@ -105,7 +105,9 @@ let () =
       test "the reconfigured rule re-attaches the schema" (fun () ->
           let once = configured [ forbid "Str" str_remedy ] in
           match
-            Rule.configure once [ forbid "Stdlib.invalid_arg" ia_remedy ]
+            Rule.configure once
+              ~at:(atom "restricted-dependency")
+              [ forbid "Stdlib.invalid_arg" ia_remedy ]
           with
           | Ok _ -> ()
           | Error e ->
