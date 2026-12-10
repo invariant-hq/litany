@@ -172,13 +172,13 @@ let intra_of_cmt (cmt : Cmt_format.cmt_infos) =
   let tbl = Shape.Uid.Tbl.create 8 in
   List.iter
     (fun (dep_kind, def, decl) ->
-      if Dep_kind.is_definition_to_declaration dep_kind then
-        match ((def : Shape.Uid.t), (decl : Shape.Uid.t)) with
-        | ( Item { comp_unit = def_unit; from = Unit_info.Impl; _ },
-            Item { from = Unit_info.Intf; _ } )
-          when String.equal def_unit unit_name ->
-            Shape.Uid.Tbl.add tbl decl def
-        | _ -> ())
+      match (dep_kind, (def : Shape.Uid.t), (decl : Shape.Uid.t)) with
+      | ( Shape.Uid.Deps.Definition_to_declaration,
+          Item { comp_unit = def_unit; from = Unit_info.Impl; _ },
+          Item { from = Unit_info.Intf; _ } )
+        when String.equal def_unit unit_name ->
+          Shape.Uid.Tbl.add tbl decl def
+      | _ -> ())
     cmt.cmt_declaration_dependencies;
   if Shape.Uid.Tbl.length tbl = 0 then fun _ -> []
   else fun uid -> Shape.Uid.Tbl.find_all tbl uid
@@ -277,12 +277,10 @@ type kind = Roster.kind = Library | Executable | Test
 type 'a demand = Not_loaded | Loaded of 'a
 
 (* The two cmt tables [deps] reads, kept exactly as decoded until the first
-   [deps] call computes the rows and releases them. [Dep_kind.kind] is the
-   version seam for the pair type's first component (the type moved modules
-   at 5.5); the values are never inspected — both kinds' foreign sides are
-   references. *)
+   [deps] call computes the rows and releases them. The dependency kinds
+   are never inspected — both kinds' foreign sides are references. *)
 type raw_tables = {
-  decl_deps : (Dep_kind.kind * Shape.Uid.t * Shape.Uid.t) list;
+  decl_deps : (Shape.Uid.Deps.kind * Shape.Uid.t * Shape.Uid.t) list;
   occurrences : (Longident.t Location.loc * Shape_reduce.result) list;
 }
 
@@ -673,11 +671,10 @@ let implementations u uid = u.intra uid
    constructor and label descriptions at both expression- and pattern-side
    use sites, plus the extension constructor's own tag path at those same
    sites (an exception's result-type head is the predef [exn]; only the
-   [Cstr_extension] tag carries the module it is spelled through —
-   [Head] is the version seam over the descriptions' module
-   home), the type- and pattern-level opens ([Ttyp_open], [Tpat_open]) and
-   [Tpat_type], package types ([Ttyp_package]'s path, through [Head]'s
-   field seam), extension-constructor references
+   [Cstr_extension] tag carries the module it is spelled through), the
+   type- and pattern-level opens ([Ttyp_open], [Tpat_open]) and
+   [Tpat_type], package types ([Ttyp_package]'s path), extension-constructor
+   references
    ([Texp_extension_constructor]) and rebinds ([Text_rebind]), and the
    instance-variable paths ([Texp_instvar]/[Texp_setinstvar]/
    [Texp_override] — never module components today, recorded uniformly so
@@ -702,7 +699,23 @@ let module_use_index u =
         go p
       in
       let at (lid : _ Location.loc) p = record lid.Location.loc p in
-      let head_use lid = function Some p -> at lid p | None -> () in
+      (* A description's use site stores the head path of its result
+         type, when that is a type constructor; an extension
+         constructor's also stores its own tag path. *)
+      let head_use lid ty =
+        match Types.get_desc ty with
+        | Types.Tconstr (p, _, _) -> at lid p
+        | _ -> ()
+      in
+      let cstr_use lid (cd : Data_types.constructor_description) =
+        head_use lid cd.Data_types.cstr_res;
+        match cd.Data_types.cstr_tag with
+        | Data_types.Cstr_extension (p, _) -> at lid p
+        | _ -> ()
+      in
+      let lbl_use lid (ld : Data_types.label_description) =
+        head_use lid ld.Data_types.lbl_res
+      in
       let default = Tast_iterator.default_iterator in
       let iterator =
         {
@@ -711,18 +724,14 @@ let module_use_index u =
             (fun sub e ->
               (match e.exp_desc with
               | Typedtree.Texp_ident (p, lid, _) -> at lid p
-              | Typedtree.Texp_construct (lid, cd, _) ->
-                  head_use lid (Head.cstr cd);
-                  head_use lid (Head.cstr_ext cd)
-              | Typedtree.Texp_field (_, lid, ld) -> head_use lid (Head.lbl ld)
-              | Typedtree.Texp_setfield (_, lid, ld, _) ->
-                  head_use lid (Head.lbl ld)
+              | Typedtree.Texp_construct (lid, cd, _) -> cstr_use lid cd
+              | Typedtree.Texp_field (_, lid, ld) -> lbl_use lid ld
+              | Typedtree.Texp_setfield (_, lid, ld, _) -> lbl_use lid ld
               | Typedtree.Texp_record { fields; _ } ->
                   Array.iter
                     (fun (ld, def) ->
                       match def with
-                      | Typedtree.Overridden (lid, _) ->
-                          head_use lid (Head.lbl ld)
+                      | Typedtree.Overridden (lid, _) -> lbl_use lid ld
                       | Typedtree.Kept _ -> ())
                     fields
               | Typedtree.Texp_new (p, lid, _) -> at lid p
@@ -746,13 +755,9 @@ let module_use_index u =
                   | _ -> ())
                 gp.pat_extra;
               (match gp.pat_desc with
-              | Typedtree.Tpat_construct (lid, cd, _, _) ->
-                  head_use lid (Head.cstr cd);
-                  head_use lid (Head.cstr_ext cd)
+              | Typedtree.Tpat_construct (lid, cd, _, _) -> cstr_use lid cd
               | Typedtree.Tpat_record (fields, _) ->
-                  List.iter
-                    (fun (lid, ld, _) -> head_use lid (Head.lbl ld))
-                    fields
+                  List.iter (fun (lid, ld, _) -> lbl_use lid ld) fields
               | _ -> ());
               default.pat sub gp);
           module_expr =
@@ -779,8 +784,7 @@ let module_use_index u =
               default.typ sub ct);
           package_type =
             (fun sub pkg ->
-              let p, lid = Head.package pkg in
-              at lid p;
+              at pkg.Typedtree.tpt_txt pkg.Typedtree.tpt_path;
               default.package_type sub pkg);
           extension_constructor =
             (fun sub ec ->

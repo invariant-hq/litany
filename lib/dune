@@ -4,10 +4,7 @@
 ; driver machinery (engine, render, adapter, roster, config_file, cache,
 ; apply, write, suggest, suppress, naming, driver, progress) is exposed by
 ; the facade for bin/ and the test suites and carries no rule-author promise
-; — the discipline is frozen by grep in test/rules/. Compiler-minor seam legs
-; (*_53/*_54/*_55) are excluded from the module set; the version-selected
-; copy rules below produce the seam modules, which the facade never aliases
-; and nothing outside the library can name.
+; — the discipline is frozen by grep in test/rules/.
 
 (library
  (name litany)
@@ -20,13 +17,11 @@
   apply
   cache
   config_file
-  dep_kind
   digest0
   driver
   engine
   finding
   fix
-  head
   litany
   naming
   pat
@@ -42,37 +37,3 @@
   unit
   write)
  (libraries compiler-libs.common unix))
-
-; The dep-kind type moved between compiler minors (Cmt_format.dependency_kind
-; in 5.3/5.4, Shape.Uid.Deps.kind in 5.5); ppx_optcomp is not in the lock, so
-; the seam is a version-selected copy of one of two hand-written legs — the
-; same pattern as test/unit's.
-
-(rule
- (action
-  (copy dep_kind_54.ml dep_kind.ml))
- (enabled_if
-  (< %{ocaml_version} 5.5.0)))
-
-(rule
- (action
-  (copy dep_kind_55.ml dep_kind.ml))
- (enabled_if
-  (>= %{ocaml_version} 5.5.0)))
-
-; The constructor/label description records moved from Types (5.3) to
-; Data_types (5.4); same version-selected copy seam as dep_kind, at the
-; 5.4 boundary. Only the two Head accessors read the records, so the
-; churn never reaches unit.ml.
-
-(rule
- (action
-  (copy head_53.ml head.ml))
- (enabled_if
-  (< %{ocaml_version} 5.4.0)))
-
-(rule
- (action
-  (copy head_54.ml head.ml))
- (enabled_if
-  (>= %{ocaml_version} 5.4.0)))
