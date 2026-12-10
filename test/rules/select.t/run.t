@@ -20,7 +20,7 @@ whole session.)
   1 | let flipped x = not (not x)
                       ^^^^^^^^^^^
   Warning 0 [redundant-not-not]: double negation is redundant
-    fix (safe): drop the double negation
+    fix (safe): x
   
   25 rules selected · 6 of 6 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
   [1]
@@ -30,7 +30,7 @@ whole session.)
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
   
   1 rule selected · 6 of 6 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
   [1]
@@ -91,7 +91,7 @@ run, so absence proves nothing).
   2 | let also_empty xs = List.length xs = 0
                           ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
     
   File "allowed.ml", line 3, characters 13-59:
   3 | let fine = 1 [@@litany.allow "needless-list-length: stale"]

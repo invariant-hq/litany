@@ -174,7 +174,7 @@ let golden_tests =
              1 | let answer = 41 + 1\n\
             \                 ^^\n\
              Warning 0 [fix-int]: int constant\n\
-            \  fix (safe): use 42\n\n\
+            \  fix (safe): 42\n\n\
              1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding (1 fixable \
              \xe2\x80\x94 run `litany check --fix`)\n"
             (render (report ~rules:[ fixer ] [ entry_a () ])));
@@ -184,11 +184,24 @@ let golden_tests =
              1 | let answer = 41 + 1\n\
             \                 ^^\n\
              Warning 0 [fix-int]: int constant\n\
-            \  fix (safe): use 42\n\n\
+            \  fix (safe): 42\n\n\
              1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding (1 fixable) \
              \xc2\xb7 0 fixes applied\n"
             (render ~fixes:(`Applied 0)
                (report ~rules:[ fixer ] [ entry_a () ])));
+      test "a hint is one more continuation line" (fun () ->
+          let hinted =
+            on_41 "hint-int" (fun loc ->
+                Finding.v ~loc ~hint:"spell it 42" "int constant")
+          in
+          equal string
+            "File \"fixtures/engine/plain/emit_a.ml\", line 1, characters 13-15:\n\
+             1 | let answer = 41 + 1\n\
+            \                 ^^\n\
+             Warning 0 [hint-int]: int constant\n\
+            \  hint: spell it 42\n\n\
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding\n"
+            (render (report ~rules:[ hinted ] [ entry_a () ])));
       test "suppressed findings count in the summary; notes follow it"
         (fun () ->
           let aliased =
@@ -496,7 +509,7 @@ let grammar_tests =
           equal string (a_loc "13-15") (show_loc only.loc);
           equal string "warning 0 [fix-int]" (show_severity only.severity);
           is_true
-            (String.starts_with ~prefix:"int constant\n  fix (safe): use 42\n"
+            (String.starts_with ~prefix:"int constant\n  fix (safe): 42\n"
                only.message));
       test "errors parse as errors with the rule in the message" (fun () ->
           let out =

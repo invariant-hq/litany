@@ -95,10 +95,23 @@ let json_tests =
           equal string
             ("{\"rule\":\"fix-int\",\"severity\":\"warning\",\"file\":\"fixtures/engine/plain/emit_a.ml\",\"line\":1,\"col\":13,\"end_line\":1,\"end_col\":15,\"message\":\"int \
               constant\",\"fix\":{\"title\":\"use \
-              42\",\"applicability\":\"safe\",\"edits\":[{\"start\":13,\"stop\":15,\"text\":\"42\"}]}}\n"
+              42\",\"replacement\":\"42\",\"applicability\":\"safe\",\"edits\":[{\"start\":13,\"stop\":15,\"text\":\"42\"}]}}\n"
            ^ "{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":1,\"fixable\":1,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":0,\"ignored\":0,\"rules_withheld\":0,\"build_failed\":false,\"skipped\":[],\"failures\":[],\"degraded\":[],\"notes\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":1}}\n"
             )
             (json (report ~rules:[ fixer ] [ entry_a () ])));
+      test "a hint follows the message" (fun () ->
+          let hinted =
+            on_41 "hint-int" (fun loc ->
+                Finding.v ~loc ~hint:"spell it 42" "int constant")
+          in
+          let out = json (report ~rules:[ hinted ] [ entry_a () ]) in
+          let needle = "\"message\":\"int constant\",\"hint\":\"spell it 42\"}" in
+          let n = String.length needle in
+          let rec at i =
+            i + n <= String.length out
+            && (String.equal (String.sub out i n) needle || at (i + 1))
+          in
+          is_true ~msg:"hint field" (at 0));
       test "error severity from the correctness group" (fun () ->
           let flag =
             on_41 ~group:Rule.Correctness "err-int" (fun loc ->
@@ -206,8 +219,18 @@ let github_tests =
           equal string
             "::warning \
              file=fixtures/engine/plain/emit_a.ml,line=1,col=14,endColumn=16,title=fix-int::int \
-             constant fix (safe): use 42\n"
+             constant fix (safe): 42\n"
             (github (report ~rules:[ fixer ] [ entry_a () ])));
+      test "a hint is appended to the message" (fun () ->
+          let hinted =
+            on_41 "hint-int" (fun loc ->
+                Finding.v ~loc ~hint:"spell it 42" "int constant")
+          in
+          equal string
+            "::warning \
+             file=fixtures/engine/plain/emit_a.ml,line=1,col=14,endColumn=16,title=hint-int::int \
+             constant hint: spell it 42\n"
+            (github (report ~rules:[ hinted ] [ entry_a () ])));
       test "error annotation from the correctness group" (fun () ->
           let flag =
             on_41 ~group:Rule.Correctness "err-int" (fun loc ->

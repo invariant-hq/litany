@@ -36,7 +36,7 @@ keeps stderr pure.
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
   
   28 rules selected · 3 of 3 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
 
@@ -48,13 +48,13 @@ message rather than ending the stream. No ANSI into a pipe, so the
 bytes are the parser's.
 
   $ $PARSE < page.out
-  length.ml:1:18-36 warning 0 [needless-list-length] "comparison through List.length is a needless emptiness test\n  fix (safe): compare with []\n\n28 rules selected \194\183 3 of 3 units judged \194\183 1 finding (1 fixable \226\128\148 run `litany check --fix`) \194\183 1 facts-only"
+  length.ml:1:18-36 warning 0 [needless-list-length] "comparison through List.length is a needless emptiness test\n  fix (safe): xs = []\n\n28 rules selected \194\183 3 of 3 units judged \194\183 1 finding (1 fixable \226\128\148 run `litany check --fix`) \194\183 1 facts-only"
 
 json: one finding object per line on stdout in report order, then the
 summary trailer. CI reads the trailer; bots read the fix edits.
 
   $ env -u INSIDE_DUNE litany check --no-build --format json; echo "exit=$?"
-  {"rule":"needless-list-length","severity":"warning","file":"length.ml","line":1,"col":18,"end_line":1,"end_col":36,"message":"comparison through List.length is a needless emptiness test","fix":{"title":"compare with []","applicability":"safe","edits":[{"start":18,"stop":36,"text":"xs = []"}]}}
+  {"rule":"needless-list-length","severity":"warning","file":"length.ml","line":1,"col":18,"end_line":1,"end_col":36,"message":"comparison through List.length is a needless emptiness test","fix":{"title":"compare with []","replacement":"xs = []","applicability":"safe","edits":[{"start":18,"stop":36,"text":"xs = []"}]}}
   {"summary":{"schema":1,"rules_selected":28,"findings":1,"fixable":1,"units":3,"linted":2,"facts_only":1,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"skipped":[],"failures":[],"degraded":[],"notes":[{"path":"_build/default/fmtlib.ml-gen","note":"generated (path ends in .ml-gen) — facts-only"}],"dropped":0,"roster":[],"withheld":[],"exit":1}}
   exit=1
 
@@ -62,14 +62,14 @@ github: workflow annotations — 1-based columns, the fix appended to the
 message.
 
   $ env -u INSIDE_DUNE litany check --no-build --format github; echo "exit=$?"
-  ::warning file=length.ml,line=1,col=19,endColumn=37,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): compare with []
+  ::warning file=length.ml,line=1,col=19,endColumn=37,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): xs = []
   exit=1
 
 GITHUB_ACTIONS auto-selects github when no --format is given; an explicit
 --format still wins (the auto-selection is a default, not a mandate).
 
   $ GITHUB_ACTIONS=true env -u INSIDE_DUNE litany check --no-build; echo "exit=$?"
-  ::warning file=length.ml,line=1,col=19,endColumn=37,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): compare with []
+  ::warning file=length.ml,line=1,col=19,endColumn=37,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): xs = []
   exit=1
   $ GITHUB_ACTIONS=true env -u INSIDE_DUNE litany check --no-build --format text | grep "rules selected"
   28 rules selected · 3 of 3 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only

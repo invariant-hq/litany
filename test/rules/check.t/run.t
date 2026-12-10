@@ -31,7 +31,7 @@ caret excerpt, then the summary line. Exit 1 — findings, no failures.
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
     
   File "warnattr.ml", line 1, characters 0-17:
   1 | [@@@warning "-a"]

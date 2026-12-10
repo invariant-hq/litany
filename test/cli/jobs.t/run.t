@@ -96,7 +96,7 @@ assignment exact at -j 2.)
   1 | let () = print_int (if List.length [] = 0 then 0 else 1)
                              ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): [] = []
     
   File "two.ml", line 1:
   Warning 0 [not-judged]: unreadable artifact — worker lost (exited 66) [unreadable]

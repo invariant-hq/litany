@@ -3,7 +3,8 @@
 Rules may attach fixes to findings. A fix is **safe** when the edit
 preserves behavior — a promise proven in the rule's test suite, where every
 safe-fix rule's fixture has a fixed golden that must compile — or
-**unsafe** when it may change behavior; each unsafe fix's title says how.
+**unsafe** when it may change behavior; each rule's documentation
+(`litany explain`) says how.
 
 The model has one principle: **every write is guarded, whoever asked for
 it**. At your shell `--fix` applies edits directly, and every write

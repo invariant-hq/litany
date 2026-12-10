@@ -64,13 +64,13 @@ subprocess is spawned by litany; the deps line already built the tree.
   1 | let drained xs = List.length xs = 0
                        ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
     
   File "lib/depot.ml", line 1, characters 18-36:
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
   
   28 rules selected · 3 of 3 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 facts-only
   exit=1
@@ -94,7 +94,7 @@ silent on bin/'s, and the root rule above keeps reporting both.
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
   
   28 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
   exit=1
@@ -122,13 +122,13 @@ dune corrections and never writes a source.)
   1 | let drained xs = List.length xs = 0
                        ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
     
   File "lib/depot.ml", line 1, characters 18-36:
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
   
   28 rules selected · 3 of 3 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 facts-only
   exit=1
@@ -254,13 +254,13 @@ unsandboxed lane's report.
   1 | let drained xs = List.length xs = 0
                        ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
     
   File "lib/depot.ml", line 1, characters 18-36:
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
   
   28 rules selected · 3 of 3 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 facts-only
   exit=1
@@ -289,13 +289,13 @@ and shows the same change.)
   1 | let drained xs = List.length xs = 0
                        ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
     
   File "lib/depot.ml", line 1, characters 18-36:
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
   
   28 rules selected · 3 of 3 units judged · 2 findings (2 fixable) · 2 fixes proposed · 1 facts-only
   File "bin/main.ml", line 1, characters 0-0:
@@ -361,7 +361,7 @@ that line is the only signal.
   1 | let drained xs = List.length xs = 0
                        ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
   
   28 rules selected · 3 of 3 units judged · 1 finding (1 fixable) · 1 fix proposed · 1 facts-only
   exit=0

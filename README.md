@@ -69,7 +69,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 5 | let check t = if List.length t.stock = 0 then restock t else t
                      ^^^^^^^^^^^^^^^^^^^^^^^
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-  fix (safe): compare with []
+  fix (safe): t.stock = []
 File "lib/inventory.ml", line 7, characters 48-69:
 7 | let mem t name count = List.exists (fun item -> item == (name, count)) t.stock
                                                     ^^^^^^^^^^^^^^^^^^^^^
@@ -123,9 +123,9 @@ equality stays, because `suspicious-physical-equality` promises no fix —
 that judgment is yours. A fix is **safe** when the edit preserves
 behavior, a promise proven in the rule's test suite where every fixed
 golden must compile. Fixes that may change behavior apply only under
-`--fix --unsafe`, and each one's title says how. Every write is guarded:
-the source digest is re-checked at the instant of write, writes are
-atomic, and the result must reparse. See
+`--fix --unsafe`, and each rule's documentation says how. Every write is
+guarded: the source digest is re-checked at the instant of write, writes
+are atomic, and the result must reparse. See
 [doc/manual/fixing.md](doc/manual/fixing.md).
 
 ## The rule catalog

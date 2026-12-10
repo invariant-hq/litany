@@ -39,7 +39,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 5 | let check t = if List.length t.stock = 0 then restock t else t
                      ^^^^^^^^^^^^^^^^^^^^^^^
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-  fix (safe): compare with []
+  fix (safe): t.stock = []
 
 27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
 $ echo $?
@@ -95,7 +95,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 5 | let check t = if List.length t.stock = 0 then restock t else t
                      ^^^^^^^^^^^^^^^^^^^^^^^
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-  fix (safe): compare with []
+  fix (safe): t.stock = []
 ```
 
 A finding is shaped like a compiler diagnostic, on purpose: it is the
@@ -114,8 +114,8 @@ terminal lands in your editor when litany runs as a dune rule
   slot (an error carries it at the end of its message instead). `litany
   explain needless-list-length` prints its full documentation; `litany
   rules` lists the catalog.
-- `fix (safe): compare with []` — the finding carries a fix, and applying
-  it preserves behavior.
+- `fix (safe): t.stock = []` — the finding carries a fix, this is what it
+  writes, and applying it preserves behavior.
 
 Exit codes: `0` clean — every selected rule judged every unit litany was
 asked about, and no finding is open; `1` not clean — a finding, or
@@ -141,10 +141,10 @@ $ echo $?
 0
 ```
 
-Fixes marked unsafe may change behavior — each one's title says how — and
-apply only under `--fix --unsafe`. The full model, including what litany
-verifies before writing a byte and why `--fix` refuses to run inside dune,
-is in [fixing.md](fixing.md).
+Fixes marked unsafe may change behavior — each rule's documentation says
+how — and apply only under `--fix --unsafe`. The full model, including
+what litany verifies before writing a byte and why `--fix` refuses to run
+inside dune, is in [fixing.md](fixing.md).
 
 ## Silencing a finding
 

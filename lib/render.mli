@@ -42,9 +42,11 @@ val text :
     excerpt — then [Warning 0 [<rule-name>]: <msg>] for warnings or
     [Error: <msg> [<rule-name>]] for errors (the error form repeats the rule
     name in the message because dune discards the structured code there), the
-    message's further lines indented, and a fix line when a fix exists
-    ([  fix (<applicability>): <title>], which the parser folds into the
-    finding's message so editors show it with the diagnostic). Indented lines
+    message's further lines indented, a fix line when a fix exists
+    ([  fix (<applicability>): <what>], [<what>] the text the fix writes when it
+    is one edit of one line and its title otherwise), and a hint line when a
+    hint exists ([  hint: <sentence>]) — the parser folds both into the
+    finding's message so editors show them with the diagnostic. Indented lines
     that would themselves read as a [File] header are defused (a forged header
     would truncate every later finding). Nothing precedes the first block — dune
     gates on the output starting with [File ].
@@ -125,15 +127,17 @@ val json : Format.formatter -> Engine.Report.t -> unit
     A finding object carries [rule], [severity] ([error]/[warning]), [file],
     [line]/[col]/[end_line]/[end_col] (the compiler's own convention: 1-based
     lines, 0-based end-exclusive byte columns, verbatim), [message], and when
-    present [fix] — [{title, applicability, edits: [{start, stop, text}]}], edit
-    offsets in bytes of the editable source.
+    present [hint] and [fix] —
+    [{title, replacement, applicability, edits: [{start, stop, text}]}], edit
+    offsets in bytes of the editable source, [replacement] the text a one-edit
+    fix writes (absent when the fix has several edits).
 
     JSON is UTF-8 and litany's paths and fix replacement text are raw bytes:
-    every byte-string field ([file], [path], edit [text]) is emitted lossily
-    (invalid sequences replaced by U+FFFD) and, when the original was not valid
-    UTF-8, a sibling [<field>_bytes] hex field carries the exact bytes —
-    reversible, no invented escaping. Messages and titles are rule-authored
-    prose and are emitted lossily without a twin. *)
+    every byte-string field ([file], [path], [replacement], edit [text]) is
+    emitted lossily (invalid sequences replaced by U+FFFD) and, when the
+    original was not valid UTF-8, a sibling [<field>_bytes] hex field carries
+    the exact bytes — reversible, no invented escaping. Messages and titles are
+    rule-authored prose and are emitted lossily without a twin. *)
 
 val github : Format.formatter -> Engine.Report.t -> unit
 (** [github ppf rep] formats [rep] as GitHub workflow commands — one
@@ -142,6 +146,7 @@ val github : Format.formatter -> Engine.Report.t -> unit
     workflow-command rules (properties escape [% CR LF : ,]; the message escapes
     [% CR LF]). Columns are 1-based on this surface; a multi-line span carries
     [endLine] and no columns (GitHub rejects columns across lines). A finding's
-    fix is appended to the message as [fix (<applicability>): <title>]. No
-    summary or trailer — annotations are the entire output. The driver
-    auto-selects this renderer when [GITHUB_ACTIONS] is set. *)
+    hint is appended to the message as [hint: <sentence>], then its fix as
+    [fix (<applicability>): <what>], as on the text page. No summary or trailer
+    — annotations are the entire output. The driver auto-selects this renderer
+    when [GITHUB_ACTIONS] is set. *)

@@ -44,7 +44,7 @@ The applying runs below simulate the user's shell with env -u INSIDE_DUNE
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
     
   File "warnattr.ml", line 1, characters 0-17:
   1 | [@@@warning "-a"]
@@ -88,7 +88,7 @@ deletion fix and --fix removes the attribute.
   2 | let also_empty xs = List.length xs = 0
                           ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
     
   File "allowed.ml", line 3, characters 13-59:
   3 | let fine = 1 [@@litany.allow "needless-list-length: stale"]

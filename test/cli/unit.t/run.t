@@ -29,7 +29,7 @@ The gate: stdout carries the page, stderr nothing, exit 1 on findings.
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
   
   28 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
 
@@ -39,7 +39,7 @@ ocamlc's own; the lines after the last block fold into its message, as
 the parser folds everything up to the next header.
 
   $ $PARSE < gate.stdout
-  inv.ml:1:18-36 warning 0 [needless-list-length] "comparison through List.length is a needless emptiness test\n  fix (safe): compare with []\n\n28 rules selected \194\183 1 of 1 unit judged \194\183 1 finding (1 fixable \226\128\148 run `litany check --fix`)"
+  inv.ml:1:18-36 warning 0 [needless-list-length] "comparison through List.length is a needless emptiness test\n  fix (safe): xs = []\n\n28 rules selected \194\183 1 of 1 unit judged \194\183 1 finding (1 fixable \226\128\148 run `litany check --fix`)"
 
 A unit that cannot be admitted is named on the page as not judged, with
 its cause and remedy, and the exit is 1 — never a silent clean gate, and

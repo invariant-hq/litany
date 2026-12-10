@@ -56,7 +56,7 @@ failed, and the exit is 1.
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
     
   File "other.ml", line 1:
   Warning 0 [not-judged]: partial or packed artifact — no whole implementation to lint [partial-or-packed]
@@ -87,7 +87,7 @@ the unit that did not compile is still not judged — exit 1.
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-    fix (safe): compare with []
+    fix (safe): xs = []
     
   File "other.ml", line 1:
   Warning 0 [not-judged]: partial or packed artifact — no whole implementation to lint [partial-or-packed]

@@ -32,7 +32,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 5 | let check t = if List.length t.stock = 0 then restock t else t
                      ^^^^^^^^^^^^^^^^^^^^^^^
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-  fix (safe): compare with []
+  fix (safe): t.stock = []
 
 27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
 $ echo $?
@@ -112,7 +112,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 5 | let check t = if List.length t.stock = 0 then restock t else t
                      ^^^^^^^^^^^^^^^^^^^^^^^
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-  fix (safe): compare with []
+  fix (safe): t.stock = []
 
 27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable) · 1 fix proposed
 File "lib/inventory.ml", line 1, characters 0-0:
@@ -180,7 +180,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 5 | let check t = if List.length t.stock = 0 then restock t else t
                      ^^^^^^^^^^^^^^^^^^^^^^^
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-  fix (safe): compare with []
+  fix (safe): t.stock = []
 
 27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
 $ echo $?
@@ -226,7 +226,7 @@ File "lib/inventory.ml", line 5, characters 17-40:
 5 | let check t = if List.length t.stock = 0 then restock t else t
                      ^^^^^^^^^^^^^^^^^^^^^^^
 Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
-  fix (safe): compare with []
+  fix (safe): t.stock = []
 
 27 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
 ```
@@ -386,7 +386,7 @@ is set and no `--format` is given), so findings land as workflow
 annotations:
 
 ```
-::warning file=lib/inventory.ml,line=5,col=18,endColumn=41,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): compare with []
+::warning file=lib/inventory.ml,line=5,col=18,endColumn=41,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): t.stock = []
 ```
 
 CI never applies fixes: applying requires typing `--fix` — into a shell
@@ -405,7 +405,7 @@ changes consume the `json` format, which carries each finding's fix.
 
 ```
 $ litany check --format json
-{"rule":"needless-list-length","severity":"warning","file":"lib/inventory.ml","line":5,"col":17,"end_line":5,"end_col":40,"message":"comparison through List.length is a needless emptiness test","fix":{"title":"compare with []","applicability":"safe","edits":[{"start":78,"stop":101,"text":"t.stock = []"}]}}
+{"rule":"needless-list-length","severity":"warning","file":"lib/inventory.ml","line":5,"col":17,"end_line":5,"end_col":40,"message":"comparison through List.length is a needless emptiness test","fix":{"title":"compare with []","replacement":"t.stock = []","applicability":"safe","edits":[{"start":78,"stop":101,"text":"t.stock = []"}]}}
 {"summary":{"schema":1,"rules_selected":27,"findings":1,"fixable":1,"units":1,"linted":1,"facts_only":0,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"skipped":[],"failures":[],"degraded":[],"notes":[],"dropped":0,"roster":[],"withheld":[],"exit":1}}
 ```
 

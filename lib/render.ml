@@ -92,6 +92,13 @@ let path_list paths =
 (* The unit path a project rule's raising [report] is recorded at. *)
 let workspace = "(workspace)"
 
+(* What a fix line says: the text the fix writes when it is one edit of one
+   line, the title otherwise (several edits, several lines, a deletion). *)
+let fix_line fx =
+  match Fix.replacement fx with
+  | Some text when text <> "" && not (String.contains text '\n') -> text
+  | Some _ | None -> Fix.title fx
+
 let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
     ~source_of_path ppf rep =
   (* One dial, two derived views: the hint and the applied count cannot
@@ -231,18 +238,22 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
           add "%s:%s" (paint (sev_color severity) "Error") first);
       add_continuation rest;
       (* The fix promise is one more continuation line — [fix
-         (<applicability>): <title>]: a safe fix's line says what [--fix]
-         will apply, an unsafe fix's line is the suggestion it only applies
-         under [--unsafe]. The parser folds it into the finding's message,
-         so editors show it with the diagnostic. *)
-      match Finding.fix f with
+         (<applicability>): <what it writes>]: a safe fix's line says what
+         [--fix] will apply, an unsafe fix's line is the suggestion it only
+         applies under [--unsafe]. A hint is one more, [hint: <sentence>].
+         The parser folds both into the finding's message, so editors show
+         them with the diagnostic. *)
+      (match Finding.fix f with
       | None -> ()
       | Some fx ->
           add_continuation
             (String.split_on_char '\n'
                (Printf.sprintf "fix (%s): %s"
                   (Fix.applicability_to_string (Fix.applicability fx))
-                  (Fix.title fx))));
+                  (fix_line fx))));
+      match Finding.hint f with
+      | None -> ()
+      | Some h -> add_continuation (String.split_on_char '\n' ("hint: " ^ h)));
   (* What was not judged, one report per cause — never one per unit — in the
      finding grammar, after the findings and before the summary: a cause
      that is one file is located at it ([File "<path>", line 1:]) so dune and
@@ -567,11 +578,21 @@ let json ppf rep =
       loc_fields loc;
       Buffer.add_string buf ",\"message\":";
       str (Finding.message f);
+      (match Finding.hint f with
+      | None -> ()
+      | Some h ->
+          Buffer.add_string buf ",\"hint\":";
+          str h);
       (match Finding.fix f with
       | None -> ()
       | Some fx ->
           Buffer.add_string buf ",\"fix\":{\"title\":";
           str (Fix.title fx);
+          (match Fix.replacement fx with
+          | None -> ()
+          | Some text ->
+              Buffer.add_char buf ',';
+              bytes_field "replacement" text);
           raw ",\"applicability\":\"%s\",\"edits\":["
             (Fix.applicability_to_string (Fix.applicability fx));
           List.iteri
@@ -753,12 +774,17 @@ let github ppf rep =
       let loc = Finding.loc f in
       let p = loc.Location.loc_start and q = loc.Location.loc_end in
       let message =
-        match Finding.fix f with
+        match Finding.hint f with
         | None -> Finding.message f
+        | Some h -> Finding.message f ^ " hint: " ^ h
+      in
+      let message =
+        match Finding.fix f with
+        | None -> message
         | Some fx ->
-            Printf.sprintf "%s fix (%s): %s" (Finding.message f)
+            Printf.sprintf "%s fix (%s): %s" message
               (Fix.applicability_to_string (Fix.applicability fx))
-              (Fix.title fx)
+              (fix_line fx)
       in
       (* Columns are 1-based on this surface (GitHub's convention). On a
          multi-line span the annotation carries [endLine] and no columns —

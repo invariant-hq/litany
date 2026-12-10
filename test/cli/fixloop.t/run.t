@@ -124,7 +124,7 @@ bytes, so the fixed unit now skips stale — the message's very point.)
   1 | let f xs = not (not (xs = []))
                  ^^^^^^^^^^^^^^^^^^^
   Warning 0 [redundant-not-not]: double negation is redundant
-    fix (safe): drop the double negation
+    fix (safe): (xs = [])
   
   29 rules selected · 2 of 2 units judged · 1 finding (1 fixable) · 1 fix applied · 1 facts-only
   [1]
