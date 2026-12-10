@@ -152,7 +152,10 @@ expression's parent is the head of the list), and `Ctx.item` the
 structure-level binding that contains it. A rule that asks whether its
 node is inside a loop, under an `if` condition, or the operand of `not`
 reads the ancestors; it never walks the unit again. Ask after the cheap
-tests: the list is built at each call.
+tests: the list is built at each call. A `Tast_iterator` walk of the
+node's own subtree — does the body mention this name, does any branch
+re-raise — is a local search and stays a rule's business; a walk from
+`Unit.implementation`'s root to find where the node is never is.
 
 `Pat` is the combinator library. `Pat.run p u x k` matches `x` and passes
 captures (`__`) to `k`, returning `None` on no match; `|||` is
@@ -415,12 +418,11 @@ change that compiles. `Unit.delimited` cannot see it — the slice was
 never delimited — and applications are immune (they bind tightest, so a
 spliced application in that position stays whole). The rule for authors:
 a fix whose replacement is an infix expression must ask whether the
-replaced node is an application's trailing argument (the parent context
-the callback does not carry; recover it with the `Tast_iterator` walk
-`redundant-option-comparison`'s `link_operand` models, deciding by
-physical identity) and add the pair itself when it is — and must not
-add it elsewhere: `let b = if c then true else e` takes the bare
-rewrite. The fixture carries the shape under `&&` with a truth table
+replaced node is an application's trailing argument (its parent, the
+head of `Ctx.ancestors`, as `manual-boolean-operator`'s
+`trailing_operand` reads it, deciding by physical identity) and add the
+pair itself when it is — and must not add it elsewhere: `let b = if c
+then true else e` takes the bare rewrite. The fixture carries the shape under `&&` with a truth table
 the fixture's own `runtest` leg executes on the golden, so the compiled
 golden proves the semantics, not only the parse.
 
