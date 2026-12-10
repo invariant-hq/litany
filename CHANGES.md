@@ -265,6 +265,14 @@
   keyword-named value prints `Stdlib.\#mod` at every worker count, warm
   or cold (the compiler's lexer tables are initialised at start; they
   were filled by the first parse in each process).
+- A unit typed against an installed library whose public interface
+  exposes a private module's type is judged; it was not judged as a
+  `missing import` of that module. Dune installs the private module's cmi
+  in the library's `.private/` directory, on no load path, and the
+  compiler records it as an import because the public cmi lists it. Such
+  an import is now accounted for by the fresh public cmi that lists it at
+  the same CRC; a cmi of that name on the load path must still carry that
+  CRC.
 - A fix to an `.mli` is verified with the interface parser; it was parsed
   as an implementation and refused.
 - `litany check --root DIR` admits the same units from any working
