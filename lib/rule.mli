@@ -234,12 +234,11 @@ val let_group :
     ([Tcl_let]) are not dispatched — a known false negative: the [binding] kind
     sees their bindings, this kind does not see the group. *)
 
-(** Module bindings, seam-normalized. *)
+(** Module bindings. *)
 module Module_binding : sig
   type t
-  (** A module binding, seam-normalized: the [module_binding] record gained
-      fields mid-window ([mb_uid]), so rules never touch the record — the churn
-      is confined here (the [dep_kind]/[Cstr] pattern). *)
+  (** A module binding: rules never touch the compiler's [module_binding]
+      record, so its churn between compiler minors is confined here. *)
 
   (** The type for binding positions — where the binding stands, one axis (the
       former [local]/[toplevel] bool pair spelt 4 states for 3 positions, with
@@ -250,9 +249,8 @@ module Module_binding : sig
         (** An item of a sub-structure or functor body — structure-level, but
             not at the root. *)
     | Local
-        (** [let module … in …] ([Texp_letmodule]; from 5.5 the
-            [Texp_struct_item]-embedded [Tstr_module], same source form — the
-            engine's version seam normalizes both to this view). *)
+        (** [let module … in …] (a [Tstr_module] embedded in
+            [Texp_struct_item]). *)
 
   val id : t -> Ident.t option
   (** The bound module ident; [None] for [module _ = …]. The join key of

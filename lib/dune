@@ -24,7 +24,6 @@
   digest0
   driver
   engine
-  expr_item
   finding
   fix
   head
@@ -43,24 +42,6 @@
   unit
   write)
  (libraries compiler-libs.common unix))
-
-; The let-module expression node moved between compiler minors
-; (Texp_letmodule's positional five-field payload through 5.4;
-; Texp_struct_item carrying a bare structure item from 5.5, which also
-; admits expression-local type groups); ppx_optcomp is not in the lock, so
-; the seam is a version-selected copy of one of two hand-written legs.
-
-(rule
- (action
-  (copy expr_item_54.ml expr_item.ml))
- (enabled_if
-  (< %{ocaml_version} 5.5.0)))
-
-(rule
- (action
-  (copy expr_item_55.ml expr_item.ml))
- (enabled_if
-  (>= %{ocaml_version} 5.5.0)))
 
 ; The dep-kind type moved between compiler minors (Cmt_format.dependency_kind
 ; in 5.3/5.4, Shape.Uid.Deps.kind in 5.5); ppx_optcomp is not in the lock, so

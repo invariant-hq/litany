@@ -838,10 +838,12 @@ let analyze ~kinds ~suppress u =
      ([type_decl]/[let_group]/[module_binding]) ride this same pass behind
      non-empty-kind gates — no second traversal exists. Structure-level
      groups dispatch from the [structure] hook (each structure's own
-     [str_items]), not [structure_item]: on the 5.5 leg a [let module] or
-     [type … in] embeds a bare [structure_item] in expression position
-     ([Expr_item] is the seam), and reading [str_items] keeps such
-     items off the structure-level dispatch without a context flag. *)
+     [str_items]), not [structure_item]: a [let module] or [type … in]
+     embeds a bare [structure_item] in expression position
+     ([Texp_struct_item]), and reading [str_items] keeps such items off
+     the structure-level dispatch without a context flag. [Tstr_recmodule]
+     in expression position stays excluded exactly as at structure
+     level. *)
   if
     kinds.exprs <> [] || kinds.patterns <> [] || kinds.bindings <> []
     || kinds.type_decls <> [] || kinds.let_groups <> []
@@ -876,19 +878,22 @@ let analyze ~kinds ~suppress u =
                    dispatch_all ~lane:Typed kinds.let_groups (e.exp_loc, rf, vbs)
                | _ -> ());
             (if kinds.module_bindings <> [] then
-               match Expr_item.local_module e with
-               | Some (id, name_loc) ->
+               match e.exp_desc with
+               | Typedtree.Texp_struct_item
+                   ({ str_desc = Typedtree.Tstr_module mb; _ }, _) ->
                    dispatch_all ~lane:Typed kinds.module_bindings
-                     (Rule.Module_binding.v ~id ~name_loc ~loc:e.exp_loc
-                        ~position:Rule.Module_binding.Local)
-               | None -> ());
+                     (Rule.Module_binding.v ~id:mb.Typedtree.mb_id
+                        ~name_loc:mb.Typedtree.mb_name.Location.loc
+                        ~loc:e.exp_loc ~position:Rule.Module_binding.Local)
+               | _ -> ());
             (if kinds.type_decls <> [] then
-               (* 5.5's expression-local [type … in e] groups dispatch
-                  as ordinary [type_decl] groups ([None] always on the
-                  5.3/5.4 leg). *)
-               match Expr_item.type_group e with
-               | Some (_, _, ds) -> dispatch_all ~lane:Typed kinds.type_decls ds
-               | None -> ());
+               (* An expression-local [type … in e] group dispatches as
+                  an ordinary [type_decl] group. *)
+               match e.exp_desc with
+               | Typedtree.Texp_struct_item
+                   ({ str_desc = Typedtree.Tstr_type (_, ds); _ }, _) ->
+                   dispatch_all ~lane:Typed kinds.type_decls ds
+               | _ -> ());
             default.expr sub e);
         pat =
           (fun (type k) sub (p : k Typedtree.general_pattern) ->
