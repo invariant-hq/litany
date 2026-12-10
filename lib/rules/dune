@@ -1,5 +1,6 @@
 (library
  (name litany_rules)
+ (public_name litany.rules)
  (instrumentation
   (backend ppx_windtrap.coverage))
  (instrumentation

@@ -8,6 +8,7 @@
 
 (library
  (name litany)
+ (public_name litany)
  (instrumentation
   (backend ppx_windtrap.coverage))
  (instrumentation
