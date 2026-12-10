@@ -7,26 +7,32 @@ open Cmdliner
 
 (* Resolution mirrors selection ([Cli_common.find_rule] is the lookup):
    exact name, then tombstone alias with the same rename warning wording
-   [Litany.Rule.select] prints; unknown is a refusal with a did-you-mean
-   over names and aliases — never a silent nothing. *)
+   [Litany.Rule.select] prints, then the other names the page prints
+   ([Litany.Render.names]); unknown is a refusal with a did-you-mean over
+   all of them — never a silent nothing. *)
 let resolve name =
   match Cli_common.find_rule name with
-  | Some (`Exact r) -> Ok r
+  | Some (`Exact r) -> Ok (`Rule r)
   | Some (`Renamed r) ->
       Format.eprintf "litany: rule %S was renamed to %S@." name
         (Litany.Rule.name r);
-      Ok r
-  | None ->
-      let candidates =
-        List.concat_map
-          (fun r -> Litany.Rule.name r :: Litany.Rule.renamed_from r)
-          Cli_common.catalog
-      in
-      Error
-        (match Litany.Rule.suggest ~candidates name with
-        | Some near ->
-            Cli_common.refuse "unknown rule %S (did you mean %S?)" name near
-        | None -> Cli_common.refuse "unknown rule %S" name)
+      Ok (`Rule r)
+  | None -> (
+      match Litany.Render.explain name with
+      | Some text -> Ok (`Page text)
+      | None ->
+          let candidates =
+            List.concat_map
+              (fun r -> Litany.Rule.name r :: Litany.Rule.renamed_from r)
+              Cli_common.catalog
+            @ Litany.Render.names
+          in
+          Error
+            (match Litany.Rule.suggest ~candidates name with
+            | Some near ->
+                Cli_common.refuse "unknown name %S (did you mean %S?)" name
+                  near
+            | None -> Cli_common.refuse "unknown name %S" name))
 
 (* The doc is markdown and is printed as markdown — the maintainer decision:
    rule docs are one markdown source, rendered by odoc on the docs site and
@@ -34,7 +40,10 @@ let resolve name =
 let explain name =
   match resolve name with
   | Error code -> code
-  | Ok r ->
+  | Ok (`Page text) ->
+      print_string text;
+      Cli_common.exit_ok
+  | Ok (`Rule r) ->
       Printf.printf "%s — %s\n" (Litany.Rule.name r) (Litany.Rule.summary r);
       Printf.printf "%s · %s · since %s · fix: %s · %s\n"
         (Litany.Rule.Group.to_string (Litany.Rule.group r))
@@ -51,8 +60,11 @@ let explain name =
       Cli_common.exit_ok
 
 let name_arg =
-  let doc = "The rule to explain — a rule name or a former (renamed) name." in
-  Arg.(required & pos 0 (some string) None & info [] ~docv:"RULE" ~doc)
+  let doc =
+    "The name to explain — a rule name, a former (renamed) name, or any \
+     other name the report page prints in brackets."
+  in
+  Arg.(required & pos 0 (some string) None & info [] ~docv:"NAME" ~doc)
 
 let man =
   [
@@ -66,6 +78,11 @@ let man =
        same declaration the engine runs and the docs site renders; it cannot \
        drift.";
     `P
+      "Every other name the report page prints in brackets is explained too: \
+       $(b,not-judged) and each cause of something not judged ($(b,stale), \
+       $(b,build-failed), $(b,unvouched), $(b,rule-raised), …), \
+       $(b,withheld), and $(b,unused-allow) — what it means and what to do.";
+    `P
       "A former name resolves to the renamed rule with a note on standard \
        error; an unknown name is a refusal with a suggestion, never a silent \
        nothing.";
@@ -73,7 +90,9 @@ let man =
 
 let cmd =
   let info =
-    Cmd.info "explain" ~doc:"Print one rule's full documentation." ~man
+    Cmd.info "explain"
+      ~doc:"Print one rule's full documentation, or what a page name means."
+      ~man
       ~exits:Cli_common.exits
   in
   Cmd.v info Term.(const explain $ name_arg)

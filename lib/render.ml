@@ -79,6 +79,158 @@ let skip_remedy = function
   | Unit.Skip.Partial_or_packed ->
       "make the unit compile, or point litany at the unpacked units"
 
+(* What each skip kind means, beside its fact ([Unit.Skip.message]) and
+   its remedy ([skip_remedy]): a one-line summary, then why it matters. *)
+let skip_meaning = function
+  | Unit.Skip.Stale ->
+      ( "a unit whose source changed since the compiler read it",
+        "The artifact describes other bytes than the file holds now, so \
+         nothing in it can be checked against the file." )
+  | Unit.Skip.Stale_import _ ->
+      ( "a unit typed against an interface that has changed since",
+        "An interface the unit imports is not the one it was compiled \
+         against, so its names may resolve differently now." )
+  | Unit.Skip.Missing_import _ ->
+      ( "a unit whose import has no interface on its load path",
+        "No directory the compiler searched for the unit holds an interface \
+         of a module it imports: the artifacts moved, or the interface was \
+         deleted, since the compile. Litany resolves names on the load path \
+         the compiler used, so it cannot read the unit." )
+  | Unit.Skip.Wrong_magic _ ->
+      ( "a unit compiled by another version of OCaml",
+        "The artifact was written by a compiler other than the one this \
+         litany reads." )
+  | Unit.Skip.Missing_source ->
+      ( "a unit whose source cannot be read",
+        "The file the artifact was compiled from does not exist or cannot be \
+         read." )
+  | Unit.Skip.Missing_artifact ->
+      ( "a unit with no compiled artifact",
+        "There is no .cmt to read for the unit: it was never built, or the \
+         build stopped before it." )
+  | Unit.Skip.Unvouched ->
+      ( "nothing vouches for the build that made the artifacts",
+        "Nothing says the build that made the artifacts succeeded. A unit \
+         compiled from a preprocessed input (a .pp.ml) cannot be checked \
+         against its source without that, and project rules need it. On a \
+         unit, it is that unit's cause; on the run, the run cannot be clean."
+      )
+  | Unit.Skip.Unreadable _ ->
+      ( "a unit whose artifact does not decode",
+        "The artifact is truncated or corrupt." )
+  | Unit.Skip.Partial_or_packed ->
+      ( "a unit with no whole implementation",
+        "The artifact holds a partial implementation (the compile failed \
+         part way) or a packed module." )
+  | Unit.Skip.Modified_during_run ->
+      ( "a unit whose source changed during the run",
+        "The source changed after litany read it, so findings would point at \
+         bytes that are gone." )
+
+(* One value of each skip kind, for the vocabulary below; the test suite's
+   exhaustive match pins it. *)
+let every_skip =
+  Unit.Skip.
+    [
+      Stale;
+      Stale_import "";
+      Missing_import "";
+      Wrong_magic { found = ""; expected = "" };
+      Missing_source;
+      Missing_artifact;
+      Unvouched;
+      Unreadable "";
+      Partial_or_packed;
+      Modified_during_run;
+    ]
+
+(* The bracketed names the page prints besides a rule's. *)
+let not_judged_tag = "not-judged"
+let build_failed_tag = "build-failed"
+let unvouched_tag = Unit.Skip.slug Unit.Skip.Unvouched
+let rule_raised_tag = "rule-raised"
+let build_failed_remedy = "fix the build, then check again"
+
+(* Every name the page prints that is not a catalog rule's, with what it
+   means and what to do: [litany explain] answers from here. *)
+let vocabulary =
+  List.map
+    (fun sk ->
+      let summary, meaning = skip_meaning sk in
+      (Unit.Skip.slug sk, (summary, meaning, skip_remedy sk)))
+    every_skip
+  @ [
+      ( not_judged_tag,
+        ( "something the run did not judge",
+          "A unit or a rule the run did not judge. The run is not clean \
+           (exit 1), whatever else it found. The bracketed name at the end \
+           of the message is the cause.",
+          "run litany explain on the cause" ) );
+      ( build_failed_tag,
+        ( "the build failed",
+          "Its output is on standard error. The units it did not compile \
+           are not judged and project rules did not run; everything else \
+           was judged.",
+          build_failed_remedy ) );
+      ( rule_raised_tag,
+        ( "a rule raised an exception",
+          "A bug in the rule, not in the code: that rule did not judge that \
+           unit. Every other rule and unit was judged.",
+          "report the bug with the message printed; --ignore the rule \
+           meanwhile" ) );
+      ( "withheld",
+        ( "a rule that did not run",
+          "A roster: line names it. A project rule needs a vouched build and \
+           every unit of the whole workspace judged; a rule that reads the \
+           stanza kind needs units that carry one. A withheld rule judged \
+           nothing, so the run is not clean.",
+          "make the units the line names judged (each has its own cause); \
+           --explain-withheld says what blocked which rule" ) );
+      ( "unused-allow",
+        ( "an allow that matched no finding",
+          "An [@litany.allow \"RULE: REASON\"] that hid nothing while its \
+           rule judged the unit, or one that can never match: a malformed \
+           payload, an unknown rule, a retired attribute. Deleting it is an \
+           unsafe fix, so a rule that regresses does not erase the \
+           acceptances that named it.",
+          "delete the allow when the code it accepted is gone (litany check \
+           --fix --unsafe does), or correct it" ) );
+    ]
+
+let names = List.map fst vocabulary
+
+(* [text] filled to lines of at most 72 bytes, a word longer than that
+   alone on its line. *)
+let fill text =
+  let buf = Buffer.create (String.length text) in
+  let col =
+    List.fold_left
+      (fun col w ->
+        if w = "" then col
+        else if col = 0 then (
+          Buffer.add_string buf w;
+          String.length w)
+        else if col + 1 + String.length w > 72 then (
+          Buffer.add_char buf '\n';
+          Buffer.add_string buf w;
+          String.length w)
+        else (
+          Buffer.add_char buf ' ';
+          Buffer.add_string buf w;
+          col + 1 + String.length w))
+      0
+      (String.split_on_char ' ' text)
+  in
+  if col > 0 then Buffer.add_char buf '\n';
+  Buffer.contents buf
+
+let explain name =
+  Option.map
+    (fun (summary, meaning, remedy) ->
+      Printf.sprintf "%s — %s\n\n%s\n%s" name summary (fill meaning)
+        (fill ("What to do: " ^ remedy ^ ".")))
+    (List.assoc_opt name vocabulary)
+
 (* A wide cause names this many of its paths, then how many more. *)
 let cause_paths = 3
 
@@ -281,10 +433,12 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
       if Engine.Report.build_failed rep then
         [
           ( None,
-            "the build failed — its output is on standard error; units it did \
-             not compile are not judged and project rules did not run \
-             [build-failed]",
-            [ "Hint: fix the build, then check again" ] );
+            Printf.sprintf
+              "the build failed — its output is on standard error; units it \
+               did not compile are not judged and project rules did not run \
+               [%s]"
+              build_failed_tag,
+            [ "Hint: " ^ build_failed_remedy ] );
         ]
       else if not (Engine.Report.vouched rep) then
         (* The run's own cause, with no unit: nothing vouches for the build
@@ -293,13 +447,12 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
            for a page with nothing else on it. *)
         [
           ( None,
-            "nothing vouches for the build that made these artifacts — \
-             preprocessed units and project rules need it, and the run cannot \
-             be clean without it [unvouched]",
-            [
-              "Hint: let litany check build, or pass --built after a build \
-               that succeeded";
-            ] );
+            Printf.sprintf
+              "nothing vouches for the build that made these artifacts — \
+               preprocessed units and project rules need it, and the run \
+               cannot be clean without it [%s]"
+              unvouched_tag,
+            [ "Hint: " ^ skip_remedy Unit.Skip.Unvouched ] );
         ]
       else []
     in
@@ -315,7 +468,10 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
       |> List.sort (fun (r, _) (r', _) -> String.compare r r')
       |> List.map (fun (rule, (fls : Engine.Report.failure list)) ->
           let first = List.hd fls in
-          let bug = "a bug in the rule, not in this code [rule-raised]" in
+          let bug =
+            Printf.sprintf "a bug in the rule, not in this code [%s]"
+              rule_raised_tag
+          in
           match fls with
           | [ fl ] when fl.unit_path <> workspace ->
               ( Some fl.unit_path,
@@ -343,7 +499,7 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
     (fun (at, message, more) ->
       if !first_finding then first_finding := false else add "  ";
       Option.iter (fun path -> add "File \"%s\", line 1:" path) at;
-      add "%s 0 [not-judged]: %s" (paint "Warning") message;
+      add "%s 0 [%s]: %s" (paint "Warning") not_judged_tag message;
       add_continuation (List.concat_map (String.split_on_char '\n') more))
     causes;
   (* The one aggregation: the counts printed here are the same [Summary] the

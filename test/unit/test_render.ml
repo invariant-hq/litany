@@ -647,7 +647,115 @@ let failure_proof_tests =
             (parsed (block ^ "1 finding.\n")));
     ]
 
+(* Every name the page prints besides a rule's has an explanation:
+   [litany explain] answers from [Render.explain]. *)
+let vocabulary_tests =
+  let explained name =
+    is_true ~msg:(name ^ " is explained") (Litany.Render.explain name <> None)
+  in
+  group "vocabulary"
+    [
+      test "every not-judged cause of a skip is explained" (fun () ->
+          (* The match is exhaustive: a new skip kind fails to compile here
+             until it is listed below. *)
+          let listed : Litany.Unit.Skip.t -> unit = function
+            | Stale | Stale_import _ | Missing_import _ | Wrong_magic _
+            | Missing_source | Missing_artifact | Unvouched | Unreadable _
+            | Partial_or_packed | Modified_during_run ->
+                ()
+          in
+          List.iter
+            (fun sk ->
+              listed sk;
+              explained (Litany.Unit.Skip.slug sk))
+            Litany.Unit.Skip.
+              [
+                Stale;
+                Stale_import "M";
+                Missing_import "M";
+                Wrong_magic { found = "a"; expected = "b" };
+                Missing_source;
+                Missing_artifact;
+                Unvouched;
+                Unreadable "truncated";
+                Partial_or_packed;
+                Modified_during_run;
+              ]);
+      test "every name of the vocabulary and every audit rule is explained"
+        (fun () ->
+          List.iter explained Litany.Render.names;
+          List.iter explained Engine.audit_rules;
+          is_true (Litany.Render.explain "flag-int" = None));
+      test "every bracketed name a page prints is explained" (fun () ->
+          let bomb = Rule.expr (meta "bomb") (fun _ _ -> failwith "boom") in
+          let rules = [ flag_int (); bomb ] in
+          let missing n =
+            Entry.v
+              ~source:(Printf.sprintf "m%d.ml" n)
+              ~cmt:(Printf.sprintf "m%d.cmt" n)
+              ()
+          in
+          let entries =
+            [
+              entry_a ();
+              missing 1;
+              missing 2;
+              Entry.v ~source:"gone.ml" ~cmt:a_cmt ();
+            ]
+          in
+          let failed =
+            render (Engine.Report.with_build_failure (report ~rules entries))
+          in
+          let unvouched =
+            render
+              (Engine.run ~rules ~catalog:rules
+                 ~roster:(Litany.Roster.v ~vouched:false ~compile_dir entries)
+                 ~load ())
+          in
+          (* A severity line's code, and the cause a not-judged report's
+             line ends with. *)
+          let names line =
+            let prefix = "Warning 0 [" in
+            if not (String.starts_with ~prefix line) then []
+            else
+              let p = String.length prefix in
+              let code =
+                String.sub line p (String.index_from line p ']' - p)
+              in
+              let cause =
+                match String.rindex_opt line '[' with
+                | Some i when i > p && String.ends_with ~suffix:"]" line ->
+                    [ String.sub line (i + 1) (String.length line - i - 2) ]
+                | _ -> []
+              in
+              (if List.mem code [ "flag-int"; "bomb" ] then [] else [ code ])
+              @ cause
+          in
+          let printed =
+            List.sort_uniq String.compare
+              (List.concat_map names
+                 (String.split_on_char '\n' (failed ^ unvouched)))
+          in
+          equal (list string)
+            [
+              "build-failed";
+              "missing-artifact";
+              "missing-source";
+              "not-judged";
+              "rule-raised";
+              "unvouched";
+            ]
+            printed;
+          List.iter explained printed);
+    ]
+
 let () =
   Windtrap.run "litany_render"
-    [ golden_tests; color_tests; grammar_tests; failure_proof_tests ]
+    [
+      golden_tests;
+      color_tests;
+      grammar_tests;
+      failure_proof_tests;
+      vocabulary_tests;
+    ]
   |> exit

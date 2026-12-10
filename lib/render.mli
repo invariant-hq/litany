@@ -148,6 +148,22 @@ val json : Format.formatter -> Engine.Report.t -> unit
     the exact bytes — reversible, no invented escaping. Messages and titles are
     rule-authored prose and are emitted lossily without a twin. *)
 
+(** {1:vocabulary The page's vocabulary} *)
+
+val names : string list
+(** [names] is every name the page prints in brackets that is not a catalog
+    rule's: [not-judged], every not-judged cause ([Unit.Skip.slug] of each skip
+    kind, [build-failed], [unvouched], [rule-raised]), [withheld] of the
+    [roster:] lines, and the engine-owned [unused-allow]. *)
+
+val explain : string -> string option
+(** [explain name] is what [name] means and what to do about it, for each of
+    {!names} — a header line [<name> — <summary>], a paragraph, and a
+    [What to do:] line — and [None] for any other name. [litany explain]
+    prints it. *)
+
+(** {1:json_values JSON values} *)
+
 val json_string : string -> string
 (** [json_string s] is [s] as a JSON string literal — quoted, escaped, each
     invalid UTF-8 sequence replaced by U+FFFD — as {!json} writes its prose

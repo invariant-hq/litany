@@ -35,13 +35,13 @@ odoc renders on the docs site.
 An unknown name is a refusal with a suggestion, never a silent nothing:
 
   $ litany explain needless-list-lenght
-  litany: unknown rule "needless-list-lenght" (did you mean "needless-list-length"?)
+  litany: unknown name "needless-list-lenght" (did you mean "needless-list-length"?)
   [2]
 
 Nothing within edit distance: the refusal stands alone.
 
   $ litany explain zzz
-  litany: unknown rule "zzz"
+  litany: unknown name "zzz"
   [2]
 
 Refusals live on stderr; stdout stays empty.
