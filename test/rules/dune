@@ -93,6 +93,14 @@
  (applies_to suspicious_file_exists_race)
  (deps %{bin:litany}))
 
+; The manual-option-map shadow cram: the fix's name proven at its site end
+; to end — a local module and an unwrapped library's sibling option.ml,
+; the program run before and after the fixes.
+
+(cram
+ (applies_to manual_option_map_shadow)
+ (deps %{bin:litany}))
+
 ; The namespace-discipline freeze: the one-library layout
 ; weakened the engine-unreachable invariant to namespace discipline, so
 ; runtest asserts that no catalog implementation names a Litany_* module —
