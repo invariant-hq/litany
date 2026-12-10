@@ -42,17 +42,13 @@ expression (identifiers, immutable fields, `+`, `-`, `*`, `min`, `max`,
 `List.length`, `String.length`, `Array.length`) — `filteri` evaluated the
 bound once per element, `take` evaluates it once, before the list. It is
 unsafe when the bound is any other expression, and in the `<=`/`>` cells
-when the bound is not a literal (`n + 1` wraps at `max_int`). On OCaml 5.3
-only, `List.take`/`List.drop` raise `Invalid_argument` on a negative count,
-so there the fix is safe only when the count is a non-negative literal.
+when the bound is not a literal (`n + 1` wraps at `max_int`).
 
 References: OCaml 5.5 stdlib, `list.mli:379-381`: "[take n l] returns the
 prefix of [l] of length [n], or a copy of [l] if [n > length l]. This is
 the empty list if [n] is negative."; `list.mli:390-391`: "[drop n l]
 returns the suffix of [l] after [n] elements, or [[]] if [n > length l].
-This is [l] if [n] is negative."; `list.mli:383-384`: "In version 5.3
-only, this function raises [Invalid_argument] for negative [n]
-values."|}
+This is [l] if [n] is negative."|}
     ()
 
 let filteri = Pat.(apply (ident "Stdlib.List.filteri") __)
@@ -121,11 +117,6 @@ let rec pure u (e : Typedtree.expression) =
       | None -> false)
   | _ -> false
 
-(* On OCaml 5.3 [List.take]/[List.drop] raise on a negative count; litany
-   reads only artifacts of the compiler it runs on, so the running version
-   is the linted code's stdlib. *)
-let raises_on_negative = String.starts_with ~prefix:"5.3." Sys.ocaml_version
-
 let fix u (e : Typedtree.expression) { take; succ } bound list =
   let fn = if take then "List.take" else "List.drop" in
   let literal = Pat.run Pat.(eint __) u bound Fun.id in
@@ -153,15 +144,7 @@ let fix u (e : Typedtree.expression) { take; succ } bound list =
          && (literal <> None || (not succ)
             || Unit.resolves u ~at:e "+" "Stdlib.(+)") ->
       let text = Unit.delimited u e (fn ^ " " ^ count ^ list_text) in
-      let nonnegative_literal =
-        match literal with
-        | Some k -> (if succ then k + 1 else k) >= 0
-        | None -> false
-      in
-      let safe =
-        (literal <> None || (pure u bound && not succ))
-        && ((not raises_on_negative) || nonnegative_literal)
-      in
+      let safe = literal <> None || (pure u bound && not succ) in
       if Unit.keeps_comments u e.exp_loc text then
         let title = "use " ^ fn in
         Some
