@@ -2,6 +2,47 @@
 
 ### Behaviour changes
 
+- **Breaking: each run is vouched for, or not.** A run is vouched when
+  litany may rely on the build that made its artifacts: `litany check`
+  whose build exited 0, the new `--built` flag (your word that the build
+  you ran succeeded; it skips the build), an in-dune `litany check` rule,
+  and `litany unit`. A unit file is vouched only with `--built`. A unit
+  compiled from a preprocessed input is judged only in a vouched run
+  (otherwise not judged, cause `unvouched`); project rules run only in a
+  vouched run with every unit judged; and a run that is not vouched never
+  exits 0 — the page says why in one `[unvouched]` line. The listing says
+  `roster: not vouched`, and the JSON trailer gains `"vouched"`. A rule in
+  a subdirectory's `dune` file withholds project rules: its roster is that
+  subtree, not the whole workspace.
+- **Breaking: removed flags and forms**, each with its replacement:
+  - `--no-build`: `--built`, after a build that succeeded.
+  - `--trust-build`: `--built`.
+  - `--cmt-root DIR` and the artifact walk (`Litany.Adapter.Walk`): build
+    in place and run `litany check --built`, or write a unit file
+    (`--units FILE --built`).
+  - The unit file's `(complete false)` form: a decode error naming it; the
+    file names artifacts, and `--built` says whether to rely on them.
+    `Roster.complete` and `?complete` are gone with it.
+  - The unit file's `pp-source` field: a decode error naming it; the
+    artifact names its compiler input.
+  - The unit file's `public` field and roster visibility
+    (`Roster.visibility`, `Unit.visibility`): a decode error naming it.
+    Every library is public, with or without a `public_name`;
+    `(closed-world true)` makes library exports candidates for
+    `unused-export` and `dead-code`, and `restricted-public-exception` now
+    reports every library.
+- **Breaking: a unit is paired with its source from its artifact.** The
+  compiler's input is the path the artifact records; the source findings
+  anchor in is that path under the source tree, else `x.ml` for an
+  `x.pp.ml`, else the file a `copy_files#` copy's `# 1 "PATH"` header
+  names when it has the input's basename — its findings and fixes now
+  land there, and an edit to that file since the build makes the unit
+  stale. Anything else (a plain copy, a rule's output) is generated:
+  facts only, no finding at a `_build` path. The dune lane no longer reads
+  `dune` files: a unit's library and kind come from its object directory,
+  so a `(test)` stanza's units are executables. The unit file's `source`
+  field is optional, `litany units` saves none, and a unit whose artifact
+  could not be decoded is named by its artifact path.
 - The default set is 28 rules, down from 30.
   `suspicious-write-only-ref` and `manual-input-all` graduate into it,
   and `suspicious-physical-equality`, narrowed, joins it as a
@@ -62,7 +103,7 @@
   parse, an adapter refusal, an internal error outside a rule). Exit `3`
   is gone: a rule that raises is reported, naming the rule as a bug, and
   the run exits 1. A stale unit, a unit that does not compile under
-  `--no-build`, and withheld project or kind-gated rules used to exit 0;
+  `--built`, and withheld project or kind-gated rules used to exit 0;
   they exit 1. Units under paths the configuration ignores are not asked
   about and never make a run unclean; `--select`/`--ignore` narrowing
   does not either. The corrections lane keeps its exception: an in-dune
@@ -70,8 +111,8 @@
 - Stanza kind is a fact of every lane: where the adapter supplies none,
   it is read from the artifact's dune object directory (`.NAME.objs` a
   library, `.NAME.eobjs` an executable or test). Kind-gated rules now run
-  in an in-dune `litany check` rule, under `litany unit` and under
-  `--cmt-root`, which withheld them before. A `--units` file whose units
+  in an in-dune `litany check` rule and under `litany unit`, which
+  withheld them before. A `--units` file whose units
   carry no `kind` and name no object directory still withholds them, and
   such a run is not clean.
 - **A failed build no longer stops the run.** litany shows dune's output,
@@ -111,15 +152,12 @@
   interfaces only. On a tree where a partial or failed build left
   dependents typed against since-changed interfaces, those units are now
   not judged instead of linted.
-- `--cmt-root DIR` must name the directory the compiler ran in (for dune,
-  `_build/default`); artifacts walked from elsewhere are not judged
-  (`missing import`).
 - The unit file's `(cmi-dirs ...)` form is replaced by `(compile-dir DIR)`,
   the directory the producer's compiler ran in (default `.`); files carrying
   `(cmi-dirs ...)` are refused as an unknown form.
-- The result cache records the interfaces each unit read and re-checks them
-  before replaying; preprocessed units are cached (keyed on their `.pp.ml`
-  too). Existing cache entries are invalidated.
+- The result cache records the interfaces each unit read, and the files it
+  was paired with, and re-checks them before replaying; preprocessed units
+  are cached. Existing cache entries are invalidated.
 - Litany now builds only with OCaml 5.5 and reads only 5.5 artifacts, as
   the package's `>= 5.5.0 & < 5.6.0` bound already stated; the sources
   for 5.3 and 5.4 are gone.
