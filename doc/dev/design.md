@@ -298,8 +298,9 @@ binary-digest-keyed cache.
 
 Cross-module rules are one constructor: `Rule.project ~collect ~report`,
 where `collect` runs per unit (pure, cacheable) and `report` runs once over
-all facts. Facts must be Marshal-safe; identity is the compiler's
-`Shape.Uid.t`. A project rule's claim is universally quantified, so project
+all facts. Facts must be Marshal-safe; a declaration's identity is its
+unit's object directory and name, and the compiler's `Shape.Uid.t`. A
+project rule's claim is universally quantified, so project
 rules run only when no roster unit is a fact-skip; public-library exports
 are roots (`closed-world` opts out); messages name the universe. Both
 in-tree project rules (`unused-export`, `dead-code`) register through this

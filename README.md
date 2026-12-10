@@ -135,7 +135,7 @@ default state, summary:
 
 ```
 $ litany rules
-dead-code                                   suspicious   nursery  never      off  exported value unreachable from any root
+dead-code                                   suspicious   nursery  never      off  value declaration no root reaches
 disable-all-warnings                        suspicious   stable   never      on   a warning attribute disables every warning
 eta-reducible-forwarding                    style        nursery  never      off  binding that only forwards its arguments
 ...

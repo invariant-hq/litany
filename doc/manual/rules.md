@@ -5,7 +5,7 @@ stability, fix promise, default state, summary:
 
 ```
 $ litany rules
-dead-code                                   suspicious   nursery  never      off  exported value unreachable from any root
+dead-code                                   suspicious   nursery  never      off  value declaration no root reaches
 disable-all-warnings                        suspicious   stable   never      on   a warning attribute disables every warning
 eta-reducible-forwarding                    style        nursery  never      off  binding that only forwards its arguments
 ignored-result                              restriction  stable   never      off  result or option value is discarded by a wildcard binding
@@ -132,48 +132,55 @@ anywhere in the catalog.
 ## Project rules
 
 `unused-export` and `dead-code` are cross-module rules: every admitted
-unit contributes export and dependency facts, and one report runs over
-the whole workspace. Both are nursery, so ordinary selection gates them —
-there is no dedicated flag. On a workspace whose `lib/legacy.ml` no other
-unit references:
+unit contributes its value declarations and their uses, read from the
+typed tree, and one report runs over the whole workspace. Both are
+nursery, so ordinary selection gates them — there is no dedicated flag.
+On a workspace whose `lib/legacy.ml` no other unit references, in a
+closed world:
 
 ```
 $ litany check --select unused-export,dead-code
 File "lib/legacy.mli", line 1, characters 0-56:
 1 | val migrate : (string * int) list -> (string * int) list
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 0 [dead-code]: migrate is never used in this workspace
-File "lib/legacy.mli", line 1, characters 0-56:
-1 | val migrate : (string * int) list -> (string * int) list
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 0 [unused-export]: migrate is exported but never used by another unit in this workspace
+Warning 0 [dead-code]: migrate is unused
 
-2 rules selected · 3 of 3 units judged · 2 findings
+2 rules selected · 3 of 3 units judged · 1 finding
 ```
 
-- **`unused-export`** reports an exported value no *other* unit
-  references. The claim is non-transitive: whether the users are
-  themselves alive is not part of it.
-- **`dead-code`** solves reachability — forward closure from the roots —
-  and reports every exported value outside the closure, dead islands
-  (mutual recursion included) whole.
+- **`dead-code`** reports every value declaration that no root reaches —
+  forward closure from the roots — once, as "unused" or as "used only by
+  unused code" naming one dead user. Dead islands (mutual recursion
+  included) are reported whole.
+- **`unused-export`**, under `(closed-world true)`, reports a live
+  exported value every user of which is in its own unit. It never fires
+  on a declaration `dead-code` reports.
 
-Findings anchor at the declaration — the `.mli` line when the unit has
-one. `litany explain unused-export` and `litany explain dead-code` state
-each rule's exact claim and its recorded conservatisms.
+A unit is its object directory and its compilation unit name, so two
+executables each with a `main.ml` are two units. Candidates are value
+declarations in the unit's own files: module-level bindings (through
+submodules) of the `.ml`, and the `.mli` line for an export, where the
+finding anchors when the unit has one. A functor instance's members,
+values in a functor's body, and generated declarations are never
+reported; constructors, fields, types and modules are out of scope. An
+inclusion check — a module ascription, a functor application, packing a
+first-class module — uses the definitions it requires. `litany explain
+unused-export` and `litany explain dead-code` state each rule's claim.
 
 ### Roots
 
-A root is never a candidate. The roots are:
+The roots are:
 
+- every module-level effect of every unit (`let () = ...`, a bare
+  expression, a functor application), tests included;
 - exports of libraries — every library is public, with or without a
   `public_name`: external consumers exist outside any universe litany can
   enumerate. `(closed-world true)` in the config file removes this
   default; see
   [configuration.md](configuration.md);
-- the top level of executables and tests;
-- declarations carrying an `allow` for `dead-code`, with its reason (what
-  they use stays alive too; see [suppression.md](suppression.md#dead-code)):
+- declarations carrying an `allow` for `dead-code`, with its reason, in
+  the `.ml` or the `.mli` (what they use stays alive too; see
+  [suppression.md](suppression.md#dead-code)):
 
 ```ocaml
 val migrate : (string * int) list -> (string * int) list

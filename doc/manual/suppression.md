@@ -63,8 +63,11 @@ and no rule may take its name.
 
 On a declaration, an `allow` for `dead-code` makes the declaration a root
 of the dead-code collector: it and everything it uses stay alive (an
-output filter could not keep the callees alive). Write it where the
-export is declared — the interface, when the unit has one:
+output filter could not keep the callees alive). Write it on the `.ml`
+binding or on the `.mli` value description; on a module, it roots every
+value inside. It names `dead-code` alone: under `(closed-world true)`, a
+rooted export that no other unit uses is still an `unused-export`
+finding.
 
 ```ocaml
 val migrate : (string * int) list -> (string * int) list
