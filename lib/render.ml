@@ -550,6 +550,11 @@ let add_json_string buf s =
     s;
   Buffer.add_char buf '"'
 
+let json_string s =
+  let buf = Buffer.create (String.length s + 2) in
+  add_json_string buf (utf8_lossy s);
+  Buffer.contents buf
+
 let json ppf rep =
   let buf = Buffer.create 1024 in
   let str s = add_json_string buf (utf8_lossy s) in

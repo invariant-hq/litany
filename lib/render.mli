@@ -148,6 +148,11 @@ val json : Format.formatter -> Engine.Report.t -> unit
     the exact bytes — reversible, no invented escaping. Messages and titles are
     rule-authored prose and are emitted lossily without a twin. *)
 
+val json_string : string -> string
+(** [json_string s] is [s] as a JSON string literal — quoted, escaped, each
+    invalid UTF-8 sequence replaced by U+FFFD — as {!json} writes its prose
+    fields. The catalog's JSON ([litany rules --format json]) uses it. *)
+
 val github : Format.formatter -> Engine.Report.t -> unit
 (** [github ppf rep] formats [rep] as GitHub workflow commands — one
     [::warning file=…,line=…,col=…,endColumn=…,title=<rule>::<message>] line

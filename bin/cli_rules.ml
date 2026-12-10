@@ -11,8 +11,20 @@ open Cmdliner
    the very predicate selection's [default] token resolves through —
    never re-spelled here. *)
 
-let rules () =
-  let catalog = Cli_common.catalog in
+(* One JSON object per rule, one per line, in catalog order. *)
+let json_line r =
+  let str = Litany.Render.json_string in
+  Printf.printf
+    "{\"name\":%s,\"group\":%s,\"stability\":%s,\"fix\":%s,\"options\":[%s],\"on_by_default\":%b,\"summary\":%s}\n"
+    (str (Litany.Rule.name r))
+    (str (Litany.Rule.Group.to_string (Litany.Rule.group r)))
+    (str (Litany.Rule.Stability.to_string (Litany.Rule.stability r)))
+    (str (Cli_common.fix_word r))
+    (String.concat "," (List.map str (Litany.Rule.options r)))
+    (Litany.Rule.on_by_default r)
+    (str (Litany.Rule.summary r))
+
+let table catalog =
   let name_w =
     List.fold_left
       (fun w r -> max w (String.length (Litany.Rule.name r)))
@@ -48,8 +60,25 @@ let rules () =
     "%d rules · %d on by default (stable correctness, suspicious, perf) · %d \
      pedantic (outside all) · %d restriction (cherry-picked; outside all) · \
      %d nursery\n"
-    n on pedantic restriction nursery;
+    n on pedantic restriction nursery
+
+let rules format =
+  (match format with
+  | `Text -> table Cli_common.catalog
+  | `Json -> List.iter json_line Cli_common.catalog);
   Cli_common.exit_ok
+
+let format_arg =
+  let doc =
+    "Output format: $(b,text) (the table and its census line) or $(b,json) \
+     (JSON Lines: one object per rule with its name, group, stability, fix \
+     promise, the option keys it accepts, whether it is on by default, and \
+     its summary)."
+  in
+  Arg.(
+    value
+    & opt (enum [ ("text", `Text); ("json", `Json) ]) `Text
+    & info [ "format" ] ~docv:"FMT" ~doc)
 
 let man =
   [
@@ -60,7 +89,8 @@ let man =
        stability tier (stable or nursery), fix promise (never, sometimes, \
        always), whether the rule is on by default, and its one-line summary. \
        The table derives from the same declarations the engine runs, so it \
-       cannot drift.";
+       cannot drift. $(b,--format json) prints the same catalog as JSON \
+       Lines, with the option keys each rule accepts.";
     `P
       "Group is policy: stable correctness, suspicious, and perf rules are the \
        default set. Nursery rules are off under every group and set until \
@@ -76,4 +106,4 @@ let cmd =
   let info =
     Cmd.info "rules" ~doc:"List the rule catalog." ~man ~exits:Cli_common.exits
   in
-  Cmd.v info Term.(const rules $ const ())
+  Cmd.v info Term.(const rules $ format_arg)
