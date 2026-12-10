@@ -938,116 +938,33 @@ let exports_tests =
           equal (list (pair string string)) (load_rows ()) (load_rows ()));
     ]
 
-(* {1 Outgoing references} *)
+(* {1 Declaration dependencies and identity} *)
 
-let dep_rows u =
-  List.map (fun d -> (Unit.Dep.unit_name d, Unit.Dep.uid d)) (Unit.deps u)
-
-let has_dep u unit_name uid =
-  List.exists
-    (fun d ->
-      String.equal (Unit.Dep.unit_name d) unit_name
-      && Shape.Uid.equal (Unit.Dep.uid d) uid)
-    (Unit.deps u)
+let pair_units u =
+  List.concat_map
+    (fun (_, (src : Shape.Uid.t), (dst : Shape.Uid.t)) ->
+      List.filter_map
+        (function
+          | Shape.Uid.Item { comp_unit; _ } -> Some comp_unit | _ -> None)
+        [ src; dst ])
+    (Unit.declaration_dependencies u)
 
 let deps_tests =
-  group "deps"
+  group "declaration dependencies"
     [
-      test "cross-unit value uses join by declaration uid" (fun () ->
-          (* wit_user calls Wit_mli.shout: the dep row carries the interface
-             uid the resolver walks to — the item-level join key. *)
-          let u = require_load (Entry.v ~source:user_source ~cmt:user_cmt ()) in
-          let r = Unit.resolver u in
-          is_true
-            (has_dep u "Fix_wit__Wit_mli"
-               (resolve_one r "Fix_wit.Wit_mli.shout")));
-      test "a dep row joins the target unit's export row" (fun () ->
-          (* wit_user reads Wit_direct.answer; wit_direct has no mli, so the
-             dep uid is exactly the export row's definition uid. *)
-          let user =
-            require_load (Entry.v ~source:user_source ~cmt:user_cmt ())
-          in
-          let target =
-            require_load (Entry.v ~source:direct_source ~cmt:direct_cmt ())
-          in
-          is_true
-            (has_dep user "Fix_wit__Wit_direct"
-               (Unit.Export.uid (export_row target "answer"))));
-      test "unresolved occurrences contribute unit_refs names" (fun () ->
-          (* Local reduction leaves cross-unit projections unresolved; their
-             head units surface in [unit_refs], never as [deps] rows. *)
-          let u = require_load (Entry.v ~source:user_source ~cmt:user_cmt ()) in
-          is_true ~msg:"the library wrapper heads the projections"
-            (List.mem "Fix_wit" (Unit.unit_refs u));
-          is_true (List.mem "Stdlib" (Unit.unit_refs u));
-          List.iter
-            (fun d ->
-              is_true ~msg:"every dep row pins a declaration"
-                (match Unit.Dep.uid d with
-                | Shape.Uid.Item _ -> true
-                | _ -> false))
-            (Unit.deps u));
-      test "the mli include's foreign interface is a dep" (fun () ->
+      test "the mli include's foreign interface is a pair" (fun () ->
           let u = require_load (Entry.v ~source:incl_source ~cmt:incl_cmt ()) in
+          is_true (List.mem "Fix_wit__Wit_sigs" (pair_units u)));
+      test "the ascription's foreign definition is a pair" (fun () ->
+          let u = require_load (Entry.v ~source:asc_source ~cmt:asc_cmt ()) in
+          let length = use_site (harvest asc_cmt) "Stdlib.List.length" in
           is_true
             (List.exists
-               (fun d ->
-                 String.equal (Unit.Dep.unit_name d) "Fix_wit__Wit_sigs")
-               (Unit.deps u)));
-      test "the ascription's foreign definition is a dep" (fun () ->
+               (fun (_, src, _) -> Shape.Uid.equal src length)
+               (Unit.declaration_dependencies u)));
+      test "a unit's object directory is its artifact's" (fun () ->
           let u = require_load (Entry.v ~source:asc_source ~cmt:asc_cmt ()) in
-          is_true
-            (has_dep u "Stdlib__List"
-               (use_site (harvest asc_cmt) "Stdlib.List.length")));
-      test "same-unit identities never appear" (fun () ->
-          List.iter
-            (fun (source, cmt) ->
-              let u = require_load (Entry.v ~source ~cmt ()) in
-              List.iter
-                (fun d ->
-                  is_false ~msg:"no dep names the unit itself"
-                    (String.equal (Unit.Dep.unit_name d) (Unit.name u)))
-                (Unit.deps u);
-              List.iter
-                (fun cu ->
-                  is_false ~msg:"no unit_ref names the unit itself"
-                    (String.equal cu (Unit.name u)))
-                (Unit.unit_refs u))
-            [ (user_source, user_cmt); (asc_source, asc_cmt) ]);
-      test "rows are deduplicated and sorted" (fun () ->
-          (* wit_asc records Stdlib__List.length twice — as the ascription's
-             declaration-dependency def side and as a use-index key — and
-             once must survive. Strict ascending order implies both. *)
-          let check u =
-            let rec strictly_ascending = function
-              | (n1, u1) :: ((n2, u2) :: _ as rest) ->
-                  let c =
-                    match String.compare n1 n2 with
-                    | 0 -> Shape.Uid.compare u1 u2
-                    | c -> c
-                  in
-                  is_true ~msg:"strictly ascending" (c < 0);
-                  strictly_ascending rest
-              | _ -> ()
-            in
-            strictly_ascending (dep_rows u)
-          in
-          check (require_load (Entry.v ~source:asc_source ~cmt:asc_cmt ()));
-          check (require_load (Entry.v ~source:user_source ~cmt:user_cmt ())));
-      test "repeated queries return the cached rows, loads are deterministic"
-        (fun () ->
-          let load_rows () =
-            let u =
-              require_load (Entry.v ~source:user_source ~cmt:user_cmt ())
-            in
-            is_true ~msg:"same list on the second call"
-              (Unit.deps u == Unit.deps u);
-            is_true ~msg:"same names on the second call"
-              (Unit.unit_refs u == Unit.unit_refs u);
-            List.map (fun d -> Format.asprintf "%a" Unit.Dep.pp d) (Unit.deps u)
-            @ Unit.unit_refs u
-          in
-          equal (list string) (load_rows ()) (load_rows ()));
+          equal string (Filename.dirname asc_cmt) (Unit.object_dir u));
     ]
 
 let pp_tests =

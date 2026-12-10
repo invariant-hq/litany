@@ -85,7 +85,7 @@ The fix writes to the origin, and the rebuild copies it again.
 
 An export of the copied unit anchors in the origin too: the type-level
 locations the export rows read are shifted with the tree. In a closed
-world an unwrapped library's unit that nothing references has unused
+world an unwrapped library's unit that nothing references has dead
 exports, reported at their origin lines.
 
   $ cat > lib/dune <<'EOP'
@@ -96,16 +96,16 @@ exports, reported at their origin lines.
   > (lint
   >  (closed-world true))
   > EOP
-  $ env -u INSIDE_DUNE litany check --select unused-export
+  $ env -u INSIDE_DUNE litany check --select dead-code
   File "src/helper.ml", line 1, characters 4-6:
   1 | let ok = 1
           ^^
-  Warning 0 [unused-export]: ok is exported but never used by another unit in this workspace
+  Warning 0 [dead-code]: ok is unused
     
   File "src/helper.ml", line 2, characters 4-12:
   2 | let is_empty xs = xs = []
           ^^^^^^^^
-  Warning 0 [unused-export]: is_empty is exported but never used by another unit in this workspace
+  Warning 0 [dead-code]: is_empty is unused
   
   1 rule selected · 5 of 5 units judged · 2 findings · 4 facts-only
   [1]

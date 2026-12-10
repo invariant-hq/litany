@@ -345,6 +345,18 @@ val library : t -> string option
 val kind : t -> kind option
 (** [kind u] is the owning stanza's kind, if known. *)
 
+val object_dir : t -> string
+(** [object_dir u] is the directory of [u]'s [.cmt]: with {!name}, [u]'s
+    identity across a workspace, where two units may share a name (two
+    executables each with a [main.ml]). *)
+
+val import_dir : t -> string -> string option
+(** [import_dir u name] is the directory of the interface of the compilation
+    unit [name] that [u]'s load path holds first, as [u]'s admission and
+    resolution read it ({!Naming.Resolver.reads}), or [None] when no lookup
+    of [name] found one. Every unit [u] imports with a CRC is looked up at
+    admission. *)
+
 (** {1:substrates Substrates}
 
     Each substrate is decoded at most once per unit, on first access, and cached
@@ -513,18 +525,6 @@ val uses : t -> Shape.Uid.t -> Location.t list
     occurrence test over one expression, no index. This index answers the
     whole-unit question by UID; [occurs] answers the local one by ident. *)
 
-val implementations : t -> Shape.Uid.t -> Shape.Uid.t list
-(** [implementations u uid] is the definition UIDs of [u]'s implementation that
-    the artifact records as implementing the interface declaration [uid] — the
-    intra-unit definition-to-declaration bridge ([cmt_declaration_dependencies]
-    under the admission filter [Naming.Scope] documents, the same table {!scope}
-    extends matching with). [[]] for units without an [.mli] and for
-    declarations [u] does not implement. The {!uses} index is keyed by the UIDs
-    use sites carry — inside the defining unit those are definition UIDs — so
-    "is this interface-sourced export used in its own unit" is [uses u uid]
-    joined with [implementations u uid] — the project-rule [collect] query. O(1)
-    after load; the bridge is retained from the load-time decode. *)
-
 val module_uses : t -> Ident.t -> Location.t list
 (** [module_uses u m] is the locations, in traversal order, of the references in
     [u]'s implementation that mention the module bound as [m]: every [Path.t]
@@ -568,9 +568,8 @@ module Export : sig
 
   val uid : t -> Shape.Uid.t
   (** [uid x] is the declaration UID of [x] — the identity use sites in other
-      units carry, so the join key against {!Unit.uses} queries and {!Unit.deps}
-      rows. Whose UID it is depends on the unit's source case, stated at
-      {!Unit.exports}. *)
+      units carry, so the join key against {!Unit.uses} queries. Whose UID it
+      is depends on the unit's source case, stated at {!Unit.exports}. *)
 
   val name : t -> string
   (** [name x] is [x]'s dotted path from the unit's top level — ["shout"],
@@ -592,9 +591,9 @@ module Export : sig
       binder, an [external], a type's or an exception's name — in the
       editable source, where a finding about the row anchors. For a derived
       row it is the row's own UID; for an interface-sourced row, the
-      definition the artifact pairs with the interface declaration
-      ({!Unit.implementations}), never a declaration that only shares the
-      name. [None] for module rows, and for a row whose definition no
+      definition the artifact pairs with the interface declaration (its
+      [cmt_declaration_dependencies]), never a declaration that only shares
+      the name. [None] for module rows, and for a row whose definition no
       structure of the implementation declares that its root reaches through
       module bindings, [include]s and ascriptions (an [include] of another
       module, a functor's result). Computed with the rows. *)
@@ -637,61 +636,14 @@ val exports : t -> Export.t list
     interface case — and later calls return the same list. Deterministic:
     signature order, pinned by the unit's own artifact. *)
 
-(** {1:deps Outgoing references} *)
+(** {1:deps Declaration dependencies} *)
 
-(** Cross-unit references. *)
-module Dep : sig
-  type t
-  (** The type for one outgoing cross-unit reference. *)
-
-  val unit_name : t -> string
-  (** [unit_name d] is the referenced compilation unit's name as the artifact
-      records it — ["Stdlib__List"], ["Fix_wit__Wit_sigs"]. *)
-
-  val uid : t -> Shape.Uid.t
-  (** [uid d] is the referenced declaration's UID — the join key against the
-      target unit's {!Export.uid}s. Always a declaration the artifact's tables
-      pin; references resolved only to a unit, never to a declaration, are not
-      rows at all but names in {!Unit.unit_refs}. *)
-
-  val pp : Format.formatter -> t -> unit
-  (** [pp ppf d] formats [d] for debugging. The output is not stable. *)
-end
-
-val deps : t -> Dep.t list
-(** [deps u] is [u]'s outgoing item-level cross-unit references — every foreign
-    {e declaration} [u]'s own artifact records it touching — deduplicated by UID
-    and sorted by unit name, then UID. Three recorded sources, one list:
-
-    - {e Declaration dependencies}: both sides of every recorded pair whose UID
-      belongs to another unit — the foreign interface items an [.mli] [include]
-      declares through, the foreign definition a module ascription binds.
-    - {e The use index}: the value identifiers of the implementation whose
-      declaration UID belongs to another unit — {!uses}' own keys, the
-      item-level rows a dead-code join matches against the target unit's
-      exports.
-    - {e Ident occurrences}: occurrence reductions the compiler resolved to
-      foreign declaration UIDs (an alias chain contributes every step).
-
-    Every row's {!Dep.uid} pins a declaration; references the artifact records
-    only at unit granularity are {!unit_refs}, never rows here. Same-unit,
-    predefined, and locally-minted identities never appear.
-
-    Demand-gated and cached: the first call scans the two tables retained from
-    the load-time decode — released once the rows are built — and builds the
-    {!uses} index if no call has yet; later calls return the cached rows.
-    Deterministic by the sort above, whoever ran the build. *)
-
-val unit_refs : t -> string list
-(** [unit_refs u] is the names of the compilation units [u]'s artifact records
-    it referencing {e without pinning a declaration}, deduplicated and sorted —
-    the unit-level residue of the {!deps} scan. Two sources: a reference the
-    compiler resolved to a unit's own [Compilation_unit] identity, and each unit
-    an {e unresolved} occurrence shape names — the compiler's own reduction is
-    local, so a cross-unit projection like [List.length] stays unresolved in the
-    artifact, naming its head unit ([Stdlib]) and no declaration. These names
-    keep such references honest: a consumer reporting absence over {!deps} joins
-    must treat a unit named here as touched. "Which units does [u] touch" is
-    this list unioned with the {!deps} rows' {!Dep.unit_name}s. Same-unit names
-    never appear; demand-gated and cached with {!deps} (one scan computes both).
-*)
+val declaration_dependencies :
+  t -> (Shape.Uid.Deps.kind * Shape.Uid.t * Shape.Uid.t) list
+(** [declaration_dependencies u] is the artifact's
+    [cmt_declaration_dependencies], as recorded: one [(kind, source, target)]
+    pair per value an inclusion check matched — [u]'s implementation against
+    its own interface (source an implementation item, target an interface
+    item), a module ascription, a functor application, packing a first-class
+    module. Retained from the load-time decode. The compiler's occurrence
+    table is not read: it omits every ghost-located identifier. *)

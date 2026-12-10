@@ -9,11 +9,10 @@ whole session.)
 
   $ unset GITHUB_ACTIONS
 
-An unwrapped library plus an executable root: alpha is used by the
-executable (its spare export is conservatively shielded by that unit-level
-reference), lone is referenced by nobody (its kept export carries an allow
-for dead-code, which makes it a root), and island_top -> island_leaf is the
-dead island no root reaches. Every library is public, its exports roots, so
+An unwrapped library plus an executable root: the executable uses
+alpha's used (and not its spare), lone is referenced by nobody (its kept
+export carries an allow for dead-code, which makes it a root), and
+island_top -> island_leaf is the dead island no root reaches. Every library is public, its exports roots, so
 the workspace says (closed-world true) to make them candidates.
 
   $ mkdir proj && cd proj
@@ -61,35 +60,36 @@ the workspace says (closed-world true) to make them candidates.
   > EOP
 
 The report: dead-code reaches through the island (leaf is used, but only
-by dead visit), unused-export is non-transitive (no finding on leaf), the
-rooted and shielded exports are silent, and findings anchor at the .mli
-line when the unit has one.
+by dead visit, and the finding names it), spare is dead, and kept is
+alive but used by no other unit, which is unused-export's finding;
+the two rules never fire on one declaration, and findings anchor at the
+.mli line when the unit has one.
 
   $ env -u INSIDE_DUNE litany check --select unused-export,dead-code
+  File "alpha.mli", line 2, characters 0-15:
+  2 | val spare : int
+      ^^^^^^^^^^^^^^^
+  Warning 0 [dead-code]: spare is unused
+    
   File "island_leaf.ml", line 1, characters 4-8:
   1 | let leaf () = 2
           ^^^^
-  Warning 0 [dead-code]: leaf is never used in this workspace
+  Warning 0 [dead-code]: leaf is used only by unused code (visit)
     
   File "island_top.ml", line 1, characters 4-9:
   1 | let visit () = Island_leaf.leaf () + 1
           ^^^^^
-  Warning 0 [dead-code]: visit is never used in this workspace
-    
-  File "island_top.ml", line 1, characters 4-9:
-  1 | let visit () = Island_leaf.leaf () + 1
-          ^^^^^
-  Warning 0 [unused-export]: visit is exported but never used by another unit in this workspace
+  Warning 0 [dead-code]: visit is unused
     
   File "lone.mli", line 1, characters 0-15:
   1 | val alone : int
       ^^^^^^^^^^^^^^^
-  Warning 0 [dead-code]: alone is never used in this workspace
+  Warning 0 [dead-code]: alone is unused
     
-  File "lone.mli", line 1, characters 0-15:
-  1 | val alone : int
-      ^^^^^^^^^^^^^^^
-  Warning 0 [unused-export]: alone is exported but never used by another unit in this workspace
+  File "lone.mli", line 2, characters 0-63:
+  2 | val kept : int [@@litany.allow "dead-code: external consumers"]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Warning 0 [unused-export]: kept is exported but never used by another unit in this workspace
   
   2 rules selected · 5 of 5 units judged · 5 findings
   [1]
@@ -176,11 +176,28 @@ rules still run.
   note _build/default/wlib.ml-gen: generated (path ends in .ml-gen) — facts-only
   withheld: nothing — dead-code, unused-export ran over the complete universe
 
-(Zero findings is itself the wrapped-library pin: the executable's
-reference to Wlib is a unit-level row naming the wrapper, and the
-conservative reading shields every unit the wrapper projects into —
-wbeta.lonely included. Unwrapped layouts, as above, keep the shield
-per-unit.)
+(Zero findings: without (closed-world true) every library export is a
+root. In a closed world, the use through the wrapper names walpha's used
+alone.)
+
+  $ cat > litany <<'EOP'
+  > (lint
+  >  (closed-world true))
+  > EOP
+  $ env -u INSIDE_DUNE litany check --select unused-export,dead-code
+  File "walpha.ml", line 2, characters 4-9:
+  2 | let spare = 5
+          ^^^^^
+  Warning 0 [dead-code]: spare is unused
+    
+  File "wbeta.ml", line 1, characters 4-10:
+  1 | let lonely = 3
+          ^^^^^^
+  Warning 0 [dead-code]: lonely is unused
+  
+  2 rules selected · 4 of 4 units judged · 2 findings · 1 facts-only
+  [1]
+  $ rm litany
 
 Duplicate compilation unit names — two executables both named main.ml, an
 ordinary layout — collapse the name-keyed cross-module identity. The engine
@@ -276,14 +293,9 @@ nobody is reported.
   File "lib/glone.ml", line 1, characters 4-10:
   1 | let nobody = 1
           ^^^^^^
-  Warning 0 [dead-code]: nobody is never used in this workspace
-    
-  File "lib/glone.ml", line 1, characters 4-10:
-  1 | let nobody = 1
-          ^^^^^^
-  Warning 0 [unused-export]: nobody is exported but never used by another unit in this workspace
+  Warning 0 [dead-code]: nobody is unused
   
-  2 rules selected · 9 of 9 units judged · 2 findings
+  2 rules selected · 9 of 9 units judged · 1 finding
   withheld: nothing — dead-code, unused-export ran over the complete universe
   [1]
 

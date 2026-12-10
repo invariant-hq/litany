@@ -60,7 +60,8 @@ let status rep =
   | [ (_, Some (Litany.Engine.Report.Collect_failed _)) ] -> "collect-failed"
   | _ -> "unexpected"
 
-let dead name = name ^ " is never used in this workspace"
+let dead name = name ^ " is unused"
+let dead_by name user = Printf.sprintf "%s is used only by unused code (%s)" name user
 
 let metadata =
   group "metadata"
@@ -81,12 +82,13 @@ let findings =
     [
       test "reachability from the roots, islands whole" (fun () ->
           (* Fires: the island top (ping), its transitively-dead uses (pong,
-           alone), the intra-unit recursive cycles (loop, odd, even — the
-           provisional-dead cases, reported whole), and the executable's own
-           dead export. Silent, pinned by absence: entry (used by the root),
-           spare (the conservative unit-level shield — dcx_root references
-           Dcx_used), rooted_keep (an allow for dead-code), live_helper (the
-           executable's own top level runs it). *)
+             alone, each naming its dead user), the intra-unit recursive
+             cycles (loop, odd, even — reported whole), spare (the
+             executable's qualified use of Dcx_used names entry alone), and
+             the executable's own dead export. Silent, pinned by absence:
+             entry (used by the root), rooted_keep (an allow for
+             dead-code), live_helper (the executable's module level runs
+             it). *)
           let rep = Support.project_report [ rule ] (units ()) in
           no_failures rep;
           equal ~msg:"status" string "ran" (status rep);
@@ -94,12 +96,13 @@ let findings =
             (list (quad string string int string))
             [
               ("dead-code", fx "dci_a.mli", 1, dead "ping");
-              ("dead-code", fx "dci_b.mli", 1, dead "pong");
+              ("dead-code", fx "dci_b.mli", 1, dead_by "pong" "ping");
               ("dead-code", fx "dci_self.ml", 3, dead "loop");
-              ("dead-code", fx "dci_self.ml", 5, dead "odd");
-              ("dead-code", fx "dci_self.ml", 6, dead "even");
-              ("dead-code", fx "dcx_lone.mli", 1, dead "alone");
+              ("dead-code", fx "dci_self.ml", 5, dead_by "odd" "even");
+              ("dead-code", fx "dci_self.ml", 6, dead_by "even" "odd");
+              ("dead-code", fx "dcx_lone.mli", 1, dead_by "alone" "ping");
               ("dead-code", fx "dcx_root.ml", 2, dead "dead_helper");
+              ("dead-code", fx "dcx_used.mli", 2, dead "spare");
             ]
             (view rep));
       test "roster order does not matter" (fun () ->
@@ -122,13 +125,12 @@ let findings =
 let contrast =
   group "against unused-export"
     [
-      test "transitivity is the difference" (fun () ->
-          (* One run, both rules: unused-export sees direct use only, so pong
-           and alone (used by the dead island) are its negatives while
-           dead-code reports them, and the executable's dead_helper is
-           dead-code's alone (an executable has no interface surface); the
-           never-referenced library decls (ping, the dci_self cycles) are
-           reported by both. *)
+      test "never on the same declaration" (fun () ->
+          (* One run, both rules: unused-export reports only live exports
+             every user of which is in their own unit — rooted_keep, alive
+             by its allow for dead-code (which names dead-code alone) and
+             used by nobody; every other declaration is dead-code's or
+             used by another unit. *)
           let rep =
             Support.project_report
               [ rule; Litany_rules.Unused_export.v ~closed_world:true ]
@@ -151,16 +153,12 @@ let contrast =
               (fx "dci_self.ml", 6);
               (fx "dcx_lone.mli", 1);
               (fx "dcx_root.ml", 2);
+              (fx "dcx_used.mli", 2);
             ]
             (by_rule "dead-code");
-          equal ~msg:"unused-export set (no pong, no alone, no executable)"
+          equal ~msg:"unused-export set"
             (list (pair string int))
-            [
-              (fx "dci_a.mli", 1);
-              (fx "dci_self.ml", 3);
-              (fx "dci_self.ml", 5);
-              (fx "dci_self.ml", 6);
-            ]
+            [ (fx "dcx_lone.mli", 2) ]
             (by_rule "unused-export"));
     ]
 

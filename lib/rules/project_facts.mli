@@ -3,81 +3,82 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-(** Shared fact shape and per-unit collection for the cross-module rules.
+(** Facts and the solver shared by the cross-module rules.
 
-    [unused-export] and [dead-code] read the same per-unit evidence —
-    [Litany.Unit.exports], [Litany.Unit.deps] with [Litany.Unit.unit_refs], the
-    [uses]/[implementations] internal-use join, and the roster metadata root
-    policy — so one private module owns the fact type and the [collect] phase;
-    each rule's [report] interprets the facts by its own semantics
-    (non-transitive vs. reachability). Support module of [litany_rules], not a
-    rule and not re-exported.
+    [dead-code] and [unused-export] read one graph: a node per value
+    declaration, edges from each declaration (or a unit's module level) to
+    the declarations its definition uses, read from the typed tree. One
+    private module owns the facts, their collection and the reachability
+    both rules interpret. Support module of [litany_rules], not a rule and
+    not re-exported.
 
-    Every payload is plain data — strings, [Shape.Uid.t] (variants of
-    string/int), [Location.t] records — so facts are Marshal-safe as
-    [Litany.Rule.project] requires; the suites round-trip them. *)
+    Every payload is plain data — strings, [Shape.Uid.t], [Location.t] — so
+    facts are Marshal-safe as [Litany.Rule.project] requires. *)
+
+type unit_id = { dir : string; name : string }
+(** A unit's identity: its object directory and its compilation unit name.
+    Two units may share a name (two executables each with a [main.ml]). *)
 
 type decl = {
-  path : string;
-      (** The owning unit's adapter-supplied source path — the solver's owner
-          key. *)
-  unit_name : string;  (** The recorded compilation unit name. *)
-  uid : Shape.Uid.t;  (** The export's declaration UID — the join key. *)
+  uid : Shape.Uid.t;
   name : string;  (** Dotted path from the unit's top level. *)
-  loc : Location.t;
-      (** The declaration's location, [pos_fname] rewritten to an
-          adapter-supplied path when the recorded name matches the unit's
-          interface source or editable source by basename — the finding anchor.
-          A loc whose recorded name matches neither (a preprocessed unit's pp
-          file) is carried as recorded and renders location-only. *)
+  anchor : Location.t option;
+      (** [Some] for a candidate: the location is not ghost and lies in the
+          unit's origin — its [.ml], or its [.mli] for an export row — and
+          is rewritten to the adapter's path. *)
   root : bool;
-      (** Explicit root: a library export (every library is public) under the
-          open-world default, or a declaration carrying an allow for
-          [dead-code]. *)
-  used_internally : bool;
-      (** The unit's own implementation references the declaration ([uses]
-          joined through [implementations] for interface UIDs). *)
+      (** It carries an allow for [dead-code] (in either file, or on a
+          module around it), or it is a library export in the open world. *)
+  exported : bool;  (** It is a library's export. *)
 }
-(** The type for one exported value declaration. Value rows only: type and
-    module exports have no always-on cross-unit use signal (the use index is
-    value-shaped; occurrence recording is build-flag-dependent), so 1.0 keeps
-    them out of the universe rather than guess. *)
+(** The type for one value declaration: a definition of the implementation
+    (module level, through submodules) or an export row of the interface. *)
 
-type t =
-  | Decl of decl  (** One exported value declaration. *)
-  | Unit_node of {
-      path : string;
-      unit_name : string;
-      root : bool;
-          (** The unit's top level runs when its product does: executables and
-              tests. *)
-    }  (** One fact per collected unit — the universe stays complete. *)
-  | Use_item of { user : string; uid : Shape.Uid.t }
-      (** [user] (a unit name) references the foreign declaration [uid] —
-          [deps]' item-level rows. *)
-  | Use_unit of { user : string; target : string }
-      (** [user] references compilation unit [target] without a pinned
-          declaration — [deps]' unit-level rows. [target] may be a wrapper
-          module; consumers match it against unit names and their
-          [target ^ "__"] extensions. *)
+type target = {
+  unit_name : string;
+  dir : string option;
+      (** The directory of the interface the compiler read for
+          [unit_name], when the unit's lookups recorded one. *)
+  uid : Shape.Uid.t;
+}
+(** The type for the declaration a use names. *)
+
+type t = {
+  unit : unit_id;
+  decls : decl list;
+  same : (Shape.Uid.t * Shape.Uid.t) list;
+      (** (interface item, definition) pairs of the unit's own interface
+          check: one declaration. *)
+  uses : (Shape.Uid.t option * target) list;
+      (** (user, used): the user is a declaration of the unit, or [None] for
+          its module level. *)
+}
+(** The type for one unit's facts. *)
 
 val collect : closed_world:bool -> Litany.Unit.t -> t list
-(** [collect ~closed_world u] is [u]'s facts: one {!Unit_node}, a {!Decl} per
-    exported value, and one use fact per [deps] row. [closed_world] drops the
-    public-library-exports-are-roots default (an allow for [dead-code] still
-    roots).
-    Deterministic: exports are signature-ordered, deps sorted, per
-    [Litany.Unit]. *)
+(** [collect ~closed_world u] is [u]'s facts, one record. Uses are the
+    [Texp_ident]s and binding operators of the implementation, generated
+    ones included, each attributed to the module-level declaration whose
+    definition holds it; a binding that names nothing is the module level. An inclusion check other
+    than the unit's against its own interface (an ascription, a functor
+    application, packing a first-class module) is a use of each definition
+    it required, by the declaration that holds the check when the module's
+    signature is in view, else by the module level. Values declared in a
+    functor's body or an application's argument are not declarations: what
+    they use is used by the module level. [closed_world] keeps library
+    exports from being roots. *)
 
-val projects_into : target:string -> string -> bool
-(** [projects_into ~target unit_name] is [true] iff a unit-level reference to
-    [target] can reach [unit_name]'s declarations: the names are equal, or
-    [target] is a wrapper [unit_name] is mangled under ([target ^ "__" ^ ...]).
-*)
+type finding = {
+  anchor : Location.t;
+  name : string;
+  user : string option;
+      (** For a dead declaration, one dead declaration that uses it. *)
+}
 
-val shield_targets : string -> string list
-(** [shield_targets unit_name] is every [target] for which
-    [projects_into ~target unit_name] holds — the name itself plus each of its
-    wrapper prefixes, a handful of strings. The report phases key their
-    unit-reference joins by these so each row answers by table lookup instead of
-    a scan over all units: the joins stay linear in the fact universe. *)
+val solve : t list -> finding list * finding list
+(** [solve facts] is the dead declarations and the unused exports of the
+    universe [facts]. Roots are every unit's module level and every root
+    declaration; a declaration is dead when no root reaches it. An unused
+    export is a live exported declaration every user of which lies in its
+    own unit. Only candidates are reported, once per declaration: at the
+    interface item when it is one, else at the definition. *)

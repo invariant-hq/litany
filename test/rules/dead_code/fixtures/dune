@@ -1,7 +1,7 @@
 ; The dead-code fixture workspace: one private unwrapped library, one
 ; executable root. dci_a -> dci_b and dci_a -> dcx_lone form the dead
 ; island/chain no root reaches; dci_self holds the intra-unit recursive
-; cycles (the provisional-dead cases).
+; cycles, reported whole.
 
 (library
  (name dcx)

@@ -9,8 +9,7 @@
  ; bounded rule-code subtree walks, a sanctioned rule capability; the
  ; facade re-exports it so third-party rule stanzas need only [litany].
  ; [compiler-libs.common]
- ; stays for the two project-rule support modules ([dead_code_solver],
- ; [project_facts]) whose interfaces deliberately speak raw [Shape.Uid.t]
- ; without the facade.
+ ; stays for the project-rule support module [project_facts], whose
+ ; interface deliberately speaks raw [Shape.Uid.t] without the facade.
  (libraries compiler-libs.common litany))
 

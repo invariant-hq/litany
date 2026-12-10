@@ -79,14 +79,13 @@ let metadata =
 let findings =
   group "findings"
     [
-      test "the exact conservative set" (fun () ->
-          (* Fires: the mli-anchored export of a unit nothing references, and
-           the minted ascription identity of another. Silent, each pinned by
-           absence: uexp_api.unused (unit-level shield — uexp_main
-           references Uexp_api), uexp_incl.v / the include's origin (used by
-           uexp_main under the foreign interface identity), kept
-           (an allow for dead-code), and every export of the executable (it has
-           none). *)
+      test "live exports only their own unit uses" (fun () ->
+          (* Fires: unused, used only by its own unit's used; kept, alive
+             by an allow for dead-code (which names dead-code alone) and
+             used by nobody. Silent, each pinned by absence: used (uexp_main
+             uses it), alone and Asc.length (used by nothing: dead-code's),
+             uexp_incl.v (used by uexp_main under the foreign interface
+             identity), and every export of the executable (it has none). *)
           let rep = Support.project_report [ rule ] (units ()) in
           no_failures rep;
           equal ~msg:"status" string "ran" (status rep);
@@ -94,14 +93,14 @@ let findings =
             (list (quad string string int string))
             [
               ( "unused-export",
-                fx "uexp_asc.ml",
+                fx "uexp_api.mli",
                 2,
-                "Asc.length is exported but never used by another unit in this \
+                "unused is exported but never used by another unit in this \
                  workspace" );
               ( "unused-export",
                 fx "uexp_lone.mli",
-                1,
-                "alone is exported but never used by another unit in this \
+                2,
+                "kept is exported but never used by another unit in this \
                  workspace" );
             ]
             (view rep));

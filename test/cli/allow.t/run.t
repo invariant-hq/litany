@@ -147,7 +147,7 @@ the dead-code collector: it, and what it uses, stay alive.
   File "lone.mli", line 2, characters 0-15:
   2 | val alone : int
       ^^^^^^^^^^^^^^^
-  Warning 0 [dead-code]: alone is never used in this workspace
+  Warning 0 [dead-code]: alone is unused
   
   1 rule selected · 2 of 2 units judged · 1 finding
   exit=1
@@ -162,17 +162,17 @@ Without the allow, kept is dead, and so is the value only it uses.
   File "helper.ml", line 1, characters 4-9:
   1 | let value = 41
           ^^^^^
-  Warning 0 [dead-code]: value is never used in this workspace
+  Warning 0 [dead-code]: value is used only by unused code (kept)
     
   File "lone.mli", line 1, characters 0-14:
   1 | val kept : int
       ^^^^^^^^^^^^^^
-  Warning 0 [dead-code]: kept is never used in this workspace
+  Warning 0 [dead-code]: kept is unused
     
   File "lone.mli", line 2, characters 0-15:
   2 | val alone : int
       ^^^^^^^^^^^^^^^
-  Warning 0 [dead-code]: alone is never used in this workspace
+  Warning 0 [dead-code]: alone is unused
   
   1 rule selected · 2 of 2 units judged · 3 findings
   exit=1
@@ -188,12 +188,12 @@ replacement.
   File "helper.ml", line 1, characters 4-9:
   1 | let value = 41
           ^^^^^
-  Warning 0 [dead-code]: value is never used in this workspace
+  Warning 0 [dead-code]: value is used only by unused code (kept)
     
   File "lone.mli", line 1, characters 0-57:
   1 | val kept : int [@@litany.root "read by an external tool"]
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Warning 0 [dead-code]: kept is never used in this workspace
+  Warning 0 [dead-code]: kept is unused
     
   File "lone.mli", line 1, characters 15-57:
   1 | val kept : int [@@litany.root "read by an external tool"]
@@ -203,7 +203,7 @@ replacement.
   File "lone.mli", line 2, characters 0-15:
   2 | val alone : int
       ^^^^^^^^^^^^^^^
-  Warning 0 [dead-code]: alone is never used in this workspace
+  Warning 0 [dead-code]: alone is unused
   
   1 rule selected · 2 of 2 units judged · 4 findings
   exit=1

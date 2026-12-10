@@ -411,23 +411,6 @@ module Export = struct
       x.name Shape.Uid.print x.uid
 end
 
-(* {1 Outgoing references} *)
-
-module Dep = struct
-  type t = { unit_name : string; uid : Shape.Uid.t }
-
-  let unit_name d = d.unit_name
-  let uid d = d.uid
-
-  let compare a b =
-    match String.compare a.unit_name b.unit_name with
-    | 0 -> Shape.Uid.compare a.uid b.uid
-    | c -> c
-
-  let pp ppf d =
-    Format.fprintf ppf "@[<h>%s (%a)@]" d.unit_name Shape.Uid.print d.uid
-end
-
 (* {1 Units} *)
 
 type kind = Roster.kind = Library | Executable | Test
@@ -435,21 +418,6 @@ type kind = Roster.kind = Library | Executable | Test
 (* Demand-gated substrate cache: [Not_loaded] until first access, then the
    answer, including a remembered [None]. *)
 type 'a demand = Not_loaded | Loaded of 'a
-
-(* The two cmt tables [deps] reads, kept exactly as decoded until the first
-   [deps] call computes the rows and releases them. The dependency kinds
-   are never inspected — both kinds' foreign sides are references. *)
-type raw_tables = {
-  decl_deps : (Shape.Uid.Deps.kind * Shape.Uid.t * Shape.Uid.t) list;
-  occurrences : (Longident.t Location.loc * Shape_reduce.result) list;
-}
-
-(* Item rows and unit-level reference names, computed together from the raw
-   tables (ALT-PROJ-05: [deps] carries declaration-pinned rows only; the
-   unit-level residue is [unit_refs]). *)
-type deps_state =
-  | Deps_raw of raw_tables
-  | Deps_done of Dep.t list * string list
 
 (* The generated-unit classification. Generated units (ocamllex, menhir,
    [(rule)] outputs) are not admission failures — they admit normally and
@@ -536,6 +504,7 @@ type t = {
   kind : kind option;
   implementation : Typedtree.structure;
   cmti : string option;
+  object_dir : string;
   compile_dir : string;
   sourcefile : string;
   recorded : string;
@@ -554,15 +523,16 @@ type t = {
   mutable uses : Location.t list Shape.Uid.Tbl.t demand;
   mutable module_uses : Location.t list Ident.Tbl.t demand;
   mutable exports : Export.t list demand;
-  mutable deps : deps_state;
+  declaration_dependencies :
+    (Shape.Uid.Deps.kind * Shape.Uid.t * Shape.Uid.t) list;
 }
 (* Decode-and-drop: of the decoded [cmt_infos] a unit retains only
    [cmt_modname], the [Implementation] typedtree (the substrate itself), the
    filtered intra-unit uid table (a few entries), the [-pp]/[-ppx] bit from
-   [cmt_args], the anchored load path and imports (inside the resolver), and —
-   until the first [deps] call computes and replaces them — the
-   declaration-dependency and occurrence tables. The heavy rest —
-   [cmt_initial_env], [cmt_uid_to_decl] — is unreachable once [load] returns,
+   [cmt_args], the anchored load path and imports (inside the resolver), and
+   the declaration-dependency table. The heavy rest — [cmt_initial_env],
+   [cmt_uid_to_decl], [cmt_ident_occurrences] — is unreachable once [load]
+   returns,
    so RSS stays bounded when the driver streams units. *)
 
 (* An interface-only module — a [.cmti] with no [.cmt] — is not a unit this
@@ -740,6 +710,7 @@ let load ~interfaces ~compile_dir ~vouched entry =
                                   kind = Roster.Entry.kind entry;
                                   implementation;
                                   cmti = Roster.Entry.cmti entry;
+                                  object_dir = Filename.dirname cmt_path;
                                   compile_dir;
                                   sourcefile;
                                   recorded;
@@ -760,13 +731,8 @@ let load ~interfaces ~compile_dir ~vouched entry =
                                   uses = Not_loaded;
                                   module_uses = Not_loaded;
                                   exports = Not_loaded;
-                                  deps =
-                                    Deps_raw
-                                      {
-                                        decl_deps =
-                                          cmt.cmt_declaration_dependencies;
-                                        occurrences = cmt.cmt_ident_occurrences;
-                                      };
+                                  declaration_dependencies =
+                                    cmt.cmt_declaration_dependencies;
                                 }))))))
 
 let rejoin ~compile_dir ~vouched entry ~sourcefile ~recorded =
@@ -798,6 +764,14 @@ let preprocessed u = u.preprocessed
 let library u = u.library
 let compiled_from u = (u.sourcefile, u.recorded)
 let kind u = u.kind
+let object_dir u = u.object_dir
+
+let import_dir u name =
+  List.find_map
+    (fun (r : Naming.Interfaces.read) ->
+      if String.equal r.unit_name name then Option.map Filename.dirname r.file
+      else None)
+    (Naming.Resolver.reads u.resolver)
 let implementation u = u.implementation
 let scope u = u.scope
 let resolver u = u.resolver
@@ -919,7 +893,6 @@ let use_index u =
 let uses u uid =
   Option.value ~default:[] (Shape.Uid.Tbl.find_opt (use_index u) uid)
 
-let implementations u uid = u.intra uid
 
 (* {1 Module-use index}
 
@@ -1223,87 +1196,9 @@ let exports u =
       u.exports <- Loaded v;
       v
 
-(* {1 Outgoing references} *)
+(* {1 Declaration dependencies} *)
 
-(* [foreign_item ~name uid] classifies [uid] against the unit's own name:
-   [`Item unit_name] for a declaration of another unit, [`Unit unit_name]
-   for another unit's own [Compilation_unit] identity (a unit-level
-   reference, no declaration pinned — an [unit_refs] contribution, never a
-   [deps] row), [`Skip] otherwise. The wildcard drops [Internal], [Predef],
-   and 5.5's [Local_opaque_item] (a usage identity minted in the using unit
-   — never a cross-unit reference), keeping the match compilable across the
-   support window. *)
-let foreign_item ~name (uid : Shape.Uid.t) =
-  match uid with
-  | Item { comp_unit; _ } when not (String.equal comp_unit name) ->
-      `Item comp_unit
-  | Compilation_unit cu when not (String.equal cu name) -> `Unit cu
-  | _ -> `Skip
-
-(* Compilation units named by an unreduced shape: every [Comp_unit] head
-   reachable through the structural constructors. The wildcard covers the
-   leaves ([Var], [Leaf], [Error]) and 5.5's [Pack]. *)
-let rec shape_units acc (s : Shape.t) =
-  match s.desc with
-  | Comp_unit cu -> cu :: acc
-  | Abs (_, t) | Alias t | Proj (t, _) -> shape_units acc t
-  | App (f, x) -> shape_units (shape_units acc f) x
-  | Struct items ->
-      Shape.Item.Map.fold (fun _ t acc -> shape_units acc t) items acc
-  | _ -> acc
-
-(* One occurrence reduction: resolved UIDs on the left accumulator (an alias
-   chain contributes every step), units named by unresolved shapes on the
-   right. The wildcard covers [Approximated None] and
-   [Internal_error_missing_uid], and on 5.5 also [Resolved_local_use] (a
-   locally-minted usage identity) and [Missing_uid]. *)
-let rec harvest_reduction ((uids, units) as acc) (r : Shape_reduce.result) =
-  match r with
-  | Resolved uid -> (uid :: uids, units)
-  | Resolved_alias (uid, r) -> harvest_reduction (uid :: uids, units) r
-  | Approximated (Some uid) -> (uid :: uids, units)
-  | Unresolved s -> (uids, shape_units units s)
-  | _ -> acc
-
-let compute_deps u { decl_deps; occurrences } =
-  let name = u.name in
-  let add (items, units) uid =
-    match foreign_item ~name uid with
-    | `Item unit_name -> ({ Dep.unit_name; uid } :: items, units)
-    | `Unit cu -> (items, cu :: units)
-    | `Skip -> (items, units)
-  in
-  let acc =
-    List.fold_left
-      (fun acc (_, def, decl) -> add (add acc def) decl)
-      ([], []) decl_deps
-  in
-  let acc =
-    Shape.Uid.Tbl.fold (fun uid _ acc -> add acc uid) (use_index u) acc
-  in
-  let items, unit_names =
-    List.fold_left
-      (fun acc (_, r) ->
-        let uids, units = harvest_reduction ([], []) r in
-        let acc = List.fold_left add acc uids in
-        List.fold_left
-          (fun (items, names) cu ->
-            if String.equal cu name then (items, names) else (items, cu :: names))
-          acc units)
-      acc occurrences
-  in
-  (List.sort_uniq Dep.compare items, List.sort_uniq String.compare unit_names)
-
-let deps_and_refs u =
-  match u.deps with
-  | Deps_done (items, refs) -> (items, refs)
-  | Deps_raw raw ->
-      let ((items, refs) as v) = compute_deps u raw in
-      u.deps <- Deps_done (items, refs);
-      v
-
-let deps u = fst (deps_and_refs u)
-let unit_refs u = snd (deps_and_refs u)
+let declaration_dependencies u = u.declaration_dependencies
 
 (* {1 Source slicing} *)
 

@@ -1,4 +1,2 @@
 val entry : unit -> int
-val spare : int
-(* item-unused, but the unit is referenced (dcx_root's unit-level row):
-   conservatively provisionally live — pinned silent *)
+val spare : int (* FIRE — dcx_root's qualified use names entry alone *)
