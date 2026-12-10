@@ -36,9 +36,17 @@
   tombstone alias of it instead of an unknown name.
 - A Safe fix now proves that every name it writes (`Option.map`, `&&`,
   `List.take`, …) resolves to the intended stdlib declaration at the fix
-  site, and that it deletes no comment; otherwise the rule ships no fix or
-  an Unsafe one. Four rules wrote `Option.`/`Result.` calls by spelling
-  and changed behaviour under a shadowing module.
+  site, and that it deletes no comment. The engine, not the rule, spells
+  each name: the shortest qualification that resolves there, so under a
+  local `module Option` or an unwrapped library's own `option.ml` the fix
+  writes `Stdlib.Option.map`; a shadowed operator or `[]` withholds the
+  fix. Four rules wrote `Option.`/`Result.` calls by spelling and changed
+  behaviour under a shadowing module.
+- The fix line prints what the fix writes (`fix (safe): xs = []`), not
+  its title, when the fix is one single-line edit. The `json` format adds
+  the fix's `"replacement"` in that case, and a finding's `"hint"` when it
+  has one. The `display` applicability is gone: a fix the engine cannot
+  stand behind is not shown.
 - `suspicious-polymorphic-compare-on-opaque` looks into tuples, and no
   longer reports a comparison with a closed literal (`xs = []`,
   `o = None`).
