@@ -1,0 +1,12 @@
+; A third party's binary, built as doc/manual/adding-rules.md says: a rule
+; written against the SDK alone, and a main that hands the stock catalog
+; plus that rule to litany.cli. The clash binaries claim a stock name and a
+; stock former name. TEST-ONLY — no public_name, never shipped.
+
+(executables
+ (names custom clash_name clash_alias)
+ (libraries litany litany.rules litany.cli))
+
+(cram
+ (applies_to extend)
+ (deps custom.exe clash_name.exe clash_alias.exe))
