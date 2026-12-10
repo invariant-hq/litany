@@ -8,11 +8,10 @@ for runs litany could not make at all.
 The live case behind the wrong-compiler cause, seen on a real store: a
 whole store built by OCaml 5.5 checked by a 5.4 litany must not read as
 quietly green in CI. The fixture equivalent: a store holding only
-artifacts of one foreign generation. The magic here is outside the
-support window on every CI leg, so it renders verbatim; known magics
-render as compiler versions instead ("built by OCaml 5.5; this litany
-reads 5.4" — pinned in test/unit). The version this litany reads varies
-with the toolchain, so it is masked.
+artifacts of one foreign generation. The magic here is not one litany
+knows, so it renders verbatim; known magics render as compiler versions
+instead ("built by OCaml 5.3; this litany reads 5.5" — pinned in
+test/unit). The version this litany reads is masked.
 
   $ unset GITHUB_ACTIONS
   $ mkdir store

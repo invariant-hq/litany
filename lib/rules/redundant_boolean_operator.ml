@@ -34,8 +34,8 @@ let disjunction = Pat.(apply (ident "Stdlib.(||)") (__ ^:: __ ^:: nil))
 
 (* The value of a literally written [true]/[false] at the predefined
    [bool] — [None] otherwise ([Pat.ebool]'s predefined-constructor
-   identity, behind the version seam; rules never destructure
-   [constructor_description] themselves). *)
+   identity; rules never destructure [constructor_description]
+   themselves). *)
 let bool_literal u e = Pat.run Pat.(ebool __) u e Fun.id
 
 (* [neutral] is the operator's neutral element: [true] for [&&], [false]

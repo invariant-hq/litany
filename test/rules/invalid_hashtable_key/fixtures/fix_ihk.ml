@@ -78,6 +78,6 @@ let n6 = Base.Hashtbl.mem 0 f
 let lookup t k = Hashtbl.mem t k
 
 (* Spec positive pinned clean for now: tuple components are not walked
-   until a version-stable tuple seam exists. *)
+   (a recorded false negative). *)
 let tbl_pair : ((int -> int) * int, string) Hashtbl.t = Hashtbl.create 7
 let n7 = Hashtbl.mem tbl_pair (f, 3)

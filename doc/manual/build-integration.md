@@ -309,8 +309,8 @@ is not judged, and the page names both versions; a store whose artifacts
 read as clean in CI:
 
 ```
-$ litany check --cmt-root store-5.5
-Warning 0 [not-judged]: 2 units: built by OCaml 5.5; this litany reads 5.4 [wrong-magic]
+$ litany check --cmt-root store-5.4
+Warning 0 [not-judged]: 2 units: built by OCaml 5.4; this litany reads 5.5 [wrong-magic]
   lib/a.ml, lib/b.ml
   Hint: install litany in the switch that built these artifacts
 

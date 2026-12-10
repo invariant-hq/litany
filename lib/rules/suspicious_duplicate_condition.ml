@@ -48,9 +48,7 @@ let literal_bool u e = Pat.run Pat.(ebool __) u e (fun _ -> ()) <> None
    other application refuses (a call may be effectful, so a repeated
    call is not a repeated condition), as do `!`, field and array reads — mutable state
    another domain could write between the two evaluations. Tuple parts
-   are refused too (the payload's shape churns across supported compiler
-   minors and rule code carries no version seam) — a recorded false
-   negative. *)
+   are refused too — a recorded false negative. *)
 let pure_ops =
   [
     "Stdlib.(&&)";

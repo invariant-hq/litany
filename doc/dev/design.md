@@ -81,8 +81,7 @@ The core consumes units and an optional roster; it spawns nothing and knows
 no build system.
 
 **Witnesses.** *Direct*: the digest the compiler recorded of the file it
-read (`cmt_source_digest`, 16 bytes, no algorithm discriminator — MD5
-before 5.5, BLAKE128 from it; a match under either admits) equals the
+read (`cmt_source_digest`, the 16-byte BLAKE128 digest) equals the
 digest of the source-tree file the user edits.
 `cmt_builddir`/`cmt_sourcefile` are never resolved as filesystem paths;
 `_build` copies are never the anchor, except for generated units whose only
@@ -509,10 +508,9 @@ Processes were chosen over domains by benchmark on a 4,300-cmt corpus
 with the full catalog, and the verdict was availability, not speed: the
 domains prototype crashed on every attempt at two or more workers (7/7
 runs), because the emit contract's corroboration parse runs compiler-libs'
-`Lexer`/`Docstrings`, which keep module-global state in every compiler in
-the support window — concurrent parses interleave that state (the lexer's
-comment-location stack asserts; `Docstrings`' global tables would corrupt
-silently). Concurrent *decode* is empirically clean (~18,000 concurrent
+`Lexer`/`Docstrings`, which keep module-global state — concurrent parses
+interleave that state (the lexer's comment-location stack asserts;
+`Docstrings`' global tables would corrupt silently). Concurrent *decode* is empirically clean (~18,000 concurrent
 cmt and ~17,300 cmi decodes, zero corruption, zero crashes), so the hazard
 is the parser front end, not `Cmt_format.read` — a domains lane would need
 a global parse lock plus a per-minor audit of compiler-libs globals,
@@ -572,9 +570,7 @@ the namespace:
 | `write` | (functions) | Atomic file publication (temp + rename). |
 
 `Litany.Digest0` and `Litany.Dune_describe` are test-reachable internals
-(plain comments, not odoc — no promise); the seven compiler-version seam
-targets are aliased nowhere in the facade, so nothing outside the library
-can name them.
+(plain comments, not odoc — no promise).
 
 `bin/` is the composition root — thin composition only: the five public
 commands (`check`, `rules`, `explain`, `unit`, `units`), one
@@ -646,10 +642,10 @@ section alone, exactly as a third-party rule would be.
 
 ## Compiler-version support
 
-The last three OCaml minors, one branch, one release. The window policy,
-the seam mechanism (version-selected copy modules, chosen over `[%%if]`
-conditional compilation), the seam ledger, and the corpus discipline are
-in [compiler-support.md](compiler-support.md).
+One OCaml minor, 5.5, as the opam bound says. Litany's sources read its
+trees directly, with no module selected by compiler version. How litany
+moves to a new minor, and the corpus discipline, are in
+[compiler-support.md](compiler-support.md).
 
 ## Status (this tree)
 
@@ -695,9 +691,9 @@ Standing decisions that shape the tree; each is stated in full here.
   workflows are never public CLI. Rule tests are ordinary dune tests;
   corpus runs are ordinary driver invocations, their records kept in git
   history with one CHANGES line per rule graduation.
-- **The seam mechanism** is version-selected copy modules under
-  `enabled_if`, not `[%%if]` conditional compilation (`ppx_optcomp` is not
-  in the lock).
+- **One compiler minor.** Litany builds with OCaml 5.5 only and reads
+  only its artifacts; a new minor replaces it in one commit
+  ([compiler-support.md](compiler-support.md)).
 - **`--trust-build`** asserts build currency for Derived witnesses on the
   `--units`, `--cmt-root`, and dune lanes — for CI runs where the build
   demonstrably just ran. Without it: this run built, or inside dune with
@@ -720,9 +716,3 @@ Standing decisions that shape the tree; each is stated in full here.
   thin-bin recipe ([build-integration.md](../manual/build-integration.md),
   A custom binary). The engine-unreachable invariant weakened to namespace
   discipline (see Dependency DAG).
-- **The 5.3 CI leg is an open task.** The committed workflow runs a 5.5.0
-  leg only — the 5.4.1 leg fell to the 5.5 re-lock's raised bound
-  ([compiler-support.md](compiler-support.md)). The 5.3 seams exist
-  in-tree, untested by CI — a standing deviation from the window policy's
-  leg-per-windowed-minor, open until the leg lands or the window moves
-  past 5.3.

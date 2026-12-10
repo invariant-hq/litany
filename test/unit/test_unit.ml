@@ -635,8 +635,7 @@ let uses_cmt = plain_objs ^ "/fix_wit__Wit_uses.cmt"
 
 (* [bound_uid u name] is the declaration uid of the unique variable
    pattern spelled [name] in [u]'s implementation — the join key a
-   pattern rule would hand to [Unit.uses]. [Tpat_var]'s shape is stable
-   across the support window (verified 5.3.0/5.4.1/5.5.0). *)
+   pattern rule would hand to [Unit.uses]. *)
 let bound_uid u var =
   let found = ref None in
   let default = Tast_iterator.default_iterator in

@@ -85,9 +85,7 @@ let rec constant u (e : Typedtree.expression) =
           | Some (_, Some _) | None -> false))
 
 (* An [[@@unboxed]] constructor is its argument: no block. The tag is read
-   by type-directed disambiguation, so neither the field nor the
-   constructor names the description's module home (it moved from [Types]
-   to [Data_types] at 5.4). *)
+   by type-directed disambiguation. *)
 let unboxed_cstr e =
   match e with
   | Typedtree.Texp_construct (_, cd, _) -> (

@@ -41,8 +41,7 @@ functional values raises [Invalid_argument]." Error Prone
 `DiscouragedHashKey`.|}
     ()
 
-(* Tuple components still await a version-stable Ttuple seam — a
-   recorded false negative. *)
+(* Tuple components are not walked — a recorded false negative. *)
 let keyed =
   Pat.(
     apply
