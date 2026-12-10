@@ -109,10 +109,51 @@
 - `suspicious-physical-equality` reports only `==`/`!=` against a value
   the operand builds in place (a tuple, record or constructor with a
   non-constant part, a closure, a `^`), which is always false (`!=`:
-  always true), and moves to `correctness`: it reports as an error. Its
-  other findings were deliberate sentinels, caches and fast paths.
-  `invalid-function-comparison` moves to `correctness` and reports as an
-  error.
+  always true), and moves to `correctness`. Its other findings were
+  deliberate sentinels, caches and fast paths.
+  `invalid-function-comparison` moves to `correctness`.
+- **Breaking: one form for every finding.** Every finding prints
+  `Warning 0 [RULE]: MESSAGE`. The three `correctness` rules
+  (`invalid-function-comparison`, `invalid-nan-comparison`,
+  `suspicious-physical-equality`) printed `Error: MESSAGE [RULE]`, the
+  form whose rule name dune drops; the severity changed no exit code.
+  The JSON `"severity"` is always `"warning"`, `--format github` prints
+  `::warning` for every finding, and `litany explain` no longer names a
+  severity on a rule's policy line. `Litany.Rule.Severity` is gone, and
+  `Engine.Report.iter_findings` no longer passes one. Groups stay.
+- **Breaking: `--format` is `text` unless given.** `GITHUB_ACTIONS` no
+  longer selects the `github` format: the variable also reaches litany
+  inside dune on a CI machine, where the page is dune's to parse. Pass
+  `--format github` for annotations.
+- `litany check PATH…` shows only the findings in the paths given: a
+  file or a directory, relative to the workspace root. The page, the
+  summary's counts, the exit code, the JSON trailer and `--fix` cover the
+  findings in those paths alone; every unit is still judged, and what was
+  not judged is reported and keeps the run unclean wherever it is. A path
+  that names no file or directory is refused (exit 2). An agent checks
+  what it touched this way in a workspace with old findings; a hook is
+  `litany check >&2 || exit 2`.
+- The summary's fixable count is the fixes `--fix` applies. It counted
+  unsafe fixes too, and advised `--fix` for them: an unused allow read
+  ``(1 fixable — run `litany check --fix`)``, and `--fix` applied
+  nothing. Unsafe fixes are now counted in the same parenthesis, as how
+  many more `--fix --unsafe` would apply
+  (``(1 fixable — run `litany check --fix`; 1 more with `litany check --fix --unsafe`)``).
+  The JSON trailer's
+  `"fixable"` counts safe fixes, and `"fixable_unsafe"` is new.
+- `litany rules --format json` prints the catalog as JSON Lines: one
+  object per rule with its `name`, `group`, `stability`, `fix` promise,
+  the `options` keys it accepts, `on_by_default`, and `summary`. The text
+  table is unchanged. `Rule.with_options` takes the option keys
+  (`~keys`), and `Rule.options` reads them.
+- `litany explain NAME` answers for every name the page prints in
+  brackets, not only rules: `not-judged`, each cause of something not
+  judged (`stale`, `stale-import`, `missing-import`, `wrong-magic`,
+  `missing-source`, `missing-artifact`, `unvouched`, `unreadable`,
+  `partial-or-packed`, `modified-during-run`, `build-failed`,
+  `rule-raised`), `withheld`, and `unused-allow` — what it means and what
+  to do. An unknown name is refused as `unknown name` (was
+  `unknown rule`), with a did-you-mean over all of them.
 - **`all` no longer includes `pedantic` rules.** `all`
   is now every stable rule outside `pedantic` and `restriction`; select
   pedantic rules with `pedantic` or by name, and spell the full catalog
