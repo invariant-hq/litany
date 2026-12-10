@@ -1074,9 +1074,52 @@ module Resolver = struct
               (signature_of_mty t ~seen:[] ~descend_functor:false ~ctx:tagged))
     | Papply _ | Pextra_ty _ -> None
 
+  (* The compiler's initial environment ([Typemod.initial_env]) opens
+     [Stdlib], then adds every unit of every other visible directory as a
+     persistent module: a unit named [Option] beside the linted one shadows
+     [Stdlib.Option]. The summary records that shadow ([Env_persistent])
+     only when the unit's interface existed when the linted unit was
+     compiled — and a sibling the unit did not yet depend on may have been
+     compiled after it. A spelling is compiled after every unit it names, so
+     it asks the load path as it is now: [`Unit] when the first interface of
+     that name lies in a directory before [Stdlib]'s, [`Stdlib] when there
+     is none or it is [Stdlib]'s own directory's, [`Unknown] otherwise (a
+     directory after [Stdlib]'s, or no [Stdlib] along the path, where
+     visible and hidden entries cannot be told apart). The lookup is
+     recorded like every other, so a cached verdict rechecks it. *)
+  let initial_shadow t name =
+    match (lookup t.st name).Interfaces.file with
+    | None -> `Stdlib
+    | Some path -> (
+        let dir = Filename.dirname path in
+        let is_std d =
+          Hashtbl.mem (Interfaces.listing t.st.store d) "stdlib.cmi"
+        in
+        let rec go = function
+          | [] -> `Unknown
+          | d :: _ when is_std d -> if String.equal d dir then `Stdlib else `Unknown
+          | d :: _ when String.equal d dir -> `Unit
+          | _ :: rest -> go rest
+        in
+        go t.st.load_path)
+
+  (* The initial open: of the persistent [Stdlib], with no open or module
+     binding older than it. *)
+  let initial_open rest (p : Path.t) =
+    let rec bare s =
+      match (s : Env.summary) with
+      | Env_open _ | Env_module _ -> false
+      | s -> ( match summary_parent s with None -> true | Some r -> bare r)
+    in
+    match p with
+    | Pident id ->
+        Ident.persistent id && String.equal (Ident.name id) "Stdlib" && bare rest
+    | _ -> false
+
   (* The head module of a qualified spelling, as the compiler finds it:
      the newest binding or open providing [name]; past the summary's end,
-     the persistent unit of that name. *)
+     the persistent unit of that name. A spelling consults the load path
+     at the initial open ({!initial_shadow}). *)
   let rec summary_head t s name =
     match (s : Env.summary) with
     | Env_empty -> unit_ctx t name
@@ -1086,13 +1129,22 @@ module Resolver = struct
     | Env_persistent (_, id) when String.equal (Ident.name id) name ->
         unit_ctx t name
     | Env_open (rest, p) -> (
-        match summary_path t rest p with
-        | None -> None
-        | Some tagged -> (
-            match find_module_ctx name tagged with
-            | Some mty ->
-                signature_of_mty t ~seen:[] ~descend_functor:false ~ctx:tagged mty
-            | None -> summary_head t rest name))
+        let shadow =
+          if t.spelled && initial_open rest p then initial_shadow t name
+          else `Stdlib
+        in
+        match shadow with
+        | `Unit -> unit_ctx t name
+        | `Unknown -> None
+        | `Stdlib -> (
+            match summary_path t rest p with
+            | None -> None
+            | Some tagged -> (
+                match find_module_ctx name tagged with
+                | Some mty ->
+                    signature_of_mty t ~seen:[] ~descend_functor:false
+                      ~ctx:tagged mty
+                | None -> summary_head t rest name)))
     | s -> (
         match summary_parent s with
         | None -> None

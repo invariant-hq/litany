@@ -397,7 +397,13 @@ module Scope : sig
       (dune's [-open Lib__] alias module included, so a library's own
       [option.ml] shadows [Stdlib.Option] here exactly as it does for the
       compiler), and a module head found nowhere is the persistent unit of
-      that name. Only [Env.summary] is read: no environment is rebuilt, no
+      that name. One step reads the load path instead of the summary: at the
+      initial [Stdlib] open, a unit of the head's name in a directory before
+      [Stdlib]'s shadows [Stdlib]'s member, as the compiler's initial
+      environment has it — an unwrapped library's sibling [option.ml] — since
+      the summary records that shadow only when the sibling was compiled
+      before the unit, and a fix naming it will be compiled after. Only
+      [Env.summary] is read: no environment is rebuilt, no
       load path or global state is touched, and the signatures consulted are
       the summary's own declarations plus the first cmis along the unit's
       load path — imported or not, since the fix will make the compiler read
