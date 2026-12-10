@@ -53,6 +53,14 @@ val line : t -> int -> Span.t option
 (** [line s n] is the span of line [n] (1-based) excluding its trailing LF, or
     [None] when [n] is not in [[1;lines s]]. *)
 
+val code_lines : t -> first:int -> last:int -> int
+(** [code_lines s ~first ~last] is the number of lines among lines [first] to
+    [last] (1-based, both included, clamped to [[1;lines s]]) that hold a byte
+    neither blank (space, tab, CR, form feed) nor inside a comment. Comments,
+    docstrings included, are those the compiler's lexer finds in [s]'s bytes,
+    lexed once on first use; past a lexer error no comment is known, so every
+    non-blank line from there on counts. *)
+
 val position : t -> int -> Lexing.position option
 (** [position s off] is the fully populated position of byte offset [off] in
     [s]: [pos_fname = path s], [pos_cnum = off], and [pos_lnum]/[pos_bol] from

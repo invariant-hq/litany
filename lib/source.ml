@@ -25,9 +25,75 @@ let line_starts contents =
     starts
   end
 
-type t = { path : string; contents : string; index : int array Lazy.t }
+(* [comment_spans c] is the byte span of each comment of [c] (docstrings
+   included, delimiters included), in order, as the compiler's lexer finds
+   them. A lexer error ends the list: past it no comment is known. The
+   lexer's state is process-global; [Lexer.init] resets it as [Parse] does,
+   and its warnings (a [(*)] opener, a stray [*)]) are silenced — a rule
+   prints nothing. *)
+let comment_spans contents =
+  let lexbuf = Lexing.from_string contents in
+  let spans = ref [] in
+  let add (loc : Location.t) =
+    spans := (loc.loc_start.pos_cnum, loc.loc_end.pos_cnum) :: !spans
+  in
+  Warnings.without_warnings (fun () ->
+      Lexer.init ();
+      let rec go () =
+        match Lexer.token_with_comments lexbuf with
+        | Parser.EOF -> ()
+        | Parser.COMMENT (_, loc) ->
+            add loc;
+            go ()
+        | Parser.DOCSTRING d ->
+            add (Docstrings.docstring_loc d);
+            go ()
+        | _ -> go ()
+        | exception Lexer.Error _ -> ()
+      in
+      go ());
+  List.rev !spans
 
-let v ~path contents = { path; contents; index = lazy (line_starts contents) }
+(* [code_prefix contents n] is the array [p] of length [n + 1] where [p.(k)]
+   is the number of lines among the first [k] that hold a byte neither blank
+   nor inside a comment. *)
+let code_prefix contents n =
+  let code = Array.make (n + 1) false in
+  let len = String.length contents in
+  let line = ref 0 and i = ref 0 and comments = ref (comment_spans contents) in
+  while !i < len do
+    match !comments with
+    | (start, stop) :: rest when !i >= start ->
+        for j = !i to min stop len - 1 do
+          if contents.[j] = '\n' then incr line
+        done;
+        i := max stop (!i + 1);
+        comments := rest
+    | _ ->
+        (match contents.[!i] with
+        | '\n' -> incr line
+        | ' ' | '\t' | '\r' | '\012' -> ()
+        | _ -> code.(!line) <- true);
+        incr i
+  done;
+  let prefix = Array.make (n + 1) 0 in
+  for k = 1 to n do
+    prefix.(k) <- (prefix.(k - 1) + if code.(k - 1) then 1 else 0)
+  done;
+  prefix
+
+type t = {
+  path : string;
+  contents : string;
+  index : int array Lazy.t;
+  code : int array Lazy.t;
+}
+
+let v ~path contents =
+  let index = lazy (line_starts contents) in
+  let code = lazy (code_prefix contents (Array.length (Lazy.force index))) in
+  { path; contents; index; code }
+
 let path s = s.path
 let contents s = s.contents
 let length s = String.length s.contents
@@ -36,6 +102,12 @@ let lines s = Array.length (Lazy.force s.index)
 let slice s sp =
   if Span.stop sp > length s then None
   else Some (String.sub s.contents (Span.start sp) (Span.length sp))
+
+let code_lines s ~first ~last =
+  let prefix = Lazy.force s.code in
+  let n = Array.length prefix - 1 in
+  let first = max first 1 and last = min last n in
+  if first > last then 0 else prefix.(last) - prefix.(first - 1)
 
 (* [line_stop s starts n] is the stop offset of line [n], LF excluded. The
    1-based [n] must be in [[1;Array.length starts]]. *)

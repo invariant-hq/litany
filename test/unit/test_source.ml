@@ -313,7 +313,38 @@ let consistency =
                }));
     ]
 
+let code_lines =
+  let count text = Source.code_lines (src text) ~first:1 ~last:max_int in
+  group "code_lines"
+    [
+      test "blank lines and comment lines are not code" (fun () ->
+          equal int 2 (count "let x =\n\n  (* a\n     b *)\n\t \n  1\n"));
+      test "a line holding code and a comment is code" (fun () ->
+          equal int 2 (count "let x = (* a *)\n(* b *) 1\n"));
+      test "nested comments and docstrings are comments" (fun () ->
+          equal int 1 (count "(* a (* b *)\n c *)\n(** d *)\nlet x = 1\n"));
+      test "a comment opener in a string or character opens nothing" (fun () ->
+          equal int 3 (count "let s = \"(*\"\nlet c = '('\nlet q = {|(*|}\n"));
+      test "a blank line inside a string literal is not code" (fun () ->
+          equal int 2 (count "let s = {|a\n\nb|}\n"));
+      test "the range is inclusive and clamped" (fun () ->
+          let s = src "a\n(* b *)\nc\nd\n" in
+          equal int 1 (Source.code_lines s ~first:2 ~last:3);
+          equal int 3 (Source.code_lines s ~first:0 ~last:99);
+          equal int 0 (Source.code_lines s ~first:3 ~last:2));
+      test "past a lexer error every non-blank line counts" (fun () ->
+          equal int 3 (count "let x = 1\n(* open\n\nstill open\n"));
+    ]
+
 let () =
   run "litany_source"
-    [ accessors; lines_and_line; slicing; positions; locations; consistency ]
+    [
+      accessors;
+      lines_and_line;
+      slicing;
+      positions;
+      locations;
+      consistency;
+      code_lines;
+    ]
   |> exit
