@@ -601,6 +601,18 @@ let scope_tests =
             (Scope.matches sc
                (name "Fix_probe2.Withmli.f")
                (use_site occs "Fix_probe2.Nomli.g")));
+      test "names made before and after the scope match alike" (fun () ->
+          (* The scope's tables are indexed by name id: a name parsed after
+             the scope was made (a configured reference) grows them, and a
+             second parse of the same name answers the same. *)
+          let before = name "Fix_probe2.Withmli.f" in
+          let sc = Scope.v ~resolver:(resolver ()) ~intra:no_intra ~local:[] in
+          let occs = harvest probe3_cmt in
+          let site = use_site occs "Fix_probe2.Withmli.f" in
+          is_true (Scope.matches sc before site);
+          let after = List.init 64 (fun _ -> name "Fix_probe2.Withmli.f") in
+          List.iter (fun n -> is_true (Scope.matches sc n site)) after;
+          is_true (Scope.matches sc before site));
       test "an unresolved name matches nothing" (fun () ->
           let sc = Scope.v ~resolver:(resolver ()) ~intra:no_intra ~local:[] in
           is_false

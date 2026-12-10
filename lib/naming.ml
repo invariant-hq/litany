@@ -10,10 +10,14 @@ module Name = struct
   type leaf = Lident of string | Operator of string
 
   (* [repr] is the canonical rendering, fixed at construction so that
-     [to_string] — the memo key on the match path — allocates nothing. *)
-  type t = { modules : string list; leaf : leaf; repr : string }
+     [to_string] allocates nothing. [id] is the name's rank among the names
+     this process has made, dense from 0 — the index of the scope's
+     per-name tables. A name parsed twice has two ids, whose entries agree. *)
+  type t = { id : int; modules : string list; leaf : leaf; repr : string }
   type error = Malformed of { input : string; at : int; reason : string }
 
+  let made = Atomic.make 0
+  let count () = Atomic.get made
   let is_uident_start c = 'A' <= c && c <= 'Z'
   let is_lident_start c = ('a' <= c && c <= 'z') || c = '_'
 
@@ -46,7 +50,9 @@ module Name = struct
     let finish acc i leaf =
       match acc with
       | [] -> err i "expected at least two components, e.g. Stdlib.length"
-      | _ -> Ok { modules = List.rev acc; leaf; repr = input }
+      | _ ->
+          let id = Atomic.fetch_and_add made 1 in
+          Ok { id; modules = List.rev acc; leaf; repr = input }
     in
     let rec go acc i =
       if i >= len then err i "expected a name component"
@@ -1133,11 +1139,11 @@ module Scope = struct
         (* the linted unit's own signature — [matches_type]'s local-alias
            context, fixed at construction so every node of a unit is
            matched under the same context *)
-    accepted : (string, Shape.Uid.t list) Hashtbl.t;
-        (* per canonical rendering: resolver uids + intra-unit extensions *)
-    accepted_types : (string, Ident.t option * Shape.Uid.t list) Hashtbl.t;
-        (* per canonical rendering: the predefined ident when [Stdlib.x]
-           names a builtin type, plus the type-namespace uids *)
+    mutable accepted : Shape.Uid.t list option array;
+        (* by name id: resolver uids + intra-unit extensions *)
+    mutable accepted_types : (Ident.t option * Shape.Uid.t list) option array;
+        (* by name id: the predefined ident when [Stdlib.x] names a builtin
+           type, plus the type-namespace uids *)
     accepted_modules : (string, string list * Shape.Uid.t list) Hashtbl.t;
         (* per module-path rendering: resolver boundary, uids extended
            with the intra-unit reverse image as [accepted] is *)
@@ -1148,25 +1154,35 @@ module Scope = struct
       resolver;
       intra;
       local;
-      accepted = Hashtbl.create 16;
-      accepted_types = Hashtbl.create 16;
+      accepted = Array.make (Name.count ()) None;
+      accepted_types = Array.make (Name.count ()) None;
       accepted_modules = Hashtbl.create 16;
     }
 
   let read_failures sc = Resolver.read_failures sc.resolver
 
-  let accepted_uids sc n =
-    let key = Name.to_string n in
-    match Hashtbl.find sc.accepted key with
-    | uids -> uids
-    | exception Not_found ->
+  (* [grown a id] is [a], or a copy long enough to hold [id] when a name was
+     made after the scope (a configured reference). *)
+  let grown a id =
+    if id < Array.length a then a
+    else
+      let a' = Array.make (max (id + 1) (2 * Array.length a)) None in
+      Array.blit a 0 a' 0 (Array.length a);
+      a'
+
+  let accepted_uids sc (n : Name.t) =
+    let a = sc.accepted in
+    match if n.id < Array.length a then a.(n.id) else None with
+    | Some uids -> uids
+    | None ->
         let canonical = Resolver.resolve sc.resolver n in
         let uids = canonical @ List.concat_map sc.intra canonical in
-        Hashtbl.add sc.accepted key uids;
+        let a = grown a n.id in
+        a.(n.id) <- Some uids;
+        sc.accepted <- a;
         uids
 
   let matches sc n uid = List.exists (Shape.Uid.equal uid) (accepted_uids sc n)
-  let uids = accepted_uids
 
   (* Both sides in spelling mode: the identifier is not written yet, so the
      interfaces its resolution needs are the ones the compiler will read once
@@ -1202,12 +1218,14 @@ module Scope = struct
     || List.exists (Shape.Uid.equal uid) uids
 
   let accepted_type_ids sc (n : Name.t) =
-    let key = Name.to_string n in
-    match Hashtbl.find sc.accepted_types key with
-    | ids -> ids
-    | exception Not_found ->
+    let a = sc.accepted_types in
+    match if n.id < Array.length a then a.(n.id) else None with
+    | Some ids -> ids
+    | None ->
         let ids = (predef_type_ident n, Resolver.resolve_type sc.resolver n) in
-        Hashtbl.add sc.accepted_types key ids;
+        let a = grown a n.id in
+        a.(n.id) <- Some ids;
+        sc.accepted_types <- a;
         ids
 
   (* The [local] hop rides the scope: the construction-time [local]

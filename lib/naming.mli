@@ -369,13 +369,8 @@ module Scope : sig
   val matches : t -> Name.t -> Shape.Uid.t -> bool
   (** [matches sc n uid] is [true] iff [uid] is one of the resolver's UIDs for
       [n] or of their intra-unit extensions. This is the per-node identity test:
-      after the first call for [n], a UID equality against a 1–2 element set, no
-      IO, no allocation. *)
-
-  val uids : t -> Name.t -> Shape.Uid.t list
-  (** [uids sc n] is the set {!matches} tests against: the resolver's UIDs for
-      [n] and their intra-unit extensions. A caller testing many nodes of one
-      unit against [n] can fetch it once and skip the per-node table lookup. *)
+      after the first call for [n], an array read at the name's id and a UID
+      equality against a 1–2 element set, no IO, no allocation. *)
 
   val resolves :
     t -> Env.t -> modules:string list -> leaf:string -> Name.t -> bool
