@@ -48,35 +48,16 @@ let chain u e =
   in
   go [] e
 
-(* [negated u target] is [true] iff [target] is the operand of a negation
-   somewhere in [u]'s typedtree — the parent context the dispatch
-   callback does not carry, recovered by a [Tast_iterator] walk of the
-   tree the engine dispatches, so physical identity decides. Pruned to
-   expressions whose span encloses [target]'s, and run only at the rare
-   double negations. *)
-let negated u (target : Typedtree.expression) =
-  let found = ref false in
-  let encloses (outer : Location.t) =
-    outer.loc_ghost
-    || outer.loc_start.pos_cnum <= target.exp_loc.loc_start.pos_cnum
-       && target.exp_loc.loc_end.pos_cnum <= outer.loc_end.pos_cnum
-  in
-  let default = Tast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Tast_iterator.expr =
-        (fun sub (ex : Typedtree.expression) ->
-          if (not !found) && encloses ex.exp_loc then begin
-            (match operand u ex with
-            | Some x when x == target -> found := true
-            | Some _ | None -> ());
-            if not !found then default.expr sub ex
-          end);
-    }
-  in
-  iterator.structure iterator (Unit.implementation u);
-  !found
+(* [negated ctx target] is [true] iff [target], the dispatched node, is
+   the operand of a negation: its parent ([Ctx.ancestors]) is one, decided
+   by physical identity. *)
+let negated ctx (target : Typedtree.expression) =
+  match Ctx.ancestors ctx with
+  | Ctx.Node.Expression parent :: _ -> (
+      match operand (Ctx.unit ctx) parent with
+      | Some x -> x == target
+      | None -> false)
+  | _ -> false
 
 (* One finding per stack of negations, at its outermost one; the fix
    keeps the stack's parity. An even stack is its operand; an odd one is
@@ -86,7 +67,7 @@ let rule =
   Rule.expr meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match chain u e with
-  | (_ :: _ :: _ as stack), x when not (negated u e) ->
+  | (_ :: _ :: _ as stack), x when not (negated ctx e) ->
       let kept =
         if List.length stack mod 2 = 0 then x
         else List.nth stack (List.length stack - 1)

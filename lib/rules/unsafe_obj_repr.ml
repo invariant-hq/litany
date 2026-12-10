@@ -84,39 +84,22 @@ let identity =
 
 let measure = Pat.(apply (ident "Stdlib.Obj.reachable_words") (__ ^:: nil))
 
-(* [inert_repr u target] is [true] iff the [Obj.repr] reference [target]
-   is applied directly as one of those operands: a walk of the unit pruned
-   to expressions enclosing [target], decided by physical identity. Runs
-   only at [Obj.repr] references. *)
-let inert_repr u (target : Typedtree.expression) =
+(* [inert_repr ctx target] is [true] iff the [Obj.repr] reference
+   [target], the dispatched node, is applied directly as one of those
+   operands: its parent applies it and its grandparent ([Ctx.ancestors])
+   takes that application as an operand, decided by physical identity. *)
+let inert_repr ctx (target : Typedtree.expression) =
+  let u = Ctx.unit ctx in
   let applies (x : Typedtree.expression) =
     match x.exp_desc with
     | Typedtree.Texp_apply (f, _) -> f == target
     | _ -> false
   in
-  let encloses (l : Location.t) =
-    l.loc_ghost
-    || l.loc_start.pos_cnum <= target.exp_loc.loc_start.pos_cnum
-       && target.exp_loc.loc_end.pos_cnum <= l.loc_end.pos_cnum
-  in
-  let found = ref false in
-  let default = Tast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Tast_iterator.expr =
-        (fun sub x ->
-          if (not !found) && encloses x.exp_loc then
-            if
-              Pat.run identity u x (fun a b -> applies a || applies b)
-              = Some true
-              || Pat.run measure u x applies = Some true
-            then found := true
-            else default.expr sub x);
-    }
-  in
-  iterator.structure iterator (Unit.implementation u);
-  !found
+  match Ctx.ancestors ctx with
+  | Ctx.Node.Expression call :: Ctx.Node.Expression x :: _ when applies call ->
+      Pat.run identity u x (fun a b -> applies a || applies b) = Some true
+      || Pat.run measure u x applies = Some true
+  | _ -> false
 
 (* A path always ends in the declared value's name (a renaming [let] mints
    a new identity), so the last component is a sound, string-cheap
@@ -127,7 +110,7 @@ let rule =
   match e.exp_desc with
   | Typedtree.Texp_ident (p, _, _) when List.mem (Path.last p) members -> (
       match List.find_opt (fun (p, _) -> Pat.run p u e () <> None) table with
-      | Some (_, "repr") when inert_repr u e -> []
+      | Some (_, "repr") when inert_repr ctx e -> []
       | Some (_, n) ->
           [
             Finding.v ~loc:e.exp_loc

@@ -224,18 +224,13 @@ type guard = {
   conj : bool;  (** [&&] rather than [||] *)
 }
 
-(* [guarded u c] is the [&&]/[||] node whose left operand is [c]'s length
-   guard and whose right operand is [c] (or [not c]) — the parent context
-   the callback does not carry, recovered by a walk pruned to spans
-   enclosing [c], run only at a hit. *)
-let guarded u c =
+(* [guarded ctx c] is the [&&]/[||] node whose left operand is [c]'s
+   length guard and whose right operand is [c] (or [not c]) — [c]'s parent,
+   or its grandparent through a [not] ([Ctx.ancestors]), decided by
+   physical identity, read only at a hit. *)
+let guarded ctx c =
+  let u = Ctx.unit ctx in
   let target = c.node in
-  let found = ref None in
-  let encloses (outer : Location.t) =
-    outer.loc_ghost
-    || outer.loc_start.pos_cnum <= target.exp_loc.loc_start.pos_cnum
-       && target.exp_loc.loc_end.pos_cnum <= outer.loc_end.pos_cnum
-  in
   let check (x : Typedtree.expression) =
     let op, conj =
       match Pat.run and_ u x (fun g r -> (g, r)) with
@@ -243,7 +238,7 @@ let guarded u c =
       | None -> (Pat.run or_ u x (fun g r -> (g, r)), false)
     in
     match op with
-    | None -> ()
+    | None -> None
     | Some (g, r) -> (
         let negated =
           if r == target then Some false
@@ -263,26 +258,20 @@ let guarded u c =
               | true, `Gt | false, `Le -> Some false
               | _ -> None
             in
-            Option.iter
-              (fun standard ->
-                found := Some { whole = x; standard; negated; conj })
+            Option.map
+              (fun standard -> { whole = x; standard; negated; conj })
               standard
-        | _ -> ())
+        | _ -> None)
   in
-  let default = Tast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Tast_iterator.expr =
-        (fun sub (x : Typedtree.expression) ->
-          if Option.is_none !found && encloses x.exp_loc then begin
-            check x;
-            if Option.is_none !found then default.expr sub x
-          end);
-    }
-  in
-  iterator.structure iterator (Unit.implementation u);
-  !found
+  match Ctx.ancestors ctx with
+  | Ctx.Node.Expression parent :: rest -> (
+      match check parent with
+      | Some _ as found -> found
+      | None -> (
+          match rest with
+          | Ctx.Node.Expression grandparent :: _ -> check grandparent
+          | _ -> None))
+  | _ -> None
 
 let message = function
   | Prefix -> "String.sub prefix comparison is String.starts_with"
@@ -362,7 +351,7 @@ let rule =
       match cmp u e with
       | None -> []
       | Some c -> (
-          match guarded u c with
+          match guarded ctx c with
           | Some g
             when g.standard
                  && Bool.equal g.conj (Bool.equal c.positive (not g.negated))

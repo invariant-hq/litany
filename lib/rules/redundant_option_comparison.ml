@@ -100,37 +100,17 @@ let rec members u e acc =
       | Some (x, predicate) -> ((e : Typedtree.expression), x, predicate) :: acc
       | None -> acc)
 
-(* [link_operand u target] is [true] iff [target] is a direct operand of
-   a chain link somewhere in [u]'s typedtree — the parent context the
-   dispatch callback does not carry (a segment count would not do; this
-   rule needs the parent itself), recovered by a [Tast_iterator]
-   walk of the same tree the engine dispatches ([Unit.implementation]),
-   so physical identity decides. Pruned to expressions whose span
-   encloses [target]'s — a ghost span cannot prune — and run only at the
-   rare None-comparison and member-carrying-link nodes. *)
-let link_operand u (target : Typedtree.expression) =
-  let found = ref false in
-  let encloses (outer : Location.t) =
-    outer.loc_ghost
-    || outer.loc_start.pos_cnum <= target.exp_loc.loc_start.pos_cnum
-       && target.exp_loc.loc_end.pos_cnum <= outer.loc_end.pos_cnum
-  in
-  let default = Tast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Tast_iterator.expr =
-        (fun sub (ex : Typedtree.expression) ->
-          if (not !found) && encloses ex.exp_loc then begin
-            (match operands u ex with
-            | Some (l, r) when l == target || r == target -> found := true
-            | Some _ | None -> ());
-            if not !found then default.expr sub ex
-          end);
-    }
-  in
-  iterator.structure iterator (Unit.implementation u);
-  !found
+(* [link_operand ctx target] is [true] iff [target], the dispatched node,
+   is a direct operand of a chain link — its parent ([Ctx.ancestors]) is
+   one, decided by physical identity. A segment count would not do: the
+   rule needs the parent itself. *)
+let link_operand ctx (target : Typedtree.expression) =
+  match Ctx.ancestors ctx with
+  | Ctx.Node.Expression parent :: _ -> (
+      match operands (Ctx.unit ctx) parent with
+      | Some (l, r) -> l == target || r == target
+      | None -> false)
+  | _ -> false
 
 (* [rewrite u m x predicate] is the replacement text of the comparison
    [m] — when it is proven: [predicate] is written by spelling, so it
@@ -182,7 +162,7 @@ let rule =
   let u = Ctx.unit ctx in
   match comparison u e with
   | Some (x, predicate) ->
-      if (not (Unit.preprocessed u)) && link_operand u e then
+      if (not (Unit.preprocessed u)) && link_operand ctx e then
         (* A chain member: the maximal link reports the chain. *)
         []
       else [ single u e x predicate ]
@@ -194,7 +174,7 @@ let rule =
         | Some _ -> (
             match List.rev (members u e []) with
             | [] -> []
-            | _ :: _ when link_operand u e ->
+            | _ :: _ when link_operand ctx e ->
                 (* An inner link: the maximal one reports. *)
                 []
             | [ (m, x, predicate) ] -> [ single u m x predicate ]

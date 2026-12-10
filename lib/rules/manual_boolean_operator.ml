@@ -67,50 +67,30 @@ let literal u e = Pat.run Pat.(ebool __) u e Fun.id
    application whose trailing operand is found. *)
 let application = Pat.(apply_opt drop __)
 
-(* [trailing_operand u target] is [true] iff [target] is the last argument
-   of an application somewhere in [u]'s typedtree — the one parent under
-   which an unparenthesized [if] is legal yet not trailing-open to the
-   end of its construct: the right operand of an infix operator
+(* [trailing_operand ctx target] is [true] iff [target], the dispatched
+   node, is the last argument of an application — the one parent under
+   which an unparenthesized [if] is legal yet not trailing-open to the end
+   of its construct: the right operand of an infix operator
    ([a && if c then true else e]), where a bare infix rewrite
-   re-associates. The parent context the dispatch callback does not carry,
-   recovered by a [Tast_iterator] walk of the same tree the engine
-   dispatches ([Unit.implementation]), so physical identity decides.
-   Pruned to expressions whose span encloses [target]'s — a ghost span
-   cannot prune — and run only at the rare fix-emitting nodes. *)
-let trailing_operand u (target : Typedtree.expression) =
-  let found = ref false in
-  let encloses (outer : Location.t) =
-    outer.loc_ghost
-    || outer.loc_start.pos_cnum <= target.exp_loc.loc_start.pos_cnum
-       && target.exp_loc.loc_end.pos_cnum <= outer.loc_end.pos_cnum
-  in
+   re-associates. The parent is the first of [Ctx.ancestors]; physical
+   identity decides. *)
+let trailing_operand ctx (target : Typedtree.expression) =
   let last_is_target args =
     match List.rev args with last :: _ -> last == target | [] -> false
   in
-  let default = Tast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Tast_iterator.expr =
-        (fun sub (ex : Typedtree.expression) ->
-          if (not !found) && encloses ex.exp_loc then begin
-            (match Pat.run application u ex last_is_target with
-            | Some true -> found := true
-            | Some false | None -> ());
-            if not !found then default.expr sub ex
-          end);
-    }
-  in
-  iterator.structure iterator (Unit.implementation u);
-  !found
+  match Ctx.ancestors ctx with
+  | Ctx.Node.Expression parent :: _ ->
+      Pat.run application (Ctx.unit ctx) parent last_is_target = Some true
+  | _ -> false
 
-(* [replacement u e text] is the infix [text] prepared to replace [e]'s
+(* [replacement ctx e text] is the infix [text] prepared to replace [e]'s
    whole location: the author's pair restored when [e] was delimited
    ([Unit.delimited]), a new pair added when [e] is an application's
    trailing operand, and bare otherwise — a [let] body or a standalone
    [if] is not over-wrapped. *)
-let replacement u (e : Typedtree.expression) text =
-  if (not (Unit.parenthesized u e)) && trailing_operand u e then
+let replacement ctx (e : Typedtree.expression) text =
+  let u = Ctx.unit ctx in
+  if (not (Unit.parenthesized u e)) && trailing_operand ctx e then
     "(" ^ text ^ ")"
   else Unit.delimited u e text
 
@@ -176,35 +156,17 @@ let negation u c =
           | None, _ | _, None -> None)
       | None -> Option.map (fun c -> "not " ^ c) (Unit.splice u c))
 
-(* [else_rung u target] is [true] iff [target] is the [else] branch of an
-   enclosing [if] — a rung of an else-if ladder, whose operator rewrite
-   leaves the ladder standing with one rung spelled differently. Same
-   parent-recovery walk as [trailing_operand], run only at the rare
-   would-fire nodes. *)
-let else_rung u (target : Typedtree.expression) =
-  let found = ref false in
-  let encloses (outer : Location.t) =
-    outer.loc_ghost
-    || outer.loc_start.pos_cnum <= target.exp_loc.loc_start.pos_cnum
-       && target.exp_loc.loc_end.pos_cnum <= outer.loc_end.pos_cnum
-  in
-  let default = Tast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Tast_iterator.expr =
-        (fun sub (ex : Typedtree.expression) ->
-          if (not !found) && encloses ex.exp_loc then begin
-            (match ex.exp_desc with
-            | Typedtree.Texp_ifthenelse (_, _, Some els) when els == target ->
-                found := true
-            | _ -> ());
-            if not !found then default.expr sub ex
-          end);
-    }
-  in
-  iterator.structure iterator (Unit.implementation u);
-  !found
+(* [else_rung ctx target] is [true] iff [target], the dispatched node, is
+   the [else] branch of its parent [if] — a rung of an else-if ladder,
+   whose operator rewrite leaves the ladder standing with one rung spelled
+   differently. *)
+let else_rung ctx (target : Typedtree.expression) =
+  match Ctx.ancestors ctx with
+  | Ctx.Node.Expression
+      { exp_desc = Typedtree.Texp_ifthenelse (_, _, Some els); _ }
+    :: _ ->
+      els == target
+  | _ -> false
 
 let rule =
   Rule.expr meta @@ fun ctx e ->
@@ -253,7 +215,7 @@ let rule =
         in
         match found with
         | None -> []
-        | Some (_, _, branch, _, _) when compound u branch || else_rung u e ->
+        | Some (_, _, branch, _, _) when compound u branch || else_rung ctx e ->
             []
         | Some (m, title, branch, negate, op) ->
             let cond = if negate then negation u c else Unit.splice u c in
@@ -262,7 +224,7 @@ let rule =
               | Some c, Some b ->
                   Some
                     (Fix.unsafe_replace e.exp_loc
-                       (replacement u e (c ^ op ^ b))
+                       (replacement ctx e (c ^ op ^ b))
                        ~title)
               | None, _ | _, None -> None
             in
