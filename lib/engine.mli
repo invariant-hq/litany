@@ -447,6 +447,7 @@ val run :
   ?unit_cache:Unit_cache.t ->
   ?capture:(Roster.Entry.t -> string -> unit) ->
   ?progress:(unit -> unit) ->
+  ?first_sets:bool ->
   rules:Rule.t list ->
   catalog:Rule.t list ->
   roster:Roster.t ->
@@ -520,6 +521,12 @@ val run :
     the driver's meter tick and nothing more: the engine neither draws nor reads
     a clock, and a run with [progress] produces a report byte-identical to one
     without.
+
+    [first_sets] (default [true]) lets each expression rule run only at the
+    heads it declares ([Rule.expr ?first]); [false] runs every expression rule
+    at every expression. The report is the same either way unless a rule
+    declares a wrong first set: the switch is that check, which the rule suites
+    run on every fixture and the driver exposes as [LITANY_NO_FIRST_SETS].
 
     [load] joins one entry (typically {!Unit.load} partially applied to the
     run's resolver); the engine calls it exactly once per entry, in an

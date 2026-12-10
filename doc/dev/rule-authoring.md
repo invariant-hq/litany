@@ -144,7 +144,8 @@ editable source, at the implementing declaration the row carries,
 `collect`/`report`; `unused-export` and `dead-code` are its
 consumers). Callbacks are pure: a `Ctx.t` (or a `Source.t`) and the node
 in, `Finding.t list` out. The engine owns traversal; a rule is called at
-every node of its kind and must be cheap on the miss path.
+every node of its kind (an expression rule only at the heads it
+declares, below) and must be cheap on the miss path.
 
 The context is where the node sits: `Ctx.unit` is the unit being judged,
 `Ctx.ancestors` the nodes enclosing this one, nearest first (an
@@ -169,6 +170,19 @@ A canonical name that does not resolve in the linted workspace matches
 nothing — a rule mentioning `Base.Fn.id` must not error in a workspace
 without Base. In the rule's own fixture, a name that does not resolve is a
 hard test failure, so a typo is a failing test, not a silently dead rule.
+
+An expression rule whose every finding comes from patterns run on the
+dispatched node declares their first sets: `Rule.expr ~first:[
+Pat.first p; Pat.first q ] meta f`. `Pat.first p` is the set of
+expression heads (`exp_desc` constructors) `p` can match — an `apply`
+view's is applications, `|||` unions its arms', `__` holds every head —
+and the engine calls `f` only at those heads, so a rule needs no
+hand-written `match e.exp_desc with Texp_apply _ -> … | _ -> []` gate.
+A wrong declaration would silence the rule where it should fire, so the
+rule suites run every fixture with first sets disabled as well and
+require the same report. A rule with a path the patterns do not cover
+(`quadratic-list-append` reads `Texp_setfield` by hand) declares
+nothing and runs at every expression.
 
 ### The fix
 

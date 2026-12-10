@@ -344,32 +344,29 @@ let last_use u (replaced : Typedtree.expression) c =
   | _ -> false
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first comparison ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
-  match e.exp_desc with
-  | Typedtree.Texp_apply _ -> (
-      match cmp u e with
-      | None -> []
-      | Some c -> (
-          match guarded ctx c with
-          | Some g
-            when g.standard
-                 && Bool.equal g.conj (Bool.equal c.positive (not g.negated))
-                 && not (last_use u g.whole c) ->
-              (* The guard is [starts_with]'s own domain: the pair goes. *)
-              let positive = Bool.equal c.positive (not g.negated) in
-              let fix = fix u ~safe:true g.whole c ~positive in
-              [ Finding.v ?fix ~loc:g.whole.exp_loc (message c.kind) ]
-          | Some _ ->
-              (* A guard proves [String.sub] cannot raise: the comparison
+  match cmp u e with
+  | None -> []
+  | Some c -> (
+      match guarded ctx c with
+      | Some g
+        when g.standard
+             && Bool.equal g.conj (Bool.equal c.positive (not g.negated))
+             && not (last_use u g.whole c) ->
+          (* The guard is [starts_with]'s own domain: the pair goes. *)
+          let positive = Bool.equal c.positive (not g.negated) in
+          let fix = fix u ~safe:true g.whole c ~positive in
+          [ Finding.v ?fix ~loc:g.whole.exp_loc (message c.kind) ]
+      | Some _ ->
+          (* A guard proves [String.sub] cannot raise: the comparison
                  alone is replaced, the guard kept (and with it any
                  let-bound length the pair would have orphaned). *)
-              let fix = fix u ~safe:true e c ~positive:c.positive in
-              [ Finding.v ?fix ~loc:e.exp_loc (message c.kind) ]
-          | None ->
-              let fix =
-                if last_use u e c then None
-                else fix u ~safe:false e c ~positive:c.positive
-              in
-              [ Finding.v ?fix ~loc:e.exp_loc (message c.kind) ]))
-  | _ -> []
+          let fix = fix u ~safe:true e c ~positive:c.positive in
+          [ Finding.v ?fix ~loc:e.exp_loc (message c.kind) ]
+      | None ->
+          let fix =
+            if last_use u e c then None
+            else fix u ~safe:false e c ~positive:c.positive
+          in
+          [ Finding.v ?fix ~loc:e.exp_loc (message c.kind) ])

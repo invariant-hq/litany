@@ -94,7 +94,16 @@ let rec all_tails p (e : Typedtree.expression) =
 let is_enone u e = Pat.run Pat.enone u e () <> None
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr
+    ~first:
+      [
+        Pat.first match_some_first;
+        Pat.first match_none_first;
+        Pat.first fun_some_first;
+        Pat.first fun_none_first;
+      ]
+    meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
   (* [some_rhs] a [Some _] construction is the map/roundtrip partition:
      `Some (g y)` belongs to manual-option-map, exactly `Some y` to the

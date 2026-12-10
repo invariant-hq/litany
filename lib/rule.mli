@@ -190,9 +190,20 @@ val meta :
 type t
 (** The type for rules. *)
 
-val expr : meta -> (Ctx.t -> Typedtree.expression -> Finding.t list) -> t
-(** [expr m f] is the rule [m] whose [f] is dispatched at every expression of
-    each unit's typedtree, in one engine-owned traversal. *)
+val expr :
+  ?first:Pat.first list ->
+  meta ->
+  (Ctx.t -> Typedtree.expression -> Finding.t list) ->
+  t
+(** [expr ?first m f] is the rule [m] whose [f] is dispatched at every
+    expression of each unit's typedtree, in one engine-owned traversal.
+
+    [first], when given, declares that [f] finds nothing at an expression
+    outside the union of the listed first sets ({!Pat.first}) — every finding
+    comes through those patterns, run on the node itself — and the engine skips
+    [f] there. A wrong declaration silences the rule at the heads it leaves out;
+    the rule suites run every fixture with first sets disabled too
+    ([Engine.run ~first_sets]) and require the same report. *)
 
 val pattern : meta -> (Ctx.t -> Typedtree.pattern -> Finding.t list) -> t
 (** [pattern m f] is the rule [m] dispatched at every value pattern of the
@@ -550,7 +561,7 @@ val configure : t -> Sexp.t list -> (t, Options.error) result
     channel whose contract guarantees the same binary image (the cache's
     binary-digest key, a forked worker). *)
 type callback =
-  | Expr of (Ctx.t -> Typedtree.expression -> Finding.t list)
+  | Expr of Pat.first * (Ctx.t -> Typedtree.expression -> Finding.t list)
   | Pattern of (Ctx.t -> Typedtree.pattern -> Finding.t list)
   | Binding of (Ctx.t -> Typedtree.value_binding -> Finding.t list)
   | Type_decl of (Ctx.t -> Typedtree.type_declaration list -> Finding.t list)

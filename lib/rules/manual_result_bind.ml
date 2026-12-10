@@ -187,10 +187,18 @@ let self_definition ctx (e : Typedtree.expression) =
   body e (Ctx.ancestors ctx)
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr
+    ~first:
+      [
+        Pat.first ok_first;
+        Pat.first error_first;
+        Pat.first fn_ok_first;
+        Pat.first fn_error_first;
+      ]
+    meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
-  (* Constructor-head gate: only the two host forms can match — the
-     walk visits every node, so the miss path must stay cheap. *)
+  (* The head picks the host form's patterns. *)
   match e.exp_desc with
   | Typedtree.Texp_match _ -> (
       let hit =

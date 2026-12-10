@@ -41,6 +41,16 @@ let exit_of stop ~bug report =
 (* The [_build]-component path test behind the build-scoped fix refusal:
    [--fix] must never write into a build tree, whoever produced it. The
    policy stays at its call site; only the predicate lives here. *)
+(* The first-set check ([Engine.run ~first_sets]): [LITANY_NO_FIRST_SETS]
+   set to a non-empty value runs every expression rule at every expression.
+   A debugging switch, not configuration: the report must not change, and a
+   run that changes it has found a rule declaring a wrong first set. Pair it
+   with [--no-cache]: a cached unit replays whatever it computed. *)
+let first_sets () =
+  match Sys.getenv_opt "LITANY_NO_FIRST_SETS" with
+  | None | Some "" -> true
+  | Some _ -> false
+
 let under_build path =
   List.exists (String.equal "_build") (String.split_on_char '/' path)
 
@@ -404,7 +414,7 @@ module Parallel = struct
     in
     let captured : (Roster.Entry.t, string) Hashtbl.t = Hashtbl.create 64 in
     let report =
-      Engine.run ?unit_cache ~progress
+      Engine.run ?unit_cache ~progress ~first_sets:(first_sets ())
         ~capture:(fun entry bytes -> Hashtbl.replace captured entry bytes)
         ~rules ~catalog ~roster ~load ()
     in
@@ -693,7 +703,8 @@ module Parallel = struct
               Unit.Skip.Unreadable "worker result missing")
       in
       let report =
-        Engine.run ?keep ~unit_cache ~rules ~catalog ~roster ~load ()
+        Engine.run ?keep ~unit_cache ~first_sets:(first_sets ()) ~rules ~catalog
+          ~roster ~load ()
       in
       Some (report, snapshots)
     end
@@ -1066,7 +1077,7 @@ let run_engine ~progress ~label ~jobs ~cache roster ~build_current ~rules
         | Error _ as e -> e
       in
       let report =
-        Engine.run ?keep ?unit_cache
+        Engine.run ?keep ?unit_cache ~first_sets:(first_sets ())
           ~progress:(fun () -> Progress.tick progress)
           ~rules ~catalog ~roster ~load ()
       in

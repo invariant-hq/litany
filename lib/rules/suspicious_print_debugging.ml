@@ -63,7 +63,7 @@ let printers =
       ])
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first printers ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match Unit.kind u with
   | Some Unit.Library -> (

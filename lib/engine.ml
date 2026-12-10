@@ -513,11 +513,19 @@ let breaks_promise rule finding =
 
    The selected rules, partitioned once per run by the node kind their
    constructor subscribed them to — dispatch then pays O(rules subscribed to
-   that kind) per node. Source callbacks are wrapped to take the context so
-   every kind dispatches through the one [dispatch_all]. *)
+   that kind) per node. Expression rules are further partitioned by head
+   (their first sets, [Rule.expr ?first]), so an expression pays only for
+   the rules that declared its head. Source callbacks are wrapped to take
+   the context so every kind dispatches through the one [dispatch_all]. *)
 
 type kinds = {
   exprs : (Rule.t * (Ctx.t -> Typedtree.expression -> Finding.t list)) list;
+      (** Every expression rule, in [rules] order. *)
+  by_head :
+    (Rule.t * (Ctx.t -> Typedtree.expression -> Finding.t list)) list array;
+      (** [by_head.(First.index e)] is the expression rules dispatched at [e],
+          in [rules] order: all of them when first sets are disabled
+          ([run ~first_sets:false]). *)
   patterns : (Rule.t * (Ctx.t -> Typedtree.pattern -> Finding.t list)) list;
   bindings :
     (Rule.t * (Ctx.t -> Typedtree.value_binding -> Finding.t list)) list;
@@ -545,11 +553,17 @@ type kinds = {
 (* [List.fold_right] keeps each field in [rules] order without a reversal
    pass; the match is exhaustive so a new rule kind fails to compile here
    instead of silently not dispatching. *)
-let index_kinds rules =
+let index_kinds ~first_sets rules =
+  let by_head = Array.make First.count [] in
   List.fold_right
     (fun r k ->
       match Rule.callback r with
-      | Rule.Expr f -> { k with exprs = (r, f) :: k.exprs }
+      | Rule.Expr (first, f) ->
+          for i = 0 to First.count - 1 do
+            if (not first_sets) || First.mem i first then
+              by_head.(i) <- (r, f) :: by_head.(i)
+          done;
+          { k with exprs = (r, f) :: k.exprs }
       | Rule.Pattern f -> { k with patterns = (r, f) :: k.patterns }
       | Rule.Binding f -> { k with bindings = (r, f) :: k.bindings }
       | Rule.Type_decl f -> { k with type_decls = (r, f) :: k.type_decls }
@@ -580,6 +594,7 @@ let index_kinds rules =
     rules
     {
       exprs = [];
+      by_head;
       patterns = [];
       bindings = [];
       type_decls = [];
@@ -889,7 +904,7 @@ let analyze ~kinds ~suppress u =
         default with
         Tast_iterator.expr =
           (fun sub e ->
-            dispatch_all ~lane:Typed kinds.exprs e;
+            dispatch_all ~lane:Typed kinds.by_head.(First.index e) e;
             (if kinds.let_groups <> [] then
                match e.exp_desc with
                | Typedtree.Texp_let (rf, vbs, _) ->
@@ -1484,7 +1499,8 @@ let asked ?keep rules =
   | None -> fun _ -> true
   | Some keep -> fun path -> List.exists (fun rule -> keep ~path ~rule) names
 
-let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
+let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
+    ~catalog ~roster ~load () =
   (match duplicate_name rules with
   | Some n -> invalid_arg ("Engine.run: duplicate rule name " ^ n)
   | None -> ());
@@ -1508,7 +1524,7 @@ let run ?keep ?unit_cache ?capture ?progress ~rules ~catalog ~roster ~load () =
   let keep =
     match keep with Some f -> f | None -> fun ~path:_ ~rule:_ -> true
   in
-  let kinds = index_kinds rules in
+  let kinds = index_kinds ~first_sets rules in
   let suppress = suppress_ctx ~catalog ~rules in
   (* The one severity channel: render-time severity derives from the
      emitting rule's group, nothing per-finding. Names are unique in

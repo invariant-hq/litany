@@ -131,6 +131,8 @@ let compared u e =
       | Some key when not (closed key) -> [ key ]
       | Some _ | None -> [])
 
+let first = [ Pat.first comparison; Pat.first membership ]
+
 let find u e head =
   List.find_map
     (fun (operand : Typedtree.expression) -> walk u head operand.exp_type)

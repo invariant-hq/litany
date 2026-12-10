@@ -169,7 +169,7 @@ let else_rung ctx (target : Typedtree.expression) =
   | _ -> false
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first with_else ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match Pat.run with_else u e (fun c t els -> (c, t, els)) with
   | None -> []

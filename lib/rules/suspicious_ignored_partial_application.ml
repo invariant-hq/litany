@@ -68,7 +68,7 @@ let compiler_territory (arg : Typedtree.expression) =
   | _ -> false
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first ignored ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match
     Pat.run ignored u e (fun arg ->

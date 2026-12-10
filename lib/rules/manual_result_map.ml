@@ -166,7 +166,16 @@ let findings u ~loc ~matched ~ok_pat ~x ~e_ok ~err_pat ~er ~e_err =
   | false, false -> []
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr
+    ~first:
+      [
+        Pat.first ok_first;
+        Pat.first error_first;
+        Pat.first fn_ok_first;
+        Pat.first fn_error_first;
+      ]
+    meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
   let match_hit =
     match

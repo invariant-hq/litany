@@ -61,7 +61,7 @@ let global =
       [ "Stdlib.Format.str_formatter"; "Stdlib.Format.flush_str_formatter" ])
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first global ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   if Unit.kind u <> Some Unit.Library then []
   else

@@ -268,21 +268,18 @@ let dynarray_cell u subjects e =
   | Some false | None -> None
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first Pat.(apply drop drop) ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   let found =
-    match e.exp_desc with
-    | Typedtree.Texp_apply _ -> (
-        match iteration hashtbl_iters u e with
+    match iteration hashtbl_iters u e with
+    | Some (callback, subjects) ->
+        let key = Pat.run key_param u callback Fun.id in
+        worst u ~classify:(hashtbl_cell u ~key subjects) callback
+    | None -> (
+        match iteration dynarray_iters u e with
         | Some (callback, subjects) ->
-            let key = Pat.run key_param u callback Fun.id in
-            worst u ~classify:(hashtbl_cell u ~key subjects) callback
-        | None -> (
-            match iteration dynarray_iters u e with
-            | Some (callback, subjects) ->
-                worst u ~classify:(dynarray_cell u subjects) callback
-            | None -> None))
-    | _ -> None
+            worst u ~classify:(dynarray_cell u subjects) callback
+        | None -> None)
   in
   match found with
   | Some c -> [ Finding.v ~loc:e.exp_loc (message c) ]

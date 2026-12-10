@@ -52,7 +52,7 @@ let comparison =
     ||| apply operators (drop ^:: nan_literal ^:: nil))
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first comparison ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match Pat.run comparison u e () with
   | None -> []

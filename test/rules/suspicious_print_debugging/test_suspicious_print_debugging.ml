@@ -24,13 +24,14 @@ let report ?(source = source) ?(cmt = cmt) ?preprocessed_source ?kind
       ?preprocessed_source ?kind ()
   in
   let compile_dir = Rules_test_support.compile_dir cmt in
-  Litany.Engine.run ~rules:[ rule ] ~catalog:[ rule ]
-    ~roster:(Litany.Roster.v ~compile_dir [ entry ])
-    ~load:
-      (Litany.Unit.load
-         ~interfaces:(Litany.Naming.Interfaces.v ())
-         ~compile_dir ~build_current:true)
-    ()
+  Rules_test_support.both_ways (fun ~first_sets ->
+      Litany.Engine.run ~first_sets ~rules:[ rule ] ~catalog:[ rule ]
+        ~roster:(Litany.Roster.v ~compile_dir [ entry ])
+        ~load:
+          (Litany.Unit.load
+             ~interfaces:(Litany.Naming.Interfaces.v ())
+             ~compile_dir ~build_current:true)
+        ())
 
 let check_clean rep =
   equal ~msg:"rule failures" (list string) []

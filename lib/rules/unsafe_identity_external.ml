@@ -105,7 +105,7 @@ let spelled u uid =
   List.filter (fun (l : Location.t) -> not l.loc_ghost) (Unit.uses u uid)
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first Pat.var ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match e.exp_desc with
   | Typedtree.Texp_ident (path, _, vd) -> (

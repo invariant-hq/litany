@@ -118,7 +118,16 @@ let report u (m : Typedtree.expression) (c, t, f) =
    [arms_continue] re-check keeps the two doors disjoint); the function
    form fires on its arm shape alone. *)
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr
+    ~first:
+      [
+        Pat.first match_true_first;
+        Pat.first match_false_first;
+        Pat.first else_arm;
+        Pat.first function_form;
+      ]
+    meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match bool_match u e with
   | Some hit when arms_continue hit -> report u e hit

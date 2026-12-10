@@ -67,13 +67,8 @@ let shape =
     ||| apply ops (drop ^:: wall_read ^:: nil))
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first shape ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
-  (* Constructor-head gate: only applications can match — the walk
-     visits every node, so the miss path must stay cheap. *)
-  match e.exp_desc with
-  | Typedtree.Texp_apply _ -> (
-      match Pat.run shape u e () with
-      | Some () -> [ Finding.v ~loc:e.exp_loc message ]
-      | None -> [])
-  | _ -> []
+  match Pat.run shape u e () with
+  | Some () -> [ Finding.v ~loc:e.exp_loc message ]
+  | None -> []

@@ -115,7 +115,10 @@ let check forbids ctx (e : Typedtree.expression) =
    error, never a defaulted message. The reconfigured rule re-attaches
    the schema, so configuring twice works. *)
 let rec with_forbids forbids =
-  Rule.with_options schema (Rule.expr meta (check forbids))
+  Rule.with_options schema
+    (Rule.expr
+       ~first:(List.map (fun f -> Pat.first f.pat) forbids)
+       meta (check forbids))
 
 and schema payload =
   let err at fmt =

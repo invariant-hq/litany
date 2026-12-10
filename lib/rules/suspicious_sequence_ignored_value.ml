@@ -77,7 +77,8 @@ let tvar_head (e : Typedtree.expression) =
   match Types.get_desc e.exp_type with Types.Tvar _ -> true | _ -> false
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first (Pat.seq_ Pat.drop Pat.drop) ] meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match e.exp_desc with
   | Typedtree.Texp_sequence (e1, _) -> (

@@ -98,7 +98,7 @@ let write_only u id body =
   !writes > 0 && !reads = 0
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first (Pat.let_body Pat.drop) ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match e.exp_desc with
   | Typedtree.Texp_let (Asttypes.Nonrecursive, vbs, body) ->

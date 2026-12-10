@@ -49,13 +49,14 @@ let () =
           in
           let compile_dir = Support.compile_dir cmt in
           let rep =
-            Litany.Engine.run ~rules:[ rule ] ~catalog:[ rule ]
-              ~roster:(Litany.Roster.v ~compile_dir [ entry ])
-              ~load:
-                (Litany.Unit.load
-                   ~interfaces:(Litany.Naming.Interfaces.v ())
-                   ~compile_dir ~build_current:true)
-              ()
+            Support.both_ways (fun ~first_sets ->
+                Litany.Engine.run ~first_sets ~rules:[ rule ] ~catalog:[ rule ]
+                  ~roster:(Litany.Roster.v ~compile_dir [ entry ])
+                  ~load:
+                    (Litany.Unit.load
+                       ~interfaces:(Litany.Naming.Interfaces.v ())
+                       ~compile_dir ~build_current:true)
+                  ())
           in
           check_clean rep;
           equal ~msg:"finding lines vs (* FIRE *) markers" (list int)

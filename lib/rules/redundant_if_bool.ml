@@ -42,7 +42,7 @@ let with_else = Pat.(if_ __ __ (some __))
 let literal u e = Pat.run Pat.(ebool __) u e Fun.id
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first with_else ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match Pat.run with_else u e (fun c t els -> (c, t, els)) with
   | None -> []

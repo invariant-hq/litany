@@ -101,7 +101,7 @@ let message a f =
     a m f
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:Polymorphic_compare.first meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match Polymorphic_compare.find u e (head u) with
   | Some (a, f) -> [ Finding.v ~loc:e.exp_loc (message a f) ]

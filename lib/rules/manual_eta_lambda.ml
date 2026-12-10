@@ -203,7 +203,7 @@ let binding_context ctx (target : Typedtree.expression) =
   (bound, outward [] ancestors)
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first forwarding ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match
     Pat.run forwarding u e (fun ps body callee path args ->

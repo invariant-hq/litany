@@ -293,8 +293,11 @@ constructor.
 One traversal per substrate — one `Tast_iterator` walk of the typedtree,
 one walk of the engine's own pre-PPX parse for parsed/attribute rules, one
 pass over lines for text rules — with kind-indexed dispatch (per-node cost
-is O(rules subscribed to that kind)) and demand-gated substrates (no source
-re-parse when no parsed rule is selected).
+is O(rules subscribed to that kind); an expression pays only for the rules
+whose declared first sets hold its head, `Rule.expr ~first`) and
+demand-gated substrates (no source re-parse when no parsed rule is
+selected). `LITANY_NO_FIRST_SETS=1` (with `--no-cache`) runs every
+expression rule everywhere; the report must not change.
 
 The emit contract (Law 3) is four gates: the location is non-ghost, inside
 the unit's editable source, offset-consistent (locations skewed by `#` line

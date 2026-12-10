@@ -48,7 +48,7 @@ with {!Domain.at_exit} are called followed by those registered with
 let exit_ident = Pat.(ident "Stdlib.exit")
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first exit_ident ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match Unit.kind u with
   | Some Unit.Library -> (

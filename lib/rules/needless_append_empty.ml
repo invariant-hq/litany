@@ -51,7 +51,16 @@ let unsafe_string_title =
   "drop the concatenation — removes a string copy (physical identity changes)"
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr
+    ~first:
+      [
+        Pat.first list_left;
+        Pat.first list_right;
+        Pat.first string_left;
+        Pat.first string_right;
+      ]
+    meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
   (* Every fix keeps only the other operand's slice: a comment around the
      operator withholds it. *)

@@ -195,40 +195,42 @@ let of_cases u cases =
     cases
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr
+    ~first:
+      [
+        Pat.first if_then;
+        Pat.first conj;
+        Pat.first match_cases;
+        Pat.first function_cases;
+      ]
+    meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
-  match e.exp_desc with
-  | Typedtree.Texp_ident _ | Typedtree.Texp_constant _
-  | Typedtree.Texp_construct _ | Typedtree.Texp_let _
-  | Typedtree.Texp_sequence _ | Typedtree.Texp_field _ | Typedtree.Texp_tuple _
-    ->
-      []
-  | _ -> (
-      match Pat.run if_then u e (fun c yes -> (c, yes)) with
-      | Some (cond, yes) -> (
-          match guarded u (conjuncts u cond) yes with
+  match Pat.run if_then u e (fun c yes -> (c, yes)) with
+  | Some (cond, yes) -> (
+      match guarded u (conjuncts u cond) yes with
+      | [] -> []
+      | hits ->
+          let hits =
+            if
+              List.exists (fun (_, (k, _)) -> k = Assoc) hits
+              && chain_arms ctx e >= 3
+            then List.filter (fun (_, (k, _)) -> k <> Assoc) hits
+            else hits
+          in
+          List.map (fun (t, k) -> finding t k) hits)
+  | None -> (
+      match Pat.run conj u e (fun l r -> (l, r)) with
+      | Some (l, r) -> (
+          match guarded u (conjuncts u l) r with
           | [] -> []
           | hits ->
-              let hits =
-                if
-                  List.exists (fun (_, (k, _)) -> k = Assoc) hits
-                  && chain_arms ctx e >= 3
-                then List.filter (fun (_, (k, _)) -> k <> Assoc) hits
-                else hits
-              in
-              List.map (fun (t, k) -> finding t k) hits)
+              if in_while_condition ctx e then []
+              else List.map (fun (t, k) -> finding t k) hits)
       | None -> (
-          match Pat.run conj u e (fun l r -> (l, r)) with
-          | Some (l, r) -> (
-              match guarded u (conjuncts u l) r with
-              | [] -> []
-              | hits ->
-                  if in_while_condition ctx e then []
-                  else List.map (fun (t, k) -> finding t k) hits)
+          match Pat.run match_cases u e Fun.id with
+          | Some cases -> of_cases u cases
           | None -> (
-              match Pat.run match_cases u e Fun.id with
+              match Pat.run function_cases u e Fun.id with
               | Some cases -> of_cases u cases
-              | None -> (
-                  match Pat.run function_cases u e Fun.id with
-                  | Some cases -> of_cases u cases
-                  | None -> []))))
+              | None -> [])))

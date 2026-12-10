@@ -206,38 +206,33 @@ let arm_races u ~target ~shadow arm =
   !found
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first shape ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   if Unit.preprocessed u then []
   else
-    (* Constructor-head gate: only conditionals can match, so every
-       other node misses for one variant test. *)
-    match e.exp_desc with
-    | Typedtree.Texp_ifthenelse _ -> (
-        match
-          Pat.run shape u e
-            (fun
-              (cond : Typedtree.expression)
-              (path : Typedtree.expression)
-              (then_arm : Typedtree.expression)
-              (else_arm : Typedtree.expression option)
-            -> (cond, path, then_arm, else_arm))
-        with
-        | None -> []
-        | Some (cond, path, then_arm, else_arm) -> (
-            if not (pure path) then []
-            else
-              match Normalized_slice.slice u path.exp_loc with
-              | None -> []
-              | Some s ->
-                  let target = Normalized_slice.normalize s in
-                  let shadow = probe_idents [] path in
-                  if
-                    arm_races u ~target ~shadow then_arm
-                    ||
-                    match else_arm with
-                    | Some a -> arm_races u ~target ~shadow a
-                    | None -> false
-                  then [ Finding.v ~loc:cond.exp_loc message ]
-                  else []))
-    | _ -> []
+    match
+      Pat.run shape u e
+        (fun
+          (cond : Typedtree.expression)
+          (path : Typedtree.expression)
+          (then_arm : Typedtree.expression)
+          (else_arm : Typedtree.expression option)
+        -> (cond, path, then_arm, else_arm))
+    with
+    | None -> []
+    | Some (cond, path, then_arm, else_arm) -> (
+        if not (pure path) then []
+        else
+          match Normalized_slice.slice u path.exp_loc with
+          | None -> []
+          | Some s ->
+              let target = Normalized_slice.normalize s in
+              let shadow = probe_idents [] path in
+              if
+                arm_races u ~target ~shadow then_arm
+                ||
+                match else_arm with
+                | Some a -> arm_races u ~target ~shadow a
+                | None -> false
+              then [ Finding.v ~loc:cond.exp_loc message ]
+              else [])

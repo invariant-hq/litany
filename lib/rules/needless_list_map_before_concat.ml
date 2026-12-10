@@ -40,7 +40,7 @@ let shape =
       (apply (ident "Stdlib.List.map") (drop ^:: drop ^:: nil) ^:: nil))
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first shape ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match Pat.run shape u e () with
   | None -> []

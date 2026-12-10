@@ -83,7 +83,7 @@ let normalize = Normalized_slice.normalize
 let slice = Normalized_slice.slice
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first shape ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   if Unit.preprocessed u then []
   else

@@ -89,11 +89,8 @@ let check u (arg : Typedtree.expression) =
   | _ -> []
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first call ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
-  match e.exp_desc with
-  | Typedtree.Texp_apply _ -> (
-      match Pat.run call u e Fun.id with
-      | Some args -> List.concat_map (check u) args
-      | None -> [])
-  | _ -> []
+  match Pat.run call u e Fun.id with
+  | Some args -> List.concat_map (check u) args
+  | None -> []

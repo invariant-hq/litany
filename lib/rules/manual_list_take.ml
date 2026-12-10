@@ -154,37 +154,34 @@ let fix u (e : Typedtree.expression) { take; succ } bound list =
   | _ -> None
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first filteri ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
-  match e.exp_desc with
-  | Typedtree.Texp_apply _ -> (
-      let shape =
-        match Pat.run filteri u e Fun.id with
-        | Some [ f ] -> Some (f, None)
-        | Some [ f; l ] -> Some (f, Some l)
-        | Some _ | None -> None
-      in
-      match shape with
-      | None -> []
-      | Some (f, list) -> (
-          match Pat.run lambda u f (fun i p body -> (i, p, body)) with
-          | Some (i, p, body) when ignored p body -> (
-              let found =
-                match Pat.run compare u body (fun op a b -> (op, a, b)) with
-                | Some (op, a, b) when is_index i a && not (Pat.occurs i b) ->
-                    Option.map (fun c -> (c, b)) (cell u op ~index_left:true)
-                | Some (op, a, b) when is_index i b && not (Pat.occurs i a) ->
-                    Option.map (fun c -> (c, a)) (cell u op ~index_left:false)
-                | Some _ | None -> None
+  let shape =
+    match Pat.run filteri u e Fun.id with
+    | Some [ f ] -> Some (f, None)
+    | Some [ f; l ] -> Some (f, Some l)
+    | Some _ | None -> None
+  in
+  match shape with
+  | None -> []
+  | Some (f, list) -> (
+      match Pat.run lambda u f (fun i p body -> (i, p, body)) with
+      | Some (i, p, body) when ignored p body -> (
+          let found =
+            match Pat.run compare u body (fun op a b -> (op, a, b)) with
+            | Some (op, a, b) when is_index i a && not (Pat.occurs i b) ->
+                Option.map (fun c -> (c, b)) (cell u op ~index_left:true)
+            | Some (op, a, b) when is_index i b && not (Pat.occurs i a) ->
+                Option.map (fun c -> (c, a)) (cell u op ~index_left:false)
+            | Some _ | None -> None
+          in
+          match found with
+          | None -> []
+          | Some (c, bound) ->
+              let fix = fix u e c bound list in
+              let msg =
+                if c.take then "List.filteri on the index is List.take"
+                else "List.filteri on the index is List.drop"
               in
-              match found with
-              | None -> []
-              | Some (c, bound) ->
-                  let fix = fix u e c bound list in
-                  let msg =
-                    if c.take then "List.filteri on the index is List.take"
-                    else "List.filteri on the index is List.drop"
-                  in
-                  [ Finding.v ?fix ~loc:e.exp_loc msg ])
-          | Some _ | None -> []))
-  | _ -> []
+              [ Finding.v ?fix ~loc:e.exp_loc msg ])
+      | Some _ | None -> [])

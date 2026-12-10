@@ -126,7 +126,7 @@ module Module_binding = struct
 end
 
 type callback =
-  | Expr of (Ctx.t -> Typedtree.expression -> Finding.t list)
+  | Expr of Pat.first * (Ctx.t -> Typedtree.expression -> Finding.t list)
   | Pattern of (Ctx.t -> Typedtree.pattern -> Finding.t list)
   | Binding of (Ctx.t -> Typedtree.value_binding -> Finding.t list)
   | Type_decl of (Ctx.t -> Typedtree.type_declaration list -> Finding.t list)
@@ -164,7 +164,14 @@ type t = {
   options : (Sexp.t list -> (t, Options.error) result) option;
 }
 
-let expr m f = { meta = m; callback = Expr f; options = None }
+let expr ?first m f =
+  let first =
+    match first with
+    | None -> First.all
+    | Some sets -> List.fold_left First.union First.empty sets
+  in
+  { meta = m; callback = Expr (first, f); options = None }
+
 let pattern m f = { meta = m; callback = Pattern f; options = None }
 let binding m f = { meta = m; callback = Binding f; options = None }
 let type_decl m f = { meta = m; callback = Type_decl f; options = None }

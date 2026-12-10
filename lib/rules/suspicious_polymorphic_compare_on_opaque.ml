@@ -63,7 +63,7 @@ let closure_message =
    Invalid_argument; use Seq.equal or Seq.compare"
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:Polymorphic_compare.first meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match Polymorphic_compare.(find u e (stdlib_head u)) with
   | Some Polymorphic_compare.Opaque ->

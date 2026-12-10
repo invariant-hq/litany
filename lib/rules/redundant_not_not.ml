@@ -64,7 +64,7 @@ let negated ctx (target : Typedtree.expression) =
    its innermost negation, spliced as the author wrote it — the [not]
    kept is one the match resolved, never a new spelling. *)
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first negation ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match chain u e with
   | (_ :: _ :: _ as stack), x when not (negated ctx e) ->

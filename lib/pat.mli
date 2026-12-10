@@ -67,6 +67,18 @@ val run : ('m, 'k, 'r) t -> Unit.t -> 'm -> 'k -> 'r option
     that ultimately fails, including an abandoned {!(|||)} arm, never applies
     it. *)
 
+type first = First.t
+(** The type for first sets: the expression heads (the constructors of
+    [exp_desc]) a pattern's node can have. *)
+
+val first : (Typedtree.expression, 'k, 'r) t -> first
+(** [first p] holds the head of every expression [p] matches, as the combinators
+    compute it: each expression view holds the one head it tests, {!(|||)} the
+    union of its arms', {!as__} its pattern's, and {!__}, {!drop} and {!cst}
+    every head. A rule whose every finding comes through patterns declares their
+    first sets, [Rule.expr ~first:[first p; …]], and the engine skips its
+    callback at every other expression. *)
+
 (** {1:captures Captures and alternation} *)
 
 val __ : ('a, 'a -> 'r, 'r) t

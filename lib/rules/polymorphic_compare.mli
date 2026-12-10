@@ -38,3 +38,8 @@ val find :
     operand's type is tried with [head], then the arguments of [list],
     [array], [option] and the components of an unlabeled tuple, recursively;
     abbreviations are not expanded. *)
+
+val first : Litany.Pat.first list
+(** [first] is the first sets of the expressions {!find} answers at: a rule
+    whose findings all come through [find] declares it
+    ([Litany.Rule.expr ~first]). *)

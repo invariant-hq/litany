@@ -33,6 +33,15 @@ val compile_dir : string -> string
     ({!Litany.Adapter.Dune.context_root}). Raises [Invalid_argument] when
     [cmt] lies under no build context. *)
 
+val both_ways :
+  (first_sets:bool -> Litany.Engine.Report.t) -> Litany.Engine.Report.t
+(** [both_ways run] is [run ~first_sets:true], after checking that
+    [run ~first_sets:false] reports the same findings, suppressions,
+    expectations, failures, notes and drop count ([Litany.Engine.run
+    ~first_sets], [Litany.Rule.expr ?first]): a first set that misses a head
+    silences its rule there rather than failing, so every fixture runs both
+    ways. {!report} runs this way. *)
+
 val report :
   ?cmti:string ->
   ?kind:Litany.Roster.kind ->
@@ -52,7 +61,8 @@ val report :
     library's visibility, for the suites whose rule gates on them; all default
     to none. An entry without [kind] still has the kind its artifact's dune
     object directory names; [kindless] (default [false]) names an
-    {!outside_objs} copy instead, for the unknown-kind run. *)
+    {!outside_objs} copy instead, for the unknown-kind run. The run is
+    checked {!both_ways}. *)
 
 val fire_lines : source:string -> int list
 (** [fire_lines ~source] is the ascending list of 1-based line numbers of

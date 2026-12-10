@@ -93,37 +93,30 @@ let same_operator =
 let question = Pat.(empty ||| nonempty)
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first question ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
-  match e.exp_desc with
-  | Typedtree.Texp_apply _ -> (
-      (* Constructor-head gate: every disjunct below is an [apply], so
-         any other node misses here for the cost of one match instead of
-         a backtracking [Pat.run]. Keep in step with the patterns'
-         outermost combinators. *)
-      match Pat.run question u e Fun.id with
-      | None -> []
-      | Some xs ->
-          let op, canonical =
-            if Pat.run nonempty u e Fun.id <> None then ("<>", "Stdlib.(<>)")
-            else ("=", "Stdlib.(=)")
-          in
-          let safe =
-            Pat.run same_operator u e () <> None
-            || Unit.resolves u ~at:e op canonical
-          in
-          let fix =
-            Option.bind (Unit.splice u xs) (fun src ->
-                let replace =
-                  if safe then Fix.safe_replace else Fix.unsafe_replace
-                in
-                let text = Unit.delimited u e (src ^ " " ^ op ^ " []") in
-                if Unit.keeps_comments u e.exp_loc text then
-                  Some (replace e.exp_loc text ~title:"compare with []")
-                else None)
-          in
-          [
-            Finding.v ?fix ~loc:e.exp_loc
-              "comparison through List.length is a needless emptiness test";
-          ])
-  | _ -> []
+  match Pat.run question u e Fun.id with
+  | None -> []
+  | Some xs ->
+      let op, canonical =
+        if Pat.run nonempty u e Fun.id <> None then ("<>", "Stdlib.(<>)")
+        else ("=", "Stdlib.(=)")
+      in
+      let safe =
+        Pat.run same_operator u e () <> None
+        || Unit.resolves u ~at:e op canonical
+      in
+      let fix =
+        Option.bind (Unit.splice u xs) (fun src ->
+            let replace =
+              if safe then Fix.safe_replace else Fix.unsafe_replace
+            in
+            let text = Unit.delimited u e (src ^ " " ^ op ^ " []") in
+            if Unit.keeps_comments u e.exp_loc text then
+              Some (replace e.exp_loc text ~title:"compare with []")
+            else None)
+      in
+      [
+        Finding.v ?fix ~loc:e.exp_loc
+          "comparison through List.length is a needless emptiness test";
+      ]

@@ -154,7 +154,7 @@ let best_base sources =
     None distinct
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first plain_record ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match Pat.run plain_record u e Fun.id with
   | None -> []

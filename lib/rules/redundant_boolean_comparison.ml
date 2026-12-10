@@ -54,7 +54,7 @@ let split u l r =
   | Some _, Some _ | None, None -> None
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first eq; Pat.first ne ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   (* [negate]: [x = false] and [x <> true] are the operand's negation; the
      other two are the operand itself. *)

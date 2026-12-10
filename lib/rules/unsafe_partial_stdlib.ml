@@ -403,11 +403,12 @@ let exempt ctx target proof =
   | No_proof -> false
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:(List.map (fun (p, _, _) -> Pat.first p) table) meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
-  match (Unit.kind u, e.exp_desc) with
-  | Some Unit.Test, _ -> []
-  | _, Typedtree.Texp_ident _ ->
+  match Unit.kind u with
+  | Some Unit.Test -> []
+  | Some (Unit.Library | Unit.Executable) | None ->
       let rec first = function
         | [] -> []
         | (p, proof, message) :: rest -> (
@@ -418,4 +419,3 @@ let rule =
             | None -> first rest)
       in
       first table
-  | _ -> []

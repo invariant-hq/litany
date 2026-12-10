@@ -238,7 +238,8 @@ let under_reraise ctx (target : Typedtree.expression) =
     (Ctx.ancestors ctx)
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first try_handlers; Pat.first match_arms ] meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
   (* [classify] reads one case: [Some (pattern, kind, rhs)] for a
      catch-all, [None] otherwise. *)
@@ -270,11 +271,8 @@ let rule =
         | Some _ | None -> None)
       cs
   in
-  (* Constructor-head gate: only the two host forms can match, so every
-     other node misses for the cost of one match
-     instead of two backtracking [Pat.run]s. The views still decide the
-     details (a [match] carrying effect cases stays refused). Keep in
-     step with the views' outermost combinators. *)
+  (* The head picks the host form's view; the views still decide the
+     details (a [match] carrying effect cases stays refused). *)
   match e.exp_desc with
   | Typedtree.Texp_try _ -> (
       match Pat.run try_handlers u e (fun b cs -> (b, cs)) with

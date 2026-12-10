@@ -63,7 +63,8 @@ let table =
 let spelled = [ "from_channel"; "from_string"; "from_bytes"; "input_value" ]
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:(List.map (fun (p, _) -> Pat.first p) table) meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match e.exp_desc with
   | Typedtree.Texp_ident (p, _, _) when List.mem (Path.last p) spelled -> (

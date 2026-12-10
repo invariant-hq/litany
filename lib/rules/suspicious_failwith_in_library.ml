@@ -60,20 +60,16 @@ let enclosed_in_try ctx =
     (Ctx.ancestors ctx)
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first failwith_ref ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match Unit.kind u with
   | Some Unit.Library -> (
-      (* Constructor-head gate: only identifier references can match,
-         and the enclosure test reads the ancestors only at actual
-         failwith references — the miss path must stay cheap. *)
-      match e.exp_desc with
-      | Typedtree.Texp_ident _ -> (
-          match Pat.run failwith_ref u e () with
-          | Some ()
-            when (not (enclosed_in_try ctx))
-                 && not (Inline_test.inside u e.exp_loc) ->
-              [ Finding.v ~loc:e.exp_loc message ]
-          | Some () | None -> [])
-      | _ -> [])
+      (* The enclosure test reads the ancestors only at actual failwith
+         references. *)
+      match Pat.run failwith_ref u e () with
+      | Some ()
+        when (not (enclosed_in_try ctx)) && not (Inline_test.inside u e.exp_loc)
+        ->
+          [ Finding.v ~loc:e.exp_loc message ]
+      | Some () | None -> [])
   | Some Unit.Executable | Some Unit.Test | None -> []

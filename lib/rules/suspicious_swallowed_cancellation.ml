@@ -233,10 +233,10 @@ let analyze u ~match_form ~region ~cases ~total ~sibling =
         [ Finding.v ?fix ~loc:anchor.pat_loc message ]
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first try_shape; Pat.first match_shape ] meta
+  @@ fun ctx e ->
   let u = Ctx.unit ctx in
-  (* Constructor-head gate: only the two host forms can match — the
-     walk visits every node, so the miss path must stay cheap. *)
+  (* The head picks the host form's patterns. *)
   match e.exp_desc with
   | Typedtree.Texp_try _ -> (
       match Pat.run try_shape u e (fun body cases -> (body, cases)) with

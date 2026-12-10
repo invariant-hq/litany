@@ -70,6 +70,36 @@ let assert_admitted rep =
          | _ -> None)
        (Litany.Engine.Report.units rep))
 
+(* A finding as the reports compare it: everything a renderer shows,
+   the fix's edits included. *)
+let finding_line rule f =
+  Format.asprintf "%s %a%a" rule Litany.Finding.pp f
+    (Format.pp_print_option (fun ppf fix ->
+         Format.fprintf ppf " %a" Litany.Fix.pp fix))
+    (Litany.Finding.fix f)
+
+let report_lines rep =
+  let module R = Litany.Engine.Report in
+  List.map (fun (r, f) -> finding_line r f) (R.findings rep)
+  @ List.map
+      (fun (r, f, reason) -> "suppressed " ^ finding_line r f ^ " " ^ reason)
+      (R.suppressed rep)
+  @ List.map
+      (fun (r, f, reason) -> "expected " ^ finding_line r f ^ " " ^ reason)
+      (R.expected rep)
+  @ List.map
+      (fun (f : R.failure) -> "failure " ^ f.rule ^ ": " ^ f.message)
+      (R.failures rep)
+  @ List.map (fun (p, n) -> "note " ^ p ^ ": " ^ n) (R.notes rep)
+  @ [ "dropped " ^ string_of_int (R.dropped rep) ]
+
+let both_ways run =
+  let rep = run ~first_sets:true in
+  equal ~msg:"the report with first sets disabled" (list string)
+    (report_lines (run ~first_sets:false))
+    (report_lines rep);
+  rep
+
 let report ?cmti ?kind ?visibility ?(kindless = false) rule ~source ~cmt =
   let entry =
     Litany.Roster.Entry.v ~source
@@ -79,13 +109,14 @@ let report ?cmti ?kind ?visibility ?(kindless = false) rule ~source ~cmt =
   assert_all_resolve (audit_resolver ());
   let compile_dir = compile_dir cmt in
   let rep =
-    Litany.Engine.run ~rules:[ rule ] ~catalog:[ rule ]
-      ~roster:(Litany.Roster.v ~compile_dir [ entry ])
-      ~load:
-        (Litany.Unit.load
-           ~interfaces:(Litany.Naming.Interfaces.v ())
-           ~compile_dir ~build_current:true)
-      ()
+    both_ways (fun ~first_sets ->
+        Litany.Engine.run ~first_sets ~rules:[ rule ] ~catalog:[ rule ]
+          ~roster:(Litany.Roster.v ~compile_dir [ entry ])
+          ~load:
+            (Litany.Unit.load
+               ~interfaces:(Litany.Naming.Interfaces.v ())
+               ~compile_dir ~build_current:true)
+          ())
   in
   (* A fixture that fails admission would read as a clean rule. *)
   assert_admitted rep;

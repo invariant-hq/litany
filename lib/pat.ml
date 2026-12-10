@@ -26,6 +26,7 @@ type ('b, 'j) stack =
   | Snoc : ('b, 'a -> 'j) stack * 'a -> ('b, 'j) stack
 
 type ('m, 'k, 'r) t = {
+  first : First.t;
   exec : 'b. Unit.t -> 'm -> ('b, 'k) stack -> ('b, 'r) stack;
 }
 
@@ -38,15 +39,22 @@ let fail () = raise_notrace Fail
 let rec apply : type b j. b -> (b, j) stack -> j =
  fun k -> function Nil -> k | Snoc (s, x) -> (apply k s) x
 
+type first = First.t
+
+let first p = p.first
+
 let run p u x k =
   match p.exec u x Nil with s -> Some (apply k s) | exception Fail -> None
 
-let __ = { exec = (fun _ x s -> Snoc (s, x)) }
-let drop = { exec = (fun _ _ s -> s) }
-let as__ p = { exec = (fun u x s -> p.exec u x (Snoc (s, x))) }
+let __ = { first = First.all; exec = (fun _ x s -> Snoc (s, x)) }
+let drop = { first = First.all; exec = (fun _ _ s -> s) }
+let as__ p = { first = p.first; exec = (fun u x s -> p.exec u x (Snoc (s, x))) }
 
 let ( ||| ) p p' =
-  { exec = (fun u x s -> try p.exec u x s with Fail -> p'.exec u x s) }
+  {
+    first = First.union p.first p'.first;
+    exec = (fun u x s -> try p.exec u x s with Fail -> p'.exec u x s);
+  }
 
 (* Creation-time literal registry (the rule harness's audit substrate):
    every name the raising literal combinators accept — [ident]/[idents]
@@ -91,6 +99,7 @@ let ident_of_name n =
         uids
   in
   {
+    first = First.ident;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -148,6 +157,7 @@ let unlabeled_opt_all args =
 
 let apply pf pargs =
   {
+    first = First.apply;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -166,6 +176,7 @@ let apply pf pargs =
    ones, refuse. *)
 let apply_opt pf pargs =
   {
+    first = First.apply;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -189,6 +200,7 @@ let typ name =
   | Ok n ->
       Registry.record Registry.types n;
       {
+        first = First.all;
         exec =
           (fun u (ty : Types.type_expr) s ->
             match Types.get_desc ty with
@@ -200,6 +212,7 @@ let typ name =
 
 let abstract_typ =
   {
+    first = First.all;
     exec =
       (fun u (ty : Types.type_expr) s ->
         match Types.get_desc ty with
@@ -222,10 +235,12 @@ let bound_var (p : Typedtree.pattern) =
    pattern — [cst v] for a known value, [__] to capture — so every
    literal kind has one export, not a test form and a capture form. *)
 
-let cst v = { exec = (fun _ x s -> if x = v then s else fail ()) }
+let cst v =
+  { first = First.all; exec = (fun _ x s -> if x = v then s else fail ()) }
 
 let eint p =
   {
+    first = First.constant;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -235,6 +250,7 @@ let eint p =
 
 let estring p =
   {
+    first = First.constant;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -283,10 +299,15 @@ let global_cstr (cd : Data_types.constructor_description) ~unit_name ~type_name
 
 (* Generic views. *)
 
-let nil = { exec = (fun _ x s -> match x with [] -> s | _ :: _ -> fail ()) }
+let nil =
+  {
+    first = First.all;
+    exec = (fun _ x s -> match x with [] -> s | _ :: _ -> fail ());
+  }
 
 let ( ^:: ) p ps =
   {
+    first = First.all;
     exec =
       (fun u x s ->
         match x with h :: t -> ps.exec u t (p.exec u h s) | [] -> fail ());
@@ -294,6 +315,7 @@ let ( ^:: ) p ps =
 
 let last p =
   {
+    first = First.all;
     exec =
       (fun u x s ->
         let rec go = function
@@ -306,17 +328,22 @@ let last p =
 
 let some p =
   {
+    first = First.all;
     exec =
       (fun u x s -> match x with Some v -> p.exec u v s | None -> fail ());
   }
 
 let none =
-  { exec = (fun _ x s -> match x with None -> s | Some _ -> fail ()) }
+  {
+    first = First.all;
+    exec = (fun _ x s -> match x with None -> s | Some _ -> fail ());
+  }
 
 (* Further expression patterns. *)
 
 let var =
   {
+    first = First.ident;
     exec =
       (fun _ (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -329,6 +356,7 @@ let var =
    of the path. *)
 let from_module_path p =
   {
+    first = First.ident;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -374,6 +402,7 @@ let reference path =
    test, [ebool __] the either-literal capture. *)
 let ebool p =
   {
+    first = First.construct;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -388,6 +417,7 @@ let ebool p =
 
 let enil =
   {
+    first = First.construct;
     exec =
       (fun _ (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -399,6 +429,7 @@ let enil =
 
 let econs ph pt =
   {
+    first = First.construct;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -410,6 +441,7 @@ let econs ph pt =
 
 let esome p =
   {
+    first = First.construct;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -421,6 +453,7 @@ let esome p =
 
 let enone =
   {
+    first = First.construct;
     exec =
       (fun _ (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -432,6 +465,7 @@ let enone =
 
 let eok p =
   {
+    first = First.construct;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -444,6 +478,7 @@ let eok p =
 
 let eerror p =
   {
+    first = First.construct;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -456,6 +491,7 @@ let eerror p =
 
 let if_ pc pt pe =
   {
+    first = First.ifthenelse;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -471,6 +507,7 @@ let if_ pc pt pe =
 
 let match_ ps pcs =
   {
+    first = First.match_;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -481,6 +518,7 @@ let match_ ps pcs =
 
 let try_ pb pcs =
   {
+    first = First.try_;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -494,6 +532,7 @@ let try_ pb pcs =
    rule needs them. *)
 let seq_ p1 p2 =
   {
+    first = First.sequence;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -503,6 +542,7 @@ let seq_ p1 p2 =
 
 let let_body p =
   {
+    first = First.let_;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -512,6 +552,7 @@ let let_body p =
 
 let fun_body pps pb =
   {
+    first = First.function_;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -522,6 +563,7 @@ let fun_body pps pb =
 
 let fun_cases pps pcs =
   {
+    first = First.function_;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -532,6 +574,7 @@ let fun_cases pps pcs =
 
 let format =
   {
+    first = First.construct;
     exec =
       (fun _ (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -549,6 +592,7 @@ let format =
 
 let param pp =
   {
+    first = First.all;
     exec =
       (fun u (fp : Typedtree.function_param) s ->
         match (fp.fp_arg_label, fp.fp_kind) with
@@ -558,6 +602,7 @@ let param pp =
 
 let case pp pg pr =
   {
+    first = First.all;
     exec =
       (fun u (c : _ Typedtree.case) s ->
         pr.exec u c.Typedtree.c_rhs
@@ -569,6 +614,7 @@ let case pp pg pr =
 
 let pany =
   {
+    first = First.all;
     exec =
       (fun _ (p : Typedtree.pattern) s ->
         match p.pat_desc with Typedtree.Tpat_any -> s | _ -> fail ());
@@ -576,6 +622,7 @@ let pany =
 
 let pvar =
   {
+    first = First.all;
     exec =
       (fun _ (p : Typedtree.pattern) s ->
         match p.pat_desc with
@@ -585,6 +632,7 @@ let pvar =
 
 let pnil =
   {
+    first = First.all;
     exec =
       (fun _ (p : Typedtree.pattern) s ->
         match p.pat_desc with
@@ -596,6 +644,7 @@ let pnil =
 
 let pcons ph pt =
   {
+    first = First.all;
     exec =
       (fun u (p : Typedtree.pattern) s ->
         match p.pat_desc with
@@ -608,6 +657,7 @@ let pcons ph pt =
 let pbool b =
   let name = if b then "true" else "false" in
   {
+    first = First.all;
     exec =
       (fun _ (p : Typedtree.pattern) s ->
         match p.pat_desc with
@@ -619,6 +669,7 @@ let pbool b =
 
 let psome pp =
   {
+    first = First.all;
     exec =
       (fun u (p : Typedtree.pattern) s ->
         match p.pat_desc with
@@ -630,6 +681,7 @@ let psome pp =
 
 let pnone =
   {
+    first = First.all;
     exec =
       (fun _ (p : Typedtree.pattern) s ->
         match p.pat_desc with
@@ -643,6 +695,7 @@ let pnone =
    [eok]/[eerror]. *)
 let pok pp =
   {
+    first = First.all;
     exec =
       (fun u (p : Typedtree.pattern) s ->
         match p.pat_desc with
@@ -655,6 +708,7 @@ let pok pp =
 
 let perror pp =
   {
+    first = First.all;
     exec =
       (fun u (p : Typedtree.pattern) s ->
         match p.pat_desc with
@@ -667,6 +721,7 @@ let perror pp =
 
 let pvalue pp =
   {
+    first = First.all;
     exec =
       (fun u (cp : Typedtree.computation Typedtree.general_pattern) s ->
         match cp.pat_desc with
@@ -691,6 +746,7 @@ let unlabeled cs =
 
 let ptuple pps =
   {
+    first = First.all;
     exec =
       (fun u (p : Typedtree.pattern) s ->
         match p.pat_desc with
@@ -703,6 +759,7 @@ let ptuple pps =
 
 let etuple pes =
   {
+    first = First.tuple;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -715,6 +772,7 @@ let etuple pes =
 
 let ttuple pts =
   {
+    first = First.all;
     exec =
       (fun u (t : Typedtree.core_type) s ->
         match t.ctyp_desc with
@@ -727,6 +785,7 @@ let ttuple pts =
 
 let typ_tuple pts =
   {
+    first = First.all;
     exec =
       (fun u (ty : Types.type_expr) s ->
         match Types.get_desc ty with
@@ -762,6 +821,7 @@ end
 
 let erecord pext =
   {
+    first = First.record;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -783,6 +843,7 @@ let erecord pext =
 
 let efield pe =
   {
+    first = First.field;
     exec =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
@@ -793,6 +854,7 @@ let efield pe =
 
 let pexception pp =
   {
+    first = First.all;
     exec =
       (fun u (cp : Typedtree.computation Typedtree.general_pattern) s ->
         match cp.pat_desc with

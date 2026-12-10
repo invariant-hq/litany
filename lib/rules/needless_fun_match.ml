@@ -68,7 +68,7 @@ let annotated (p : Typedtree.pattern) =
 let value_case = Pat.(case (pvalue drop) drop drop)
 
 let rule =
-  Rule.expr meta @@ fun ctx e ->
+  Rule.expr ~first:[ Pat.first shape ] meta @@ fun ctx e ->
   let u = Ctx.unit ctx in
   match
     Pat.run shape u e (fun param p body scrut_e scrut cases ->
