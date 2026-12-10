@@ -153,3 +153,11 @@
 (cram
  (applies_to allow)
  (deps %{bin:litany}))
+
+; Owned bytes: a ppxlib rewriter that writes code at a user's location
+; without ghosting it draws no finding there; the same code written by
+; hand does (a real nested dune project).
+
+(cram
+ (applies_to owned)
+ (deps %{bin:litany}))
