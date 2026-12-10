@@ -195,8 +195,7 @@ val abstract_typ : (Types.type_expr, Path.t -> string -> 'r, 'r) t
 
     Accessors over [Typedtree.pattern], in the style of {!section-parsed}: not
     combinators, but the recurring shapes rules would otherwise destructure —
-    which they must not, where the payload moved across supported compiler
-    minors. *)
+    which they must not, where the payload changes between compiler minors. *)
 
 val bound_var : Typedtree.pattern -> (string Location.loc * Shape.Uid.t) option
 (** [bound_var p] is the name, with its source location, and the declaration UID
@@ -204,9 +203,8 @@ val bound_var : Typedtree.pattern -> (string Location.loc * Shape.Uid.t) option
     of [p' as x] — and [None] on every other pattern. Shallow by design:
     variables of sub-patterns are not reported, so a rule dispatched at every
     value pattern ({!Rule.pattern}) sees each bound variable exactly once. The
-    UID is the join key of [Unit.uses]. The [Tpat_alias] payload changed across
-    supported compiler minors; this accessor is the version-stable way to reach
-    it. *)
+    UID is the join key of [Unit.uses]. Rules reach the [Tpat_alias] payload
+    through this accessor, never by destructuring it. *)
 
 (** {1:generic Generic views}
 
@@ -442,9 +440,7 @@ val pvalue :
 (** {1:tuples Tuple views}
 
     The tuple payloads ([Texp_tuple], [Tpat_tuple], [Ttyp_tuple], [Ttuple])
-    gained labeled components at 5.4 ((string option * _) list; plain lists in
-    5.3). The views are seam-normalized behind a version-selected-copy leg pair
-    ([tuple_53.ml]/[tuple_54.ml], the [apply_arg] pattern) and match
+    carry labeled components ([(string option * _) list]). The views match
     {e unlabeled} tuples only: one labeled component refuses the node. *)
 
 val ptuple : (Typedtree.pattern list, 'k, 'r) t -> (Typedtree.pattern, 'k, 'r) t
@@ -466,12 +462,10 @@ val typ_tuple : (Types.type_expr list, 'k, 'r) t -> (Types.type_expr, 'k, 'r) t
 
 (** {1:records Record views}
 
-    [Texp_record]'s shape is stable across the window, but the
-    [label_description] record's module home churns with
-    [constructor_description] (Types in 5.3, Data_types from 5.4) — the [Cstr]
-    seam pattern, extended to labels. *)
+    Rules match records through these views and never touch the
+    [label_description] record. *)
 
-(** Label descriptions, seam-normalized. *)
+(** Label descriptions. *)
 module Lbl : sig
   type t
   (** The type for label descriptions. Rules never touch the underlying record.
@@ -547,9 +541,8 @@ val type_refs : Typedtree.type_declaration -> Path.t list
 (** [type_refs d] is the head paths of every type-constructor reference
     ([Ttyp_constr]) in [d]'s parameters, kind, manifest, and constraints, in
     traversal order, duplicates included — a bounded [Tast_iterator] sub-walk
-    with the default iterator's coverage (the {!occurs} pattern). The walk is
-    the version seam for the constraints field's mid-window rename: rule code
-    never names it. *)
+    with the default iterator's coverage (the {!occurs} pattern), so rule code
+    never names the declaration's fields. *)
 
 (** {1:parsed Parsed helpers}
 

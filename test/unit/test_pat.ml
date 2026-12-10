@@ -565,12 +565,7 @@ let views_queries =
     ]
 
 (* Engine-kinds batch views: tuple and record views, and the
-   declaration-wide [type_refs] query. The 5.3 leg of the tuple/label
-   seams is CI-lane verified (lib/pat/dune); on this leg the labeled
-   refusal path is the [tuple_54] leg's code, unreachable from a
-   window-portable fixture (labeled-tuple syntax would not compile on
-   5.3), so it is not pinned here — recorded in
-   doc/engine-kinds-notes.md. *)
+   declaration-wide [type_refs] query. *)
 let type_decl_of name =
   let u = Lazy.force unit_ in
   let acc = ref [] in

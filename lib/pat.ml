@@ -113,13 +113,38 @@ let idents = function
   | first :: rest ->
       List.fold_left (fun p name -> p ||| ident name) (ident first) rest
 
-(* [Apply_arg.unlabeled_all]/[unlabeled_opt_all] are the version
-   seam over [Texp_apply]'s argument shape (see dune); both apply
-   combinators refuse any labeled or omitted-unlabeled argument. The
-   callee pattern runs before the argument view so the common failing
-   path — an application whose callee is not the sought identity —
-   allocates nothing; the argument list is built only after the callee
-   matched. *)
+(* The argument views of the two apply combinators; both refuse any
+   labeled or omitted-unlabeled argument. The callee pattern runs before
+   the argument view so the common failing path — an application whose
+   callee is not the sought identity — allocates nothing; the argument
+   list is built only after the callee matched, and allocation is
+   proportional to the prefix scanned. *)
+
+(* [unlabeled_all args] is every argument, in source order, when each is
+   unlabeled and evaluated, and [None] otherwise. The list is non-empty:
+   [Texp_apply] carries at least one argument. *)
+let unlabeled_all args =
+  let rec go acc = function
+    | [] -> Some (List.rev acc)
+    | (Asttypes.Nolabel, Typedtree.Arg (e : Typedtree.expression)) :: rest ->
+        go (e :: acc) rest
+    | _ -> None
+  in
+  go [] args
+
+(* [unlabeled_opt_all args] is every unlabeled, evaluated argument, in
+   source order, in any interleaving with optional arguments — omitted or
+   evaluated, all skipped. A labeled argument, or an omitted unlabeled
+   argument, refuses. *)
+let unlabeled_opt_all args =
+  let rec go acc = function
+    | [] -> Some (List.rev acc)
+    | (Asttypes.Nolabel, Typedtree.Arg (e : Typedtree.expression)) :: rest ->
+        go (e :: acc) rest
+    | (Asttypes.Optional _, _) :: rest -> go acc rest
+    | ((Asttypes.Nolabel | Asttypes.Labelled _), _) :: _ -> None
+  in
+  go [] args
 
 let apply pf pargs =
   {
@@ -128,7 +153,7 @@ let apply pf pargs =
         match e.exp_desc with
         | Typedtree.Texp_apply (callee, args) -> (
             let s = pf.exec u callee s in
-            match Apply_arg.unlabeled_all args with
+            match unlabeled_all args with
             | Some xs -> pargs.exec u xs s
             | None -> fail ())
         | _ -> fail ());
@@ -146,7 +171,7 @@ let apply_opt pf pargs =
         match e.exp_desc with
         | Typedtree.Texp_apply (callee, args) -> (
             let s = pf.exec u callee s in
-            match Apply_arg.unlabeled_opt_all args with
+            match unlabeled_opt_all args with
             | Some xs -> pargs.exec u xs s
             | None -> fail ())
         | _ -> fail ());
@@ -187,8 +212,10 @@ let abstract_typ =
 
 let bound_var (p : Typedtree.pattern) =
   match p.pat_desc with
-  | Typedtree.Tpat_var (_, name, uid) -> Some (name, uid)
-  | _ -> Pat_alias.bound_alias p
+  | Typedtree.Tpat_var (_, name, uid) | Typedtree.Tpat_alias (_, _, name, uid, _)
+    ->
+      Some (name, uid)
+  | _ -> None
 
 (* Literal views, payload-pattern shape (the simplification pass): the
    view matches the literal node and delegates its value to a payload
@@ -225,21 +252,30 @@ let estring p =
    compared with [Path.same] against the [Predef] path, plus a name
    equality — never the spelled [Longident], and never predef [cstr_uid]s
    (their cross-session stability is undocumented; [Predef] paths are the
-   contract). [Cstr] is the churn seam over the description's module home
-   ([Types] in 5.3, [Data_types] from 5.4). *)
-let predef_cstr cd path name =
-  String.equal (Cstr.name cd) name
-  && match Cstr.res_head cd with Some p -> Path.same p path | None -> false
+   contract). *)
+
+(* [res_head ty] is the head path of [ty] when it is a type constructor,
+   and [None] otherwise: a description's result-type head. *)
+let res_head ty =
+  match Types.get_desc ty with Types.Tconstr (p, _, _) -> Some p | _ -> None
+
+let predef_cstr (cd : Data_types.constructor_description) path name =
+  String.equal cd.Data_types.cstr_name name
+  &&
+  match res_head cd.Data_types.cstr_res with
+  | Some p -> Path.same p path
+  | None -> false
 
 (* Global-path identity for constructors of non-predef stdlib types
    ([Stdlib.result], [CamlinternalFormatBasics.format6]): the result-type
    head must be a [Pdot] rooted at a persistent ident of the expected
    name. Persistent unit names are link-unique, so this is identity, not
    spelling. *)
-let global_cstr cd ~unit_name ~type_name ~name =
-  String.equal (Cstr.name cd) name
+let global_cstr (cd : Data_types.constructor_description) ~unit_name ~type_name
+    ~name =
+  String.equal cd.Data_types.cstr_name name
   &&
-  match Cstr.res_head cd with
+  match res_head cd.Data_types.cstr_res with
   | Some (Path.Pdot (Path.Pident id, ty)) ->
       String.equal ty type_name && Ident.persistent id
       && String.equal (Ident.name id) unit_name
@@ -638,59 +674,83 @@ let pvalue pp =
         | _ -> fail ());
   }
 
-(* Tuple views. [Tuple] is the version seam over the payload shape
-   (labeled components from 5.4, see dune); both legs deliver unlabeled
-   components only, so one labeled component refuses here without this
-   module naming the 5.4 shape. *)
+(* Tuple views. The payloads carry labeled components
+   ([(string option * _) list]); the views admit unlabeled tuples only:
+   one [Some _] component label refuses the node, because a labeled tuple
+   is a different shape from the [(a, b)] every rule speaks about. *)
+
+(* [unlabeled cs] is the components of [cs], in order, when none is
+   labeled, and [None] otherwise. *)
+let unlabeled cs =
+  let rec go acc = function
+    | [] -> Some (List.rev acc)
+    | (None, x) :: rest -> go (x :: acc) rest
+    | (Some _, _) :: _ -> None
+  in
+  go [] cs
 
 let ptuple pps =
   {
     exec =
       (fun u (p : Typedtree.pattern) s ->
-        match Tuple.pat_components p with
-        | Some ps -> pps.exec u ps s
-        | None -> fail ());
+        match p.pat_desc with
+        | Typedtree.Tpat_tuple cs -> (
+            match unlabeled cs with
+            | Some xs -> pps.exec u xs s
+            | None -> fail ())
+        | _ -> fail ());
   }
 
 let etuple pes =
   {
     exec =
       (fun u (e : Typedtree.expression) s ->
-        match Tuple.expr_components e with
-        | Some es -> pes.exec u es s
-        | None -> fail ());
+        match e.exp_desc with
+        | Typedtree.Texp_tuple cs -> (
+            match unlabeled cs with
+            | Some xs -> pes.exec u xs s
+            | None -> fail ())
+        | _ -> fail ());
   }
 
 let ttuple pts =
   {
     exec =
       (fun u (t : Typedtree.core_type) s ->
-        match Tuple.typ_components t with
-        | Some ts -> pts.exec u ts s
-        | None -> fail ());
+        match t.ctyp_desc with
+        | Typedtree.Ttyp_tuple cs -> (
+            match unlabeled cs with
+            | Some xs -> pts.exec u xs s
+            | None -> fail ())
+        | _ -> fail ());
   }
 
 let typ_tuple pts =
   {
     exec =
       (fun u (ty : Types.type_expr) s ->
-        match Tuple.type_components ty with
-        | Some ts -> pts.exec u ts s
-        | None -> fail ());
+        match Types.get_desc ty with
+        | Types.Ttuple cs -> (
+            match unlabeled cs with
+            | Some xs -> pts.exec u xs s
+            | None -> fail ())
+        | _ -> fail ());
   }
 
-(* Record views. The [label_description] module home churns with [constructor_description]
-   (Types in 5.3, Data_types from 5.4), so [Lbl] rides the [Cstr] seam;
-   [Field.t] is a thin pair so the fields-array shape and the
-   [record_label_definition] payloads ([Kept] gained a field mid-window)
-   never reach rule code. *)
+(* Record views. [Lbl.t] keeps the [label_description] record out of rule
+   code; [Field.t] is a thin pair so the fields-array shape and the
+   [record_label_definition] payloads never reach rule code. *)
 
 module Lbl = struct
-  type t = Cstr.lbl
+  type t = Data_types.label_description
 
-  let name = Cstr.lbl_name
-  let res_head = Cstr.lbl_res_head
-  let is_mutable = Cstr.lbl_mutable
+  let name (l : t) = l.Data_types.lbl_name
+  let res_head (l : t) = res_head l.Data_types.lbl_res
+
+  let is_mutable (l : t) =
+    match l.Data_types.lbl_mut with
+    | Asttypes.Mutable -> true
+    | Asttypes.Immutable -> false
 end
 
 module Field = struct
@@ -706,8 +766,7 @@ let erecord pext =
       (fun u (e : Typedtree.expression) s ->
         match e.exp_desc with
         | Typedtree.Texp_record { fields; extended_expression; _ } ->
-            (* Declaration order — the typedtree does not record source order.
-               [Kept _] matches both payload arities of the mid-window churn. *)
+            (* Declaration order — the typedtree does not record source order. *)
             let fs =
               Array.to_list
                 (Array.map
@@ -768,10 +827,9 @@ let case_occurs id (c : _ Typedtree.case) =
   (match c.Typedtree.c_guard with Some g -> occurs id g | None -> false)
   || occurs id c.Typedtree.c_rhs
 
-(* The declaration-wide reference query. The default iterator's
-   [type_declaration] coverage is the version
-   seam for the constraints field's mid-window rename ([typ_cstrs] →
-   [typ_constraints]): this module never names the field. *)
+(* The declaration-wide reference query, over the default iterator's
+   [type_declaration] coverage: this module never names the declaration's
+   fields. *)
 let type_refs (d : Typedtree.type_declaration) =
   let acc = ref [] in
   let default = Tast_iterator.default_iterator in
