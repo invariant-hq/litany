@@ -10,11 +10,3 @@
  (name uexp_main)
  (modules uexp_main)
  (libraries uexp))
-
-; A byte-identical copy of uexp_lone.ml at a second path: paired with the
-; original's cmt it makes a second roster entry whose compilation unit
-; name (Uexp_lone) duplicates the original's from a distinct path — the
-; duplicate-identity withhold pin.
-
-(rule
- (copy uexp_lone.ml uexp_lone_dup.ml))

@@ -155,7 +155,7 @@ module Report : sig
   }
   (** The type for isolated rule failures. *)
 
-  (** The type for what blocks one project rule's [report]. The first three arms
+  (** The type for what blocks one project rule's [report]. The first two arms
       block every selected project rule (they are properties of the run);
       [Collect_failed] blocks the one rule whose universe has the hole. *)
   type project_block =
@@ -167,13 +167,6 @@ module Report : sig
         (** Some roster units skipped: the blocking (path, reason) pairs, in
             roster order. A project rule's claim is universally quantified, so
             one fact-skip blocks every project [report]. *)
-    | Ambiguous of (string * string list) list
-        (** Engine-detected: two distinct admitted units share one compilation
-            unit name — (name, paths) pairs, names sorted, paths in roster
-            order. Cross-module identity is keyed by unit name, so a duplicate
-            collapses every name-keyed join; the engine tabulates admitted names
-            itself and blocks every project [report] rather than let one report
-            over a collapsed identity. *)
     | Collect_failed of string list
         (** This rule's [collect] raised on the named units (roster order): its
             own universe has a hole, so its [report] alone is blocked. The
@@ -580,13 +573,10 @@ val run :
     derivation as the gate): the roster must be project-capable — vouched, with
     library and kind on every entry ({!Roster.project_capable}), no entry's
     outcome [Skipped] — a project rule's claim is universally quantified, so one
-    fact-skip blocks every project [report] — and no two admitted units may
-    share a compilation unit name (the engine tabulates admitted names and
-    blocks every project [report] on a duplicate rather than let one report over
-    a collapsed identity); local rules and [collect] are never blocked. A
-    raising [collect] is a rule failure on that unit and additionally blocks
-    that rule's own [report] (its universe has a hole); a raising [report] is a
-    rule failure at ["(workspace)"]. Project findings answer to a reduced emit
+    fact-skip blocks every project [report]; local rules and [collect] are never
+    blocked. A raising [collect] is a rule failure on that unit and additionally
+    blocks that rule's own [report] (its universe has a hole); a raising
+    [report] is a rule failure at ["(workspace)"]. Project findings answer to a reduced emit
     contract — by [report] time the units are dropped, so there is no
     corroboration and no attribute suppression (a directive naming a project
     rule is inert but never silent — the [catalog] paragraph above names it in a

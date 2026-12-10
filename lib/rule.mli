@@ -355,11 +355,8 @@ val project :
     construction.
 
     A project rule's claim is universally quantified, so the engine runs
-    [report] only when the roster is project-capable, no roster unit is a
-    fact-skip, and no two admitted units share a compilation unit name (the
-    engine tabulates admitted names itself and blocks every project report on a
-    duplicate — [Engine.Report.Ambiguous]); when withheld, the summary names the
-    blockers and reasons. [collect] still runs on every admitted unit regardless
+    [report] only when the roster is project-capable and no roster unit is a
+    fact-skip; when withheld, the summary names the blockers and reasons. [collect] still runs on every admitted unit regardless
     — facts are per-unit contributions, cached and captured like findings — so a
     later run (or the sharded parent) can report over them without
     re-collecting.

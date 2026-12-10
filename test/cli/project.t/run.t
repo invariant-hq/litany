@@ -200,11 +200,8 @@ alone.)
   $ rm litany
 
 Duplicate compilation unit names — two executables both named main.ml, an
-ordinary layout — collapse the name-keyed cross-module identity. The engine
-tabulates admitted unit names itself and blocks every project report with
-the duplicates named: never a rule failure, never findings (or silent
-false negatives) over a collapsed identity. Withheld rules are not
-judged, so the run is not clean: exit 1.
+ordinary layout — are two units: a unit is its object directory and its
+name, so both rules run.
 
   $ cd .. && mkdir dup && cd dup
   $ cat > dune-project <<'EOP'
@@ -224,11 +221,8 @@ judged, so the run is not clean: exit 1.
   > let () = print_string "b"
   > EOP
   $ env -u INSIDE_DUNE litany check --select unused-export,dead-code --explain-withheld
-  2 rules selected · 2 of 2 units judged · 0 findings · 2 rules withheld
-  roster: project rules withheld (duplicate compilation unit name Dune__exe__Main: bin/main.ml, tools/main.ml)
-  withheld dead-code: duplicate compilation unit name Dune__exe__Main: bin/main.ml, tools/main.ml — cross-module identity is keyed by unit name
-  withheld unused-export: duplicate compilation unit name Dune__exe__Main: bin/main.ml, tools/main.ml — cross-module identity is keyed by unit name
-  [1]
+  2 rules selected · 2 of 2 units judged · 0 findings
+  withheld: nothing — dead-code, unused-export ran over the complete universe
 
 Two pinned classification hazards. A test stanza's object directory is
 an executable's ([.gtest.eobjs]) — kind exe, the stanza name as library

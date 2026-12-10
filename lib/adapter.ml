@@ -494,15 +494,11 @@ module Dune = struct
        per-stanza executable alias module ([dune__exe.ml-gen], compilation
        unit [Dune__exe] for every executable-family stanza with two or more
        modules): both dune-generated, both name-colliding by construction.
-       The alias is sound to drop — generated (facts-only), exports no
-       values, references only its own stanza's modules, each already a
-       root via its kind — rather than asking the check for a path-keyed
-       exemption: the check guards name-keyed joins that would stay
-       ambiguous under readmitted duplicate names. A real duplicate — two
-       executables both named [main.ml] — still withholds. Library alias
-       modules stay: library names are unique per workspace. Name
-       resolution is untouched by the exclusion: each unit resolves along
-       its own recorded load path, where its own stanza's alias module is. *)
+       The alias is sound to drop — generated (facts-only), it declares no
+       values, and a use through it names the stanza module it aliases.
+       Library alias modules stay. Name resolution is untouched by the
+       exclusion: each unit resolves along its own recorded load path,
+       where its own stanza's alias module is. *)
     let excluded (u : unit_group) =
       (match stanza_of_rel_dir u.rel_dir with
         | Some (stanza_dir, _, _) -> generated_stanza_dir stanza_dir

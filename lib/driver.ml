@@ -1276,14 +1276,6 @@ let explain_withheld_page report ~roster =
                       Printf.printf "withheld %s: blocked by %s (%s)\n" rule
                         path (Unit.Skip.message sk))
                     blocking
-              | Engine.Report.Ambiguous dups ->
-                  List.iter
-                    (fun (name, paths) ->
-                      Printf.printf
-                        "withheld %s: duplicate compilation unit name %s: %s — \
-                         cross-module identity is keyed by unit name\n"
-                        rule name (String.concat ", " paths))
-                    dups
               | Engine.Report.Collect_failed paths ->
                   List.iter
                     (fun path ->

@@ -420,7 +420,7 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
     fixable applied not_judged withheld failures ignored facts_only dropped
     degraded suppressed;
   (* The roster lines derive from the per-rule disposition algebra. The
-     run-level blocks — not-capable, incomplete, ambiguous — hold for every
+     run-level blocks — not-capable, incomplete — hold for every
      rule identically, so they print once; a collect failure blocks one rule
      alone and prints per rule (its failure row also prints below). *)
   (match
@@ -446,14 +446,6 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
               (fun (path, sk) ->
                 Printf.sprintf "%s: %s" path (Unit.Skip.message sk))
               blocking))
-  | (_, Engine.Report.Ambiguous dups) :: _ ->
-      add "roster: project rules withheld (%s)"
-        (String.concat "; "
-           (List.map
-              (fun (name, paths) ->
-                Printf.sprintf "duplicate compilation unit name %s: %s" name
-                  (String.concat ", " paths))
-              dups))
   | (_, Engine.Report.Collect_failed _) :: _ as blocked ->
       List.iter
         (fun (rule, block) ->
@@ -740,22 +732,6 @@ let json ppf rep =
               raw ",\"reason\":\"%s\"" (Unit.Skip.slug sk);
               Buffer.add_char buf '}')
             blocking;
-          Buffer.add_char buf ']'
-      | Some (Engine.Report.Ambiguous dups) ->
-          raw ",\"state\":\"ambiguous\",\"duplicates\":[";
-          List.iteri
-            (fun j (name, paths) ->
-              if j > 0 then Buffer.add_char buf ',';
-              Buffer.add_string buf "{\"name\":";
-              str name;
-              Buffer.add_string buf ",\"paths\":[";
-              List.iteri
-                (fun k path ->
-                  if k > 0 then Buffer.add_char buf ',';
-                  str path)
-                paths;
-              Buffer.add_string buf "]}")
-            dups;
           Buffer.add_char buf ']'
       | Some (Engine.Report.Collect_failed paths) ->
           raw ",\"state\":\"collect-failed\",\"paths\":[";

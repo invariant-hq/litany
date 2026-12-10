@@ -12,11 +12,3 @@
  (name dcx_root)
  (modules dcx_root)
  (libraries dcx))
-
-; A byte-identical copy of dcx_lone.ml at a second path: paired with the
-; original's cmt it makes a second roster entry whose compilation unit
-; name (Dcx_lone) duplicates the original's from a distinct path — the
-; duplicate-identity withhold pin.
-
-(rule
- (copy dcx_lone.ml dcx_lone_dup.ml))

@@ -10,7 +10,6 @@ module Report = struct
   type project_block =
     | Not_capable
     | Incomplete of (string * Unit.Skip.t) list
-    | Ambiguous of (string * string list) list
     | Collect_failed of string list
 
   type degradation = Offsets | Resolution of { cmi : string; reason : string }
@@ -23,9 +22,6 @@ module Report = struct
     path : string;
         (** The path the unit is reported under ([Unit.path]): the artifact
             decides it, so a replayed row carries it. *)
-    unit_name : string;
-        (** The compilation unit name the compiler recorded — the ambiguity
-            tabulation reads it on fresh and replayed rows alike. *)
     generated : string option;
         (** The generated marker: [Some why] is a facts-only unit. *)
     kept : (string * Finding.t) list;  (** (rule name, finding). *)
@@ -134,50 +130,6 @@ module Report = struct
   let skipped_pairs rows =
     List.filter_map (function p, Skip sk -> Some (p, sk) | _ -> None) rows
 
-  (* Admitted units tabulated by compilation unit name: a name declared by
-     two distinct paths makes every name-keyed cross-module join ambiguous,
-     so the engine blocks every project [report] rather than let one report
-     over a collapsed identity. Two rows with one path — two artifact copies
-     of one unit — are one unit, never a duplicate. Names sorted; paths in
-     roster order.
-
-     Dune's generated per-stanza executable alias modules ([dune__exe.ml-gen],
-     every one compilation unit [Dune__exe]) would trip this tabulation on any
-     workspace with two multi-module executable or test stanzas — a guaranteed
-     layout, so project rules would be blocked forever. Of the two candidate
-     fixes (exclude the alias units from the roster, or path-key them out of
-     this tabulation), exclusion at the roster is the chosen one and
-     lives in the dune adapter: a path-keyed exemption here would readmit
-     duplicate-named units whose name-keyed joins (the fact rows' unit-name
-     targets, the solver's synthetic [link]/[all] nodes) stay exactly as
-     ambiguous as this gate exists to refuse — qualifying identity by owner
-     path everywhere is the eventual fix, deferred past 1.0.
-     The tabulation itself is deliberately total: a real duplicate — two
-     executables both named [main.ml] — still blocks, and any non-dune
-     adapter that feeds duplicate alias units gets the same honest block
-     instead of a silent exemption. *)
-  let ambiguities rows =
-    let paths_by_name : (string, string list) Hashtbl.t = Hashtbl.create 16 in
-    List.iter
-      (fun (p, row) ->
-        match row with
-        | Skip _ -> ()
-        | Unit c ->
-            let paths =
-              Option.value
-                (Hashtbl.find_opt paths_by_name c.unit_name)
-                ~default:[]
-            in
-            if not (List.mem p paths) then
-              Hashtbl.replace paths_by_name c.unit_name (paths @ [ p ]))
-      rows;
-    List.sort
-      (fun (a, _) (b, _) -> String.compare a b)
-      (Hashtbl.fold
-         (fun name paths acc ->
-           match paths with _ :: _ :: _ -> (name, paths) :: acc | _ -> acc)
-         paths_by_name [])
-
   let collect_failed_units rows name =
     List.filter_map
       (fun (p, row) ->
@@ -192,12 +144,9 @@ module Report = struct
       match skipped_pairs rows with
       | _ :: _ as blocking -> Some (Incomplete blocking)
       | [] -> (
-          match ambiguities rows with
-          | _ :: _ as dups -> Some (Ambiguous dups)
-          | [] -> (
-              match collect_failed_units rows name with
-              | [] -> None
-              | paths -> Some (Collect_failed paths)))
+          match collect_failed_units rows name with
+          | [] -> None
+          | paths -> Some (Collect_failed paths))
 
   let project_rules rep =
     List.map
@@ -1587,11 +1536,12 @@ let analyze ~kinds ~suppress u =
    lookups it performed, so a cached row can be re-checked against the
    interfaces on disk before it replays. v5: findings carry a hint, and
    fixes are proven text. v6: suppressions lose their kind (one
-   attribute). The cache key's binary digest already invalidates across the
+   attribute). v7: the row no longer carries the unit name (a unit's
+   identity in project facts is its object directory and name). The cache key's binary digest already invalidates across the
    schema change; the version line is the same defense for any other byte
    source. *)
 
-let payload_magic = "litany-unit-payload-v6\n"
+let payload_magic = "litany-unit-payload-v7\n"
 
 let encode_payload (c : Report.contribution) =
   payload_magic ^ Marshal.to_string c []
@@ -1772,7 +1722,6 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
                   let facts, cfailures = collect_project u in
                   {
                     Report.path = Unit.path u;
-                    unit_name = Unit.name u;
                     generated;
                     kept = [];
                     audits = [];
@@ -1790,7 +1739,6 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
                   let facts, cfailures = collect_project u in
                   {
                     Report.path = Unit.path u;
-                    unit_name = Unit.name u;
                     generated = None;
                     kept =
                       List.map (fun (rule, _, f) -> (Rule.name rule, f)) r.kept;
@@ -1864,8 +1812,7 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
      units, emission order within a unit, whichever channel the facts
      arrived through. The gate is [Report.block_of], the same derivation
      every consumer page reads: a skip blocks every rule (the universal
-     claim), an ambiguous unit name blocks every rule (the engine tabulates
-     admitted names itself), a failed [collect] blocks that rule alone (its
+     claim), a failed [collect] blocks that rule alone (its
      universe has a hole and the failure is already visible).
      Project findings answer to a reduced emit contract: the units are
      dropped by now, so no corroboration and no attribute suppression

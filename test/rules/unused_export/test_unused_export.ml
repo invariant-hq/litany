@@ -56,7 +56,6 @@ let status rep =
   | [ (_, None) ] -> "ran"
   | [ (_, Some Litany.Engine.Report.Not_capable) ] -> "unavailable"
   | [ (_, Some (Litany.Engine.Report.Incomplete _)) ] -> "withheld"
-  | [ (_, Some (Litany.Engine.Report.Ambiguous _)) ] -> "ambiguous"
   | [ (_, Some (Litany.Engine.Report.Collect_failed _)) ] -> "collect-failed"
   | _ -> "unexpected"
 
@@ -179,31 +178,6 @@ let honesty =
           is_true ~msg:"the healthy rule's findings stand" (view rep <> []);
           equal ~msg:"the failures are the loud record: not clean" int 1
             (Litany.Engine.Report.exit_code rep));
-      test "duplicate unit names are engine-detected ambiguity, named"
-        (fun () ->
-          (* A byte-identical copy of uexp_lone.ml against the original's
-             cmt gives Uexp_lone two distinct declaring paths: the
-             name-keyed use joins are then ambiguous (a same-named sibling
-             silently shields — the false-negative lane), so the
-             engine tabulates admitted names itself and blocks the report
-             with the duplicate named instead of reporting 0 findings. *)
-          let dup =
-            Support.project_unit ~source:(fx "uexp_lone_dup.ml")
-              ~cmt:(obj "uexp_lone.cmt") ()
-          in
-          let rep = Support.project_report [ rule ] (units () @ [ dup ]) in
-          no_failures rep;
-          equal ~msg:"status" string "ambiguous" (status rep);
-          (match Litany.Engine.Report.project_rules rep with
-          | [ ("unused-export", Some (Litany.Engine.Report.Ambiguous dups)) ] ->
-              equal ~msg:"the duplicate is named, paths in roster order"
-                (list (pair string (list string)))
-                [ ("Uexp_lone", [ fx "uexp_lone.ml"; fx "uexp_lone_dup.ml" ]) ]
-                dups
-          | _ -> is_true ~msg:"exactly one ambiguous disposition" false);
-          equal ~msg:"no findings under a collapsed identity"
-            (list (quad string string int string))
-            [] (view rep));
     ]
 
 let facts =

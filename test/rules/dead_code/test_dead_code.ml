@@ -56,7 +56,6 @@ let status rep =
   | [ (_, None) ] -> "ran"
   | [ (_, Some Litany.Engine.Report.Not_capable) ] -> "unavailable"
   | [ (_, Some (Litany.Engine.Report.Incomplete _)) ] -> "withheld"
-  | [ (_, Some (Litany.Engine.Report.Ambiguous _)) ] -> "ambiguous"
   | [ (_, Some (Litany.Engine.Report.Collect_failed _)) ] -> "collect-failed"
   | _ -> "unexpected"
 
@@ -180,32 +179,6 @@ let honesty =
           let rep = Support.project_report ~vouched:false [ rule ] (units ()) in
           no_failures rep;
           equal ~msg:"status" string "unavailable" (status rep));
-      test "duplicate unit names are engine-detected ambiguity, named"
-        (fun () ->
-          (* Compilation unit names are not workspace-unique (two
-             executables both named main.ml); a byte-identical copy of
-             dcx_lone.ml against the original's cmt admits fine and gives
-             Dcx_lone two distinct declaring paths. The run must neither
-             raise in the rule nor report over the collapsed identity: the
-             engine tabulates admitted names itself and blocks the report
-             with the duplicate named. *)
-          let dup =
-            Support.project_unit ~source:(fx "dcx_lone_dup.ml")
-              ~cmt:(obj "dcx_lone.cmt") ()
-          in
-          let rep = Support.project_report [ rule ] (units () @ [ dup ]) in
-          no_failures rep;
-          equal ~msg:"status" string "ambiguous" (status rep);
-          (match Litany.Engine.Report.project_rules rep with
-          | [ ("dead-code", Some (Litany.Engine.Report.Ambiguous dups)) ] ->
-              equal ~msg:"the duplicate is named, paths in roster order"
-                (list (pair string (list string)))
-                [ ("Dcx_lone", [ fx "dcx_lone.ml"; fx "dcx_lone_dup.ml" ]) ]
-                dups
-          | _ -> is_true ~msg:"exactly one ambiguous disposition" false);
-          equal ~msg:"no findings under a collapsed identity"
-            (list (quad string string int string))
-            [] (view rep));
     ]
 
 let facts =

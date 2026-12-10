@@ -20,7 +20,6 @@
   fixtures/uexp_incl.ml
   fixtures/uexp_incl.mli
   fixtures/uexp_main.ml
-  fixtures/uexp_lone_dup.ml
   fixtures/.uexp.objs/byte/uexp_api.cmt
   fixtures/.uexp.objs/byte/uexp_api.cmti
   fixtures/.uexp.objs/byte/uexp_lone.cmt

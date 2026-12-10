@@ -68,7 +68,7 @@ val text :
     counts when non-zero (accepted findings, those an [allow] hides, are never
     rendered here: [Engine.Report.suppressed] retains them) — then roster lines
     when project rules were blocked ([Engine.Report.project_rules]: the
-    run-level blocks — not-capable, incomplete, ambiguous — hold for every rule
+    run-level blocks — not-capable, incomplete — hold for every rule
     and print once; a collect failure blocks one rule and prints per rule) and
     when kind-gated rules were structurally silent
     ([Engine.Report.withheld_rules], one line each), per-unit degradations,
@@ -125,8 +125,8 @@ val json : Format.formatter -> Engine.Report.t -> unit
     informational notes; [dropped] the emit contract's dropped-finding count;
     [roster] is [Engine.Report.project_rules] structured — one
     [{rule, state, …}] object per selected project rule, [state] one of [ran],
-    [unavailable], [incomplete] (with [blocking: [{path, reason}]]), [ambiguous]
-    (with [duplicates: [{name, paths}]]), or [collect-failed] (with [paths]) —
+    [unavailable], [incomplete] (with [blocking: [{path, reason}]]), or
+    [collect-failed] (with [paths]) —
     and [exit] is [Engine.Report.exit_code]. Consumers read records; CI reads
     the trailer. Each line is one complete JSON value; nothing else is emitted —
     a clean report is the trailer line alone.
