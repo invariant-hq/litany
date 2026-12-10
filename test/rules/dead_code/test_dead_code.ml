@@ -4,33 +4,31 @@
   ---------------------------------------------------------------------------*)
 
 (* Engine-end-to-end suite for the dead-code project rule, over a compiled
-   multi-unit fixture workspace: a private unwrapped library holding a dead
-   island (dci_a -> dci_b, dci_a -> dcx_lone) and intra-unit recursive
-   cycles (dci_self), plus the executable root that keeps dcx_used alive. *)
+   multi-unit fixture workspace: an unwrapped library holding a dead island
+   (dci_a -> dci_b, dci_a -> dcx_lone) and intra-unit recursive cycles
+   (dci_self), plus the executable root that keeps dcx_used alive. Every
+   library is public, so the suite runs the rule closed-world to make the
+   library's exports candidates; [open_rule] is the default. *)
 
 open Windtrap
 module Support = Rules_test_support
 
-let rule = Litany_rules.Dead_code.rule
+let rule = Litany_rules.Dead_code.v ~closed_world:true
+let open_rule = Litany_rules.Dead_code.rule
 let fx name = Filename.concat "fixtures" name
 let obj name = Filename.concat "fixtures/.dcx.objs/byte" name
 
-let units ?visibility () =
+let units () =
   [
-    Support.project_unit ?visibility ~source:(fx "dcx_used.ml")
-      ~cmt:(obj "dcx_used.cmt") ~cmti:(obj "dcx_used.cmti")
-      ~interface_source:(fx "dcx_used.mli") ();
-    Support.project_unit ?visibility ~source:(fx "dcx_lone.ml")
-      ~cmt:(obj "dcx_lone.cmt") ~cmti:(obj "dcx_lone.cmti")
-      ~interface_source:(fx "dcx_lone.mli") ();
-    Support.project_unit ?visibility ~source:(fx "dci_a.ml")
-      ~cmt:(obj "dci_a.cmt") ~cmti:(obj "dci_a.cmti")
-      ~interface_source:(fx "dci_a.mli") ();
-    Support.project_unit ?visibility ~source:(fx "dci_b.ml")
-      ~cmt:(obj "dci_b.cmt") ~cmti:(obj "dci_b.cmti")
-      ~interface_source:(fx "dci_b.mli") ();
-    Support.project_unit ?visibility ~source:(fx "dci_self.ml")
-      ~cmt:(obj "dci_self.cmt") ();
+    Support.project_unit ~source:(fx "dcx_used.ml") ~cmt:(obj "dcx_used.cmt")
+      ~cmti:(obj "dcx_used.cmti") ~interface_source:(fx "dcx_used.mli") ();
+    Support.project_unit ~source:(fx "dcx_lone.ml") ~cmt:(obj "dcx_lone.cmt")
+      ~cmti:(obj "dcx_lone.cmti") ~interface_source:(fx "dcx_lone.mli") ();
+    Support.project_unit ~source:(fx "dci_a.ml") ~cmt:(obj "dci_a.cmt")
+      ~cmti:(obj "dci_a.cmti") ~interface_source:(fx "dci_a.mli") ();
+    Support.project_unit ~source:(fx "dci_b.ml") ~cmt:(obj "dci_b.cmt")
+      ~cmti:(obj "dci_b.cmti") ~interface_source:(fx "dci_b.mli") ();
+    Support.project_unit ~source:(fx "dci_self.ml") ~cmt:(obj "dci_self.cmt") ();
     Support.project_unit ~source:(fx "dcx_root.ml")
       ~cmt:"fixtures/.dcx_root.eobjs/byte/dune__exe__Dcx_root.cmt"
       ~kind:Litany.Roster.Executable ();
@@ -111,29 +109,14 @@ let findings =
             (list (quad string string int string))
             (view (Support.project_report [ rule ] (units ())))
             (view rep));
-      test "public visibility roots the library; closed-world reopens it"
-        (fun () ->
-          let rep =
-            Support.project_report [ rule ]
-              (units ~visibility:Litany.Roster.Public ())
-          in
+      test "the open world roots every library" (fun () ->
+          let rep = Support.project_report [ open_rule ] (units ()) in
           no_failures rep;
           (* Only the executable's own export stays a candidate. *)
-          equal ~msg:"open world, public library"
+          equal ~msg:"open world, every library public"
             (list (quad string string int string))
             [ ("dead-code", fx "dcx_root.ml", 2, dead "dead_helper") ]
-            (view rep);
-          let closed = Litany_rules.Dead_code.v ~closed_world:true in
-          let rep =
-            Support.project_report [ closed ]
-              (units ~visibility:Litany.Roster.Public ())
-          in
-          no_failures rep;
-          equal ~msg:"closed world restores the full set" (list string)
-            (List.map
-               (fun (_, _, _, m) -> m)
-               (view (Support.project_report [ rule ] (units ()))))
-            (List.map (fun (_, _, _, m) -> m) (view rep)));
+            (view rep));
     ]
 
 let contrast =
@@ -148,7 +131,7 @@ let contrast =
            reported by both. *)
           let rep =
             Support.project_report
-              [ rule; Litany_rules.Unused_export.rule ]
+              [ rule; Litany_rules.Unused_export.v ~closed_world:true ]
               (units ())
           in
           no_failures rep;

@@ -45,7 +45,6 @@ val both_ways :
 val report :
   ?cmti:string ->
   ?kind:Litany.Roster.kind ->
-  ?visibility:Litany.Roster.visibility ->
   ?kindless:bool ->
   Litany.Rule.t ->
   source:string ->
@@ -56,12 +55,11 @@ val report :
     dune compiled it: its recorded load path anchored at [cmt]'s build context
     root ({!compile_dir}); a unit that fails the import filter fails the test.
     [cmti] names the unit's interface artifact for the suites whose rule reads
-    [Litany.Unit.interface]; [kind] sets the roster entry's stanza kind and
-    [visibility] the owning library's visibility, for the suites whose rule
-    gates on them; all default to none. An entry without [kind] still has the
-    kind its artifact's dune object directory names; [kindless] (default
-    [false]) names an {!outside_objs} copy instead, for the unknown-kind run. The run is
-    checked {!both_ways}. *)
+    [Litany.Unit.interface]; [kind] sets the roster entry's stanza kind, for the
+    suites whose rule gates on it; both default to none. An entry without [kind]
+    still has the kind its artifact's dune object directory names; [kindless]
+    (default [false]) names an {!outside_objs} copy instead, for the
+    unknown-kind run. The run is checked {!both_ways}. *)
 
 val fire_lines : source:string -> int list
 (** [fire_lines ~source] is the ascending list of 1-based line numbers of
@@ -71,7 +69,6 @@ val check_markers :
   ?message:string ->
   ?cmti:string ->
   ?kind:Litany.Roster.kind ->
-  ?visibility:Litany.Roster.visibility ->
   Litany.Rule.t ->
   source:string ->
   cmt:string ->
@@ -117,16 +114,15 @@ val project_unit :
   ?cmti:string ->
   ?interface_source:string ->
   ?library:string ->
-  ?visibility:Litany.Roster.visibility ->
   ?kind:Litany.Roster.kind ->
   source:string ->
   cmt:string ->
   unit ->
   project_unit
 (** [project_unit ~source ~cmt ()] is a fixture-workspace unit. [library]
-    defaults to ["fixlib"], [visibility] to [Private] (so exports are
-    candidates, not roots), [kind] to [Library] — every default keeps the roster
-    project-capable. *)
+    defaults to ["fixlib"], [kind] to [Library] — every default keeps the roster
+    project-capable. Every library is public: a suite whose library exports must
+    be candidates runs its rule closed-world. *)
 
 val project_report :
   ?vouched:bool ->

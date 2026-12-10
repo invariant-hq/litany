@@ -34,19 +34,21 @@
 
     {v
     (unit (source lib/foo.ml) (cmt _build/default/lib/.foo.objs/byte/foo.cmt)
-          (cmti ...) (pp-source ...) (intf-source lib/foo.mli) (library foo)
-          (public true) (kind lib))
+          (cmti ...) (intf-source lib/foo.mli) (library foo) (kind lib))
     v}
 
-    Only [source] and one of [cmt]/[cmti] are required in a [unit] form; unknown
-    fields are errors — the schema is closed. The [(complete ...)] form of
-    earlier releases is a decode error naming it: a unit file names artifacts,
-    and whether a run may rely on the build that made them is said once, by
-    [litany check --units FILE --built]. A file that supplies [library],
-    [public], and [kind] for every unit, read under [--built], is a
-    project-capable roster: project rules work outside dune. A [unit] form
-    without [public] decodes with [Unknown] visibility. A [unit] form without
-    [kind] decodes without a declared kind (and encodes back without one); its
+    Only one of [cmt]/[cmti] is required in a [unit] form; unknown fields are
+    errors — the schema is closed. [source] states the unit's origin, the file
+    findings anchor in; without it the artifact decides ({!Unit.load}), as for a
+    dune roster, which saves none. Forms of earlier releases are decode errors
+    naming them: [(complete ...)] (a unit file names artifacts, and whether a
+    run may rely on the build that made them is said once, by
+    [litany check --units FILE --built]), [pp-source] (the artifact names the
+    compiler's input) and [public] (every library is public unless the
+    configuration says [(closed-world true)]). A file that supplies [library]
+    and [kind] for every unit, read under [--built], is a project-capable
+    roster: project rules work outside dune. A [unit] form without [kind]
+    decodes without a declared kind (and encodes back without one); its
     {!Roster.Entry.kind} is the kind its artifact's dune object directory names,
     if any. With no object directory in its path it has no kind, and a file none
     of whose units has one withholds the kind-gated rules — a run that is not
@@ -79,8 +81,8 @@ module Unit_file : sig
       runs for equal rosters. [litany units --save] writes it; [--dump]
       pretty-prints the human sexp form instead.
 
-      Raises [Invalid_argument] if two entries of [r] share a source path — such
-      a roster has no serialization {!decode} accepts. *)
+      Raises [Invalid_argument] if two entries of [r] state the same source path
+      — such a roster has no serialization {!decode} accepts. *)
 
   val pp_error : Format.formatter -> error -> unit
   (** [pp_error ppf e] formats [e] with its byte offset for the refusal message.
@@ -109,24 +111,22 @@ end
     [dune describe], no lock, no second subprocess. The artifact walk of the
     default context is the enumeration; each unit's stanza is recovered from its
     object directory's name ([.NAME.objs] a library, [.NAME.eobjs] an
-    executable-family stanza — dune's own naming, not a guess); a tolerant
-    s-expression scan of the stanza directory's [dune] file classifies it
-    (library visibility from [(public_name ...)], [Test] against [Executable]
-    from the stanza names) — when the scan cannot answer, the entry carries
-    [Roster.Unknown] or declares no kind: unknown is stated, never guessed (its
-    {!Roster.Entry.kind} is still the family the object directory names). The
-    compile directory is the context root, [_build/default]: dune runs every
-    compiler action there ([(chdir _build/default (run ocamlc ...))], probed
-    with [dune rules]), so each unit's recorded load path — its own library
-    directories, its dependencies wherever they are installed, the standard
-    library — is relative to it. After a green [@check] the walk finds exactly
-    what describe used to report, plus the [(test)] stanzas describe always
-    omitted. A wholly missing default context refuses ([No_build_tree]) — never
-    an empty roster; under [--built] on a dirty but existing tree a never-built
-    module is {e absent} (not skipped), which is why [--built] is the caller's
-    word that the build succeeded — the default (forwarded, near-instant beside
-    a watch) build closes that gap itself. A stale walk costs witness-gated
-    skips, never findings.
+    executable-family stanza, tests included — dune's own naming, not a guess),
+    which gives the entry its library name and kind. No entry states a source:
+    each artifact names its compiler input, and the loader pairs it with its
+    origin by the rules {!Unit.load} states — dune's conventions among them
+    ([x.pp.ml] made from [x.ml], [copy_files#] copies). The compile directory is
+    the context root, [_build/default]: dune runs every compiler action there
+    ([(chdir _build/default (run ocamlc ...))], probed with [dune rules]), so
+    each unit's recorded load path — its own library directories, its
+    dependencies wherever they are installed, the standard library — is relative
+    to it. After a green [@check] the walk finds every stanza's units, [(test)]
+    stanzas included. A wholly missing default context refuses ([No_build_tree])
+    — never an empty roster; under [--built] on a dirty but existing tree a
+    never-built module is {e absent} (not skipped), which is why [--built] is
+    the caller's word that the build succeeded — the default (forwarded,
+    near-instant beside a watch) build closes that gap itself. A stale walk
+    costs witness-gated skips, never findings.
 
     Two dune-generated shapes are excluded from the roster wholesale: units
     whose stanza directory sits inside a dot directory ([.NAME.inline-tests]

@@ -98,10 +98,10 @@ let measure_corpus () =
         match outcome with
         | Ok u ->
             (match Litany.Unit.Witness.kind (Litany.Unit.witness u) with
-            | Direct -> incr direct
+            | Direct | Copied -> incr direct
             | Derived -> incr derived);
             true
-        | Error sk -> (
+        | Error (_, sk) -> (
             let slug = skip_slug sk in
             Hashtbl.replace skips slug
               (1 + Option.value (Hashtbl.find_opt skips slug) ~default:0);

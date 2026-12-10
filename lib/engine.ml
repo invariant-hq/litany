@@ -20,6 +20,9 @@ module Report = struct
      reader below is a derivation over them, so a replayed unit, a demoted
      unit, and a fresh one are the same data answering the same questions. *)
   type contribution = {
+    path : string;
+        (** The path the unit is reported under ([Unit.path]): the artifact
+            decides it, so a replayed row carries it. *)
     unit_name : string;
         (** The compilation unit name the compiler recorded — the ambiguity
             tabulation reads it on fresh and replayed rows alike. *)
@@ -1732,7 +1735,6 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
   (* One entry's whole pass, so the per-entry [progress] tick below fires
      once per entry on every path — replayed, analyzed, or skipped. *)
   let pass_unit entry =
-    let path = Roster.Entry.source entry in
     let replayed =
       match unit_cache with
       | None -> None
@@ -1746,11 +1748,11 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
     in
     match replayed with
     | Some (c, bytes) ->
-        absorb path c;
+        absorb c.path c;
         Option.iter (fun cap -> cap entry bytes) capture
     | None -> (
         match load entry with
-        | Error sk -> rows := (path, Report.Skip sk) :: !rows
+        | Error (path, sk) -> rows := (path, Report.Skip sk) :: !rows
         | Ok u ->
             let c =
               match Unit.generated u with
@@ -1764,7 +1766,8 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
                        never an anonymous count. *)
                   let facts, cfailures = collect_project u in
                   {
-                    Report.unit_name = Unit.name u;
+                    Report.path = Unit.path u;
+                    unit_name = Unit.name u;
                     generated;
                     kept = [];
                     audits = [];
@@ -1781,7 +1784,8 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
                   let r = analyze ~kinds ~suppress u in
                   let facts, cfailures = collect_project u in
                   {
-                    Report.unit_name = Unit.name u;
+                    Report.path = Unit.path u;
+                    unit_name = Unit.name u;
                     generated = None;
                     kept =
                       List.map (fun (rule, _, f) -> (Rule.name rule, f)) r.kept;
@@ -1801,7 +1805,7 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
                     reads = Naming.Resolver.reads (Unit.resolver u);
                   }
             in
-            absorb path c;
+            absorb c.path c;
             (* Encode once, on demand: a plain run pays no Marshal of the
                  row itself. *)
             let bytes = lazy (encode_payload c) in
@@ -1814,10 +1818,13 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
   (* An interface-only module with a fresh cmti records no row: it is not a
      unit yet, so neither judged nor skipped ([Unit.interface_only]). *)
   let pass entry =
-    match Unit.interface_only entry with
-    | Some (Ok ()) -> ()
-    | Some (Error sk) ->
-        rows := (Roster.Entry.source entry, Report.Skip sk) :: !rows
+    match
+      Unit.interface_only
+        ~compile_dir:(Roster.compile_dir roster)
+        ~vouched:(Roster.vouched roster) entry
+    with
+    | Some (Ok _) -> ()
+    | Some (Error (path, sk)) -> rows := (path, Report.Skip sk) :: !rows
     | None -> pass_unit entry
   in
   List.iter

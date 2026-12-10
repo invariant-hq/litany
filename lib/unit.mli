@@ -6,16 +6,16 @@
 (** Admitted units: a source file joined with the artifact the compiler proved
     against it.
 
-    A unit is an editable source file paired with the [.cmt] the compiler
-    emitted for it, admitted only under a freshness {!Witness}: the digest the
-    compiler recorded of the bytes it read equals the digest of the bytes on
-    disk, and every interface the compiler typed it against is still the one on
-    the unit's own load path (the import filter, {!load}). {!type:t} has no
-    other constructor, so a typed finding on unverified code is unrepresentable
-    — this is the whole replacement for evidence bureaucracy, and it holds or
-    fails identically whoever ran the build. A candidate that fails admission is
-    a {!Skip} with an enumerated reason, listed in the summary; silence is never
-    ambiguous.
+    A unit is the [.cmt] the compiler emitted paired with its origin, the
+    editable source it was made from, admitted only under a freshness
+    {!Witness}: the digest the compiler recorded of the bytes it read equals the
+    digest of the bytes on disk, and every interface the compiler typed it
+    against is still the one on the unit's own load path (the import filter,
+    {!load}). {!type:t} has no other constructor, so a typed finding on
+    unverified code is unrepresentable — this is the whole replacement for
+    evidence bureaucracy, and it holds or fails identically whoever ran the
+    build. A candidate that fails admission is a {!Skip} with an enumerated
+    reason, listed in the summary; silence is never ambiguous.
 
     The two checks cover the unit's bytes and the interfaces it read. The rest
     of what typed it — the command line ([-open], flags), the set of modules the
@@ -39,12 +39,17 @@ module Witness : sig
   (** The type for witness kinds. *)
   type kind =
     | Direct
-        (** The digest of the source-tree file the user edits equals
+        (** The digest of the origin, the file the user edits, equals
             [cmt_source_digest]. *)
+    | Copied
+        (** The compiler read a copy of the origin made by the build
+            ([copy_files#]): its first line is [# 1 "ORIGIN"], the rest is the
+            origin's bytes exactly, and its digest equals [cmt_source_digest].
+        *)
     | Derived
-        (** The compiler read a built pp file: the digest matches the entry's
-            [preprocessed_source], and build currency held at load time (see
-            {!Unit.load}). *)
+        (** The compiler read a file the build derived from the origin (a
+            [.pp.ml]): its digest equals [cmt_source_digest], and the run is
+            vouched (see {!Unit.load}). *)
 
   type t
   (** The type for freshness witnesses. *)
@@ -54,16 +59,16 @@ module Witness : sig
 
   val anchor : t -> string
   (** [anchor w] is the path of the file whose digest matched
-      [cmt_source_digest] — the editable source for [Direct], the built
-      preprocessed source for [Derived]. [_build] copies are never the anchor,
-      except for generated units whose only source is in [_build]. *)
+      [cmt_source_digest] — the origin for [Direct], the compiler's input for
+      [Copied] and [Derived]. A generated unit's anchor is its input, in the
+      build tree. *)
 
   val source_digest : t -> string
-  (** [source_digest w] is the 16-byte raw digest of the {e editable} source
-      captured at join time — for [Derived] units too, where the anchor digest
-      is the pp file's. It is the write baseline for fixes: an edit is
-      discarded, not written, if the file's digest no longer equals it at write
-      time. The write-time comparison is admission's ([Digest0]). *)
+  (** [source_digest w] is the 16-byte raw digest of the origin captured at join
+      time — for [Copied] and [Derived] units too, where the anchor digest is
+      the input's. It is the write baseline for fixes: an edit is discarded, not
+      written, if the file's digest no longer equals it at write time.  The
+      write-time comparison is admission's ([Digest0]). *)
 
   val pp : Format.formatter -> t -> unit
   (** [pp ppf w] formats [w] for debugging. The output is not stable. *)
@@ -102,20 +107,17 @@ module Skip : sig
             decode; a cheap counted skip (~0.2 ms), the common case in shared
             build stores. *)
     | Missing_source
-        (** The entry's source path does not exist or cannot be read. *)
+        (** The unit's origin, or the compiler input admission must read, does
+            not exist or cannot be read. *)
     | Missing_artifact
-        (** No admissible artifact: the entry's [cmt] path is absent (also the
-            1.0 outcome for interface-only entries), does not exist, or is a
-            dangling symlink — normal in artifact directories. Also the outcome
-            for a unit whose compiler input was a derived file the entry does
-            not name — [-pp] in [cmt_args] with no [preprocessed_source], or a
-            recorded source name that is not the supplied source's: the Derived
-            witness has no anchor. *)
+        (** No admissible artifact: the entry names no [cmt] (nor, for an
+            interface-only module, a [cmti]), or it does not exist, or is a
+            dangling symlink — normal in artifact directories. *)
     | Unvouched
-        (** The unit was compiled from a preprocessed input and the run is not
-            vouched ({!Roster.vouched}): that the input was made from the
-            current source is the build's guarantee, and nothing local can check
-            it. *)
+        (** The unit's compiler input is not its origin but a file the build
+            derived from it (a [.pp.ml]), and the run is not vouched
+            ({!Roster.vouched}): that the input was made from the current origin
+            is the build's guarantee, and nothing local can check it. *)
     | Unreadable of string
         (** The artifact failed to decode after a good magic number —
             truncation, corruption. The string is a one-line detail for the
@@ -177,51 +179,62 @@ val load :
   compile_dir:string ->
   vouched:bool ->
   Roster.Entry.t ->
-  (t, Skip.t) result
-(** [load ~interfaces ~compile_dir ~vouched e] joins [e]'s source with its
-    artifact, admitting it under a freshness witness and the import filter or
-    returning the skip that names why not. This is the loader — the one place
-    artifact bytes are read and Marshal-decoded, exactly once per unit per run.
+  (t, string * Skip.t) result
+(** [load ~interfaces ~compile_dir ~vouched e] pairs [e]'s artifact with its
+    origin and admits it under a freshness witness and the import filter, or is
+    the skip that names why not, with the path the unit is reported under: its
+    origin once the artifact has said what it is, else {!Roster.Entry.name}.
+    This is the loader — the one place artifact bytes are read and
+    Marshal-decoded, exactly once per unit per run.
 
     Admission, in order: the artifact's magic number is checked before any
-    decode ([Skip.Wrong_magic]; the driver may additionally pre-scan magic
-    numbers across the roster to refuse wholesale, naming both compiler
-    versions, before any unit loads); the cmt is decoded ([Skip.Unreadable],
-    [Skip.Partial_or_packed]); the witness is checked — {e Direct} when the
-    compiler read the editable source (no [preprocessed_source] and no [-pp] in
-    [cmt_args]; units compiled under [-ppx] alone join Direct too): the editable
-    source's digest must equal [cmt_source_digest], else [Skip.Stale] — unless
-    the recorded source name's basename is not the supplied source's (compared
-    as strings, never resolved as paths): the compiler then read a derived file
-    the entry does not name, so the Derived witness has no anchor and the skip
-    is [Skip.Missing_artifact], not a staleness claim about a file the compiler
-    never read. {e Derived} when the compiler read a built pp file
-    ([preprocessed_source] named, or [-pp] in [cmt_args] — the latter without a
-    [preprocessed_source] path is [Skip.Missing_artifact], naming the missing pp
-    file): the pp file's digest must match ([Skip.Stale] otherwise) {e and}
-    [vouched] must hold ([Skip.Unvouched]). The digest is the compiler's,
-    BLAKE128. Recorded paths
-    ([cmt_builddir], [cmt_sourcefile]) are never resolved as filesystem paths:
-    build-path prefix mapping makes them fictitious in real artifacts, and the
-    adapter-supplied paths are the only anchors.
+    decode ([Skip.Wrong_magic]); the cmt is decoded ([Skip.Unreadable]); a
+    partial implementation or a packed module is [Skip.Partial_or_packed].
+
+    {e Pairing.} The compiler's input is [compile_dir / cmt_sourcefile] — the
+    path given on the compiler's command line ([cmt_builddir] is never read).
+    The origin is the entry's stated source ({!Roster.Entry.source}) when it
+    states one — of the input's own basename it is the input's twin, under
+    another name the input was made from it. Otherwise: the same relative path
+    under the source root (litany's working directory) if that file exists; else
+    dune's conventions — an input [x.pp.ml] was made from [x.ml] ([.pp.mli] from
+    [.mli]); an input whose first line is [# 1 "PATH"], [PATH] of the input's
+    own basename, was copied from [PATH] ([copy_files#], [copy#]), and is
+    [Skip.Stale] unless its remaining bytes are exactly [PATH]'s — the origin
+    changed since the build (a directive naming another file, a generator's
+    own, names no origin). Else the unit is {e generated}: its
+    input is its only file, it is reported at that build-tree path, and it is
+    facts-only ({!generated}).
+
+    {e The witness.} [Direct] when the origin's digest equals
+    [cmt_source_digest]. [Copied] when the copy's does and the copy holds the origin's bytes. [Derived] when the input
+    was made from the origin — a [.pp.ml], or a stated origin under another name
+    — and the input's digest equals [cmt_source_digest], {e and} [vouched] holds
+    ([Skip.Unvouched] otherwise): nothing local can check that the input was
+    made from the current origin. A digest that matches nothing is [Skip.Stale].
 
     Last, the {e import filter}: the unit's load path is its own [cmt_loadpath],
     visible entries then hidden, each relative entry (the empty entry, the
     compiler's working directory, included) anchored at [compile_dir] — the
     directory the compiler ran in, a fact the lane supplies
-    ([Roster.compile_dir]); [cmt_builddir] is never read. For each
-    [(name, Some crc)] of [cmt_imports] the first [name.cmi] along that path
-    must exist and carry [crc] ({!Naming.Resolver.check_imports}), else
-    [Skip.Missing_import] or [Skip.Stale_import] naming it. Imports without a
-    CRC (alias modules under [-no-alias-deps]) and the unit's own interface (the
-    compiler reads it beside its output, never along the path) are not checked.
-    Interface files are read through [interfaces], the process's store, so a
-    directory or file is read once whatever the number of units naming it.
+    ([Roster.compile_dir]). For each [(name, Some crc)] of [cmt_imports] the
+    first [name.cmi] along that path must exist and carry [crc]
+    ({!Naming.Resolver.check_imports}), else [Skip.Missing_import] or
+    [Skip.Stale_import] naming it. Imports without a CRC (alias modules under
+    [-no-alias-deps]) and the unit's own interface (the compiler reads it beside
+    its output, never along the path) are not checked. Interface files are read
+    through [interfaces], the process's store, so a directory or file is read
+    once whatever the number of units naming it.
 
     [vouched] is the lane's word that the build which made the artifact
     succeeded ({!Roster.vouched}): this run executed the build and it exited 0,
     dune ran litany as an action after its dependencies built, or the caller
     passed [--built].
+
+    A [Copied] unit's tree is moved into its origin's coordinates: the directive
+    line shifts every byte offset by its length, so each location naming the
+    origin is shifted back, and the unit's findings, slices and fixes address
+    the origin's bytes.
 
     The loaded unit's names resolve along that same load path, through the
     interfaces that passed the filter ({!scope}); its {!scope} extends that
@@ -229,56 +242,74 @@ val load :
     [cmt_declaration_dependencies], under the load-bearing filter documented at
     {!Naming.Scope}. *)
 
-val interface_only : Roster.Entry.t -> (unit, Skip.t) result option
-(** [interface_only e] is [None] unless [e] is an interface-only module
-    ({!Roster.Entry.interface_only}: an [.mli] source naming no [.cmt]). Such a
-    module is not a unit this release lints (the engine records no row for it:
-    neither judged nor skipped, like a companion interface) when its [.cmti]
-    exists and records the digest of the source's bytes — [Some (Ok ())].
-    Otherwise it is the skip that names why:
-    [Some (Error Skip.Missing_artifact)] without a [.cmti], [Skip.Stale] when
-    the digest disagrees, and the magic, decode and missing-source skips as in
-    {!load}. *)
+val interface_only :
+  compile_dir:string ->
+  vouched:bool ->
+  Roster.Entry.t ->
+  (string, string * Skip.t) result option
+(** [interface_only ~compile_dir ~vouched e] is [None] unless [e] is an
+    interface-only module ({!Roster.Entry.interface_only}: a [.cmti] and no
+    [.cmt]). Such a module is not a unit this release lints (the engine records
+    no row for it: neither judged nor skipped, like a companion interface) when
+    its [.cmti] pairs and is fresh as {!load} pairs and admits an implementation
+    — [Some (Ok origin)]. Otherwise it is the skip that names why, with the path
+    it is reported under: [Skip.Missing_artifact] without a [.cmti], and the
+    magic, decode, pairing and digest skips as in {!load}. *)
+
+val rejoin :
+  compile_dir:string ->
+  vouched:bool ->
+  Roster.Entry.t ->
+  sourcefile:string ->
+  recorded:string ->
+  (Source.t * Source.t option * Witness.t) option
+(** [rejoin ~compile_dir ~vouched e ~sourcefile ~recorded] is {!load}'s pairing
+    and witness for [e] without decoding its artifact, given the artifact's
+    [cmt_sourcefile] and [cmt_source_digest] as an earlier {!load} found them
+    ({!compiled_from}): the origin's source, the interface source and the
+    witness, or [None] when the unit would not be admitted on its bytes. The
+    result cache re-checks a stored row with it: a hit performs no decode, and
+    the files the artifact pairs with are not key components. *)
 
 (** {1:queries Queries} *)
 
 val path : t -> string
-(** [path u] is the editable source path, as adapter-supplied. Findings of [u]
-    anchor only in this file. *)
+(** [path u] is [u]'s origin ({!load}), or its build-tree input when [u] is
+    generated. Findings of [u] anchor only in this file. *)
 
 val name : t -> string
 (** [name u] is the compilation unit name the compiler recorded — ["Foo"] for
     [foo.ml]. *)
 
 val source : t -> Source.t
-(** [source u] is the editable source joined at load time — the exact bytes the
-    witness digested. *)
+(** [source u] is the origin's bytes read at load time — those the witness
+    digested for [Direct], those the copy carries for [Copied]. *)
 
 val interface_source : t -> Source.t option
-(** [interface_source u] is the unit's paired interface source ([.mli]), read
-    once at load time, or [None] when the roster entry named none or the named
-    file could not be read. It is the text lane's second file: source rules
-    ([Rule.source]) run over it and their findings anchor in it; no other
-    substrate derives from it. Unlike {!source} it is not witness-checked — a
-    text finding is a claim about exactly the bytes read, so staleness cannot
-    place it on unverified code; the driver's end-of-run revalidation re-reads
-    it at render like any analyzed source. *)
+(** [interface_source u] is the unit's interface source ([.mli]) — the entry's
+    stated one, else the [.mli] beside the origin — read once at load time, or
+    [None] when there is none, the unit is generated, or the file could not be
+    read. It is the text lane's second file: source rules ([Rule.source]) run
+    over it and their findings anchor in it; no other substrate derives from it.
+    Unlike {!source} it is not witness-checked — a text finding is a claim about
+    exactly the bytes read, so staleness cannot place it on unverified code; the
+    driver's end-of-run revalidation re-reads it at render like any analyzed
+    source. *)
 
 val witness : t -> Witness.t
 (** [witness u] is the proof [u] was admitted under. *)
 
 val generated : t -> string option
-(** [generated u] is [Some why] iff [u]'s admitted source identifies itself as
-    generated, [why] naming what classified it — ["path ends in .ml-gen"]
-    (dune-generated alias modules), or ["line directive names lexer.mll"] when
-    its digest-verified bytes carry an OCaml line directive [# N "file"] naming
-    an [.mll] or [.mly] file — ocamllex/menhir output by the tools' own
-    convention. Line directives naming [.ml] files (cppo, ppx dumps of
-    hand-written sources) do not classify: those sources are editable and keep
-    linting. Generated units admit normally; the engine gives them the
-    facts-only outcome — no findings in files the user cannot edit
-    ([Engine.Report.outcome]). The lexical classification stands in until build
-    systems can declare their generated outputs to the adapter directly.
+(** [generated u] is [Some why] iff [u] is generated, [why] naming what
+    classified it — ["no source file pairs with it"] when no origin pairs with
+    its input ({!load}), ["path ends in .ml-gen"] (dune-generated alias
+    modules), or ["line directive names lexer.mll"] when its digest-verified
+    bytes carry an OCaml line directive [# N "file"] naming an [.mll] or [.mly]
+    file — ocamllex/menhir output by the tools' own convention. Line directives
+    naming [.ml] files (cppo, ppx dumps of hand-written sources) do not
+    classify: those sources are editable and keep linting. Generated units admit
+    normally; the engine gives them the facts-only outcome — no findings in
+    files the user cannot edit ([Engine.Report.outcome]).
 
     The classification scan is lexical (raw bytes, no string/comment awareness),
     so a hand-written file that merely {e quotes} a directive line in a string
@@ -297,22 +328,19 @@ val preprocessed : t -> bool
 (** {1:metadata Project metadata}
 
     The roster entry's ownership facts, re-exposed with type equations so
-    project-rule [collect] callbacks read them without a roster argument — and
-    so [Litany.Unit.Public] is a nameable constructor for every facade user. *)
-
-(** The type for library visibility, equal to [Roster.visibility]. [Unknown] is
-    treated as [Public] wherever root policy applies. *)
-type visibility = Roster.visibility = Public | Private | Unknown
+    project-rule [collect] callbacks read them without a roster argument. Every
+    library is public: its exports may have consumers outside the workspace,
+    unless the configuration says [(closed-world true)]. *)
 
 (** The type for stanza kinds, equal to [Roster.kind]. *)
 type kind = Roster.kind = Library | Executable | Test
 
+val compiled_from : t -> string * string
+(** [compiled_from u] is [u]'s artifact's [cmt_sourcefile] and
+    [cmt_source_digest], for {!rejoin}. *)
+
 val library : t -> string option
 (** [library u] is the owning library's name, if known. *)
-
-val visibility : t -> visibility
-(** [visibility u] is the owning library's visibility, as the roster entry
-    carried it. *)
 
 val kind : t -> kind option
 (** [kind u] is the owning stanza's kind, if known. *)

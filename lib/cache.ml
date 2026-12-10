@@ -24,10 +24,12 @@ module Key = struct
      used to NUL-pack into five composite slots are named components in their
      own right, framed here rather than at the call site. v3: the compile
      directory (a unit's load path is anchored there) and the compiler's
-     input when it is not the source (a preprocessed unit's [.pp.ml]). *)
-  let encode ~cmt_digest ~cmti_digest ~source_path ~source_digest ~input_digest
-      ~compile_dir ~interface_source ~library ~visibility ~kind
-      ~config_fingerprint ~vouched ~selected_rules ~binary_digest =
+     input when it is not the source. v4: the unit's files leave the key —
+     the artifact names them, so they are known only after a decode the key
+     must not need; what the entry states of them stays. *)
+  let encode ~cmt_digest ~cmti_digest ~source ~interface_source ~compile_dir
+      ~library ~kind ~config_fingerprint ~vouched ~selected_rules ~binary_digest
+      =
     let b = Buffer.create 192 in
     let field s =
       Buffer.add_string b (string_of_int (String.length s));
@@ -41,24 +43,16 @@ module Key = struct
           Buffer.add_string b "+\n";
           field s
     in
-    Buffer.add_string b "litany-cache-key-v3\n";
+    Buffer.add_string b "litany-cache-key-v4\n";
     field cmt_digest;
     opt_field cmti_digest;
-    field source_path;
-    field source_digest;
-    opt_field input_digest;
+    opt_field source;
+    opt_field interface_source;
     field compile_dir;
-    (match interface_source with
-    | None -> Buffer.add_string b "-\n"
-    | Some (path, digest) ->
-        Buffer.add_string b "+\n";
-        field path;
-        field digest);
     opt_field library;
-    field visibility;
     opt_field kind;
     field config_fingerprint;
-    field (if vouched then "build-current" else "no-build");
+    field (if vouched then "vouched" else "not-vouched");
     let rules = List.sort_uniq String.compare selected_rules in
     Buffer.add_string b (string_of_int (List.length rules));
     Buffer.add_char b '\n';
@@ -66,13 +60,12 @@ module Key = struct
     field binary_digest;
     Buffer.contents b
 
-  let v ~cmt_digest ~cmti_digest ~source_path ~source_digest ~input_digest
-      ~compile_dir ~interface_source ~library ~visibility ~kind
-      ~config_fingerprint ~vouched ~selected_rules ~binary_digest =
+  let v ~cmt_digest ~cmti_digest ~source ~interface_source ~compile_dir ~library
+      ~kind ~config_fingerprint ~vouched ~selected_rules ~binary_digest =
     Digest.BLAKE128.string
-      (encode ~cmt_digest ~cmti_digest ~source_path ~source_digest ~input_digest
-         ~compile_dir ~interface_source ~library ~visibility ~kind
-         ~config_fingerprint ~vouched ~selected_rules ~binary_digest)
+      (encode ~cmt_digest ~cmti_digest ~source ~interface_source ~compile_dir
+         ~library ~kind ~config_fingerprint ~vouched ~selected_rules
+         ~binary_digest)
 
   let to_hex = Digest.BLAKE128.to_hex
   let equal = String.equal

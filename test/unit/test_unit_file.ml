@@ -31,10 +31,8 @@ let entry_repr e =
   ( Entry.source e,
     Entry.cmt e,
     Entry.cmti e,
-    Entry.preprocessed_source e,
     Entry.interface_source e,
     Entry.library e,
-    Entry.visibility e,
     Entry.kind e )
 
 let roster_repr r =
@@ -61,13 +59,13 @@ let full_roster =
     [
       Entry.v ~source:"lib/a.ml" ~cmt:"_build/default/lib/.a.objs/byte/a.cmt"
         ~cmti:"_build/default/lib/.a.objs/byte/a.cmti"
-        ~preprocessed_source:"_build/default/lib/a.pp.ml"
-        ~interface_source:"lib/a.mli" ~library:"a" ~visibility:Roster.Public
-        ~kind:Roster.Library ();
+        ~interface_source:"lib/a.mli" ~library:"a" ~kind:Roster.Library ();
       Entry.v ~source:"bin/m.ml" ~cmt:"_build/default/bin/.m.eobjs/byte/m.cmt"
-        ~library:"m" ~visibility:Roster.Private ~kind:Roster.Executable ();
+        ~library:"m" ~kind:Roster.Executable ();
       Entry.v ~source:"test/t.ml" ~cmt:"_build/default/test/.t.objs/byte/t.cmt"
         ~library:"t" ~kind:Roster.Test ();
+      Entry.v ~cmt:"_build/default/lib/.a.objs/byte/a__B.cmt" ~library:"a"
+        ~kind:Roster.Library ();
     ]
 
 let partial_roster =
@@ -102,13 +100,11 @@ let decode_golden_tests =
             (Roster.compile_dir r);
           match Roster.entries r with
           | [ e ] ->
-              equal string "lib/foo.ml" (Entry.source e);
+              equal (option string) (Some "lib/foo.ml") (Entry.source e);
               equal (option string)
                 (Some "_build/default/lib/.foo.objs/byte/foo.cmt") (Entry.cmt e);
               equal (option string) None (Entry.cmti e);
-              equal (option string) None (Entry.preprocessed_source e);
               equal (option string) None (Entry.library e);
-              is_true ~msg:"visibility" (Entry.visibility e = Roster.Unknown);
               (* No kind is declared — what the encoder writes back — and
                  the artifact's dune object directory names one. *)
               is_true ~msg:"declared kind" (Entry.declared_kind e = None);
@@ -121,27 +117,24 @@ let decode_golden_tests =
           is_true ~msg:"project capable once vouched"
             (Roster.project_capable (Roster.with_vouched true r));
           match Roster.entries r with
-          | [ a; m; t ] ->
-              equal string "lib/a.ml" (Entry.source a);
+          | [ a; m; t; b ] ->
+              equal (option string) (Some "lib/a.ml") (Entry.source a);
               equal (option string)
                 (Some "_build/default/lib/.a.objs/byte/a.cmti") (Entry.cmti a);
-              equal (option string) (Some "_build/default/lib/a.pp.ml")
-                (Entry.preprocessed_source a);
               equal (option string) (Some "lib/a.mli")
                 (Entry.interface_source a);
               equal (option string) (Some "a") (Entry.library a);
-              is_true ~msg:"a public" (Entry.visibility a = Roster.Public);
               is_true ~msg:"a kind" (Entry.kind a = Some Roster.Library);
-              is_true ~msg:"m private" (Entry.visibility m = Roster.Private);
               is_true ~msg:"m kind" (Entry.kind m = Some Roster.Executable);
-              is_true ~msg:"t unknown" (Entry.visibility t = Roster.Unknown);
-              is_true ~msg:"t kind" (Entry.kind t = Some Roster.Test)
-          | es -> failf "expected three entries, got %d" (List.length es));
+              is_true ~msg:"t kind" (Entry.kind t = Some Roster.Test);
+              equal ~msg:"b states no source" (option string) None
+                (Entry.source b)
+          | es -> failf "expected four entries, got %d" (List.length es));
       test "partial: a cmti-only unit" (fun () ->
           let r = decode_ok (read "golden_partial.units") in
           match Roster.entries r with
           | [ e ] ->
-              equal string "lib/iface.mli" (Entry.source e);
+              equal (option string) (Some "lib/iface.mli") (Entry.source e);
               is_true ~msg:"no cmt" (Entry.cmt e = None);
               equal (option string)
                 (Some "_build/default/lib/.i.objs/byte/iface.cmti")
@@ -152,7 +145,7 @@ let decode_golden_tests =
           equal string "dirs/\xff\xfe" (Roster.compile_dir r);
           equal (list string)
             [ "lib/caf\xe9.ml"; "we(ird\n5:).ml" ]
-            (List.map Entry.source (Roster.entries r)));
+            (List.filter_map Entry.source (Roster.entries r)));
       test "a header alone is an empty roster" (fun () ->
           let r = decode_ok header in
           equal string "." (Roster.compile_dir r);
@@ -266,11 +259,18 @@ let error_tests =
             (header ^ prefix ^ "(3:cmt5:b.cmt))")
             ~offset:(String.length header + String.length prefix)
             ~reason:"duplicate \"cmt\" field in unit form");
-      test "missing source" (fun () ->
+      test "a unit form without a source decodes: the artifact decides"
+        (fun () ->
+          match
+            Roster.entries (decode_ok (header ^ "(4:unit(3:cmt5:a.cmt))"))
+          with
+          | [ e ] -> equal (option string) None (Entry.source e)
+          | es -> failf "expected one entry, got %d" (List.length es));
+      test "a sourceless form naming neither cmt nor cmti" (fun () ->
           check_err
-            (header ^ "(4:unit(3:cmt5:a.cmt))")
+            (header ^ "(4:unit(7:library1:l))")
             ~offset:(String.length header)
-            ~reason:"unit form missing its source field");
+            ~reason:"unit form names neither cmt nor cmti");
       test "neither cmt nor cmti" (fun () ->
           check_err
             (header ^ "(4:unit(6:source4:a.ml))")
@@ -281,12 +281,20 @@ let error_tests =
             (header ^ unit_a ^ "\n" ^ unit_a)
             ~offset:(String.length header + String.length unit_a + 1)
             ~reason:"duplicate unit for source \"a.ml\"");
-      test "malformed public value" (fun () ->
-          let prefix = "(4:unit(6:source4:a.ml)(3:cmt5:a.cmt)(6:public" in
+      test "the removed fields are errors naming them" (fun () ->
+          let prefix = "(4:unit(6:source4:a.ml)(3:cmt5:a.cmt)" in
           check_err
-            (header ^ prefix ^ "3:yes))")
+            (header ^ prefix ^ "(6:public4:true))")
             ~offset:(String.length header + String.length prefix)
-            ~reason:"expected true or false for public");
+            ~reason:
+              "the public field was removed: every library is public unless \
+               the configuration says (closed-world true)";
+          check_err
+            (header ^ prefix ^ "(9:pp-source7:a.pp.ml))")
+            ~offset:(String.length header + String.length prefix)
+            ~reason:
+              "the pp-source field was removed: the artifact names the \
+               compiler's input");
       test "malformed kind value" (fun () ->
           let prefix = "(4:unit(6:source4:a.ml)(3:cmt5:a.cmt)(4:kind" in
           check_err
@@ -342,19 +350,16 @@ let error_tests =
    digits, colons, and newlines all land inside atoms. *)
 
 let gen_path = Gen.(string_of ~size:(int_range 0 12) (char_range '\x00' '\xff'))
-let gen_vis = Gen.of_list [ Roster.Public; Roster.Private; Roster.Unknown ]
 let gen_kind = Gen.of_list [ Roster.Library; Roster.Executable; Roster.Test ]
 
 let gen_entry =
   let open Gen in
   let* which = of_list [ `Cmt; `Cmti; `Both ] in
-  let+ source = gen_path
+  let+ source = option gen_path
   and+ a = gen_path
   and+ b = gen_path
-  and+ preprocessed_source = option gen_path
   and+ interface_source = option gen_path
   and+ library = option gen_path
-  and+ visibility = gen_vis
   and+ kind = option gen_kind in
   let cmt, cmti =
     match which with
@@ -362,14 +367,12 @@ let gen_entry =
     | `Cmti -> (None, Some a)
     | `Both -> (Some a, Some b)
   in
-  Entry.v ~source ?cmt ?cmti ?preprocessed_source ?interface_source ?library
-    ~visibility ?kind ()
+  Entry.v ?source ?cmt ?cmti ?interface_source ?library ?kind ()
 
 let with_source source e =
   Entry.v ~source ?cmt:(Entry.cmt e) ?cmti:(Entry.cmti e)
-    ?preprocessed_source:(Entry.preprocessed_source e)
     ?interface_source:(Entry.interface_source e) ?library:(Entry.library e)
-    ~visibility:(Entry.visibility e) ?kind:(Entry.kind e) ()
+    ?kind:(Entry.kind e) ()
 
 (* Sources are made distinct by an index prefix (itself csexp-hostile bytes:
    digits and a colon) — [decode] refuses duplicate sources, so a decodable
@@ -380,7 +383,10 @@ let gen_roster =
   and+ entries = list ~size:(int_range 0 6) gen_entry in
   let entries =
     List.mapi
-      (fun i e -> with_source (string_of_int i ^ ":" ^ Entry.source e) e)
+      (fun i e ->
+        match Entry.source e with
+        | None -> e
+        | Some source -> with_source (string_of_int i ^ ":" ^ source) e)
       entries
   in
   Roster.v ~compile_dir entries

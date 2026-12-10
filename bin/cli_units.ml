@@ -58,17 +58,12 @@ let dump roster =
   List.iter
     (fun entry ->
       let module E = Litany.Roster.Entry in
-      Buffer.add_string buf "(unit (source ";
-      atom buf (E.source entry);
-      Buffer.add_char buf ')';
+      Buffer.add_string buf "(unit";
+      Option.iter (field "source") (E.source entry);
       Option.iter (field "cmt") (E.cmt entry);
       Option.iter (field "cmti") (E.cmti entry);
-      Option.iter (field "pp-source") (E.preprocessed_source entry);
+      Option.iter (field "intf-source") (E.interface_source entry);
       Option.iter (field "library") (E.library entry);
-      (match E.visibility entry with
-      | Litany.Roster.Public -> field "public" "true"
-      | Litany.Roster.Private -> field "public" "false"
-      | Litany.Roster.Unknown -> ());
       Option.iter
         (fun k -> field "kind" (Litany.Roster.kind_to_string k))
         (E.kind entry);

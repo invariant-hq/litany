@@ -3,7 +3,6 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-type visibility = Public | Private | Unknown
 type kind = Library | Executable | Test
 
 let kind_to_string = function
@@ -16,13 +15,6 @@ let kind_of_string = function
   | "exe" -> Some Executable
   | "test" -> Some Test
   | _ -> None
-
-let pp_visibility ppf v =
-  Format.pp_print_string ppf
-    (match v with
-    | Public -> "public"
-    | Private -> "private"
-    | Unknown -> "unknown")
 
 let pp_kind ppf k =
   Format.pp_print_string ppf
@@ -49,38 +41,35 @@ let kind_of_object_dir path =
 
 module Entry = struct
   type t = {
-    source : string;
+    source : string option;
     cmt : string option;
     cmti : string option;
-    preprocessed_source : string option;
     interface_source : string option;
     library : string option;
-    visibility : visibility;
     kind : kind option;
   }
 
-  let v ~source ?cmt ?cmti ?preprocessed_source ?interface_source ?library
-      ?(visibility = Unknown) ?kind () =
-    {
-      source;
-      cmt;
-      cmti;
-      preprocessed_source;
-      interface_source;
-      library;
-      visibility;
-      kind;
-    }
+  let v ?source ?cmt ?cmti ?interface_source ?library ?kind () =
+    { source; cmt; cmti; interface_source; library; kind }
 
   let source e = e.source
   let cmt e = e.cmt
   let cmti e = e.cmti
-  let preprocessed_source e = e.preprocessed_source
   let interface_source e = e.interface_source
   let library e = e.library
-  let visibility e = e.visibility
   let declared_kind e = e.kind
-  let interface_only e = e.cmt = None && Filename.check_suffix e.source ".mli"
+
+  let name e =
+    match (e.source, e.cmt, e.cmti) with
+    | Some s, _, _ | None, Some s, _ | None, None, Some s -> s
+    | None, None, None -> ""
+
+  let interface_only e =
+    e.cmt = None
+    &&
+    match e.source with
+    | Some s -> Filename.check_suffix s ".mli"
+    | None -> e.cmti <> None
 
   (* Kind is a fact of every lane: an adapter that names none still names
      an artifact, and dune's object directory says who owns it. Derived on
@@ -101,11 +90,10 @@ module Entry = struct
     in
     let str = Format.pp_print_string in
     Format.fprintf ppf
-      "@[<hv 2>entry %s@ cmt %a@ cmti %a@ preprocessed %a@ interface %a@ \
-       library %a@ visibility %a@ kind %a@]"
-      e.source (opt str) e.cmt (opt str) e.cmti (opt str) e.preprocessed_source
-      (opt str) e.interface_source (opt str) e.library pp_visibility
-      e.visibility (opt pp_kind) (kind e)
+      "@[<hv 2>entry %s@ source %a@ cmt %a@ cmti %a@ interface %a@ library %a@ \
+       kind %a@]"
+      (name e) (opt str) e.source (opt str) e.cmt (opt str) e.cmti (opt str)
+      e.interface_source (opt str) e.library (opt pp_kind) (kind e)
 
   (* Both metadata fields project rules need; see [project_capable]. *)
   let has_project_metadata e =

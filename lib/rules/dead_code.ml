@@ -22,8 +22,8 @@ analysis cannot see.
     (* bad *)  two units using only each other, reachable from no root
     (* good *) delete the island
 
-Roots are explicit, computed from roster metadata: exports of public
-(or unknown-visibility) libraries%s, the top level of executables and
+Roots are explicit, computed from roster metadata: exports of
+libraries (every library is public)%s, the top level of executables and
 tests, and `[@litany.root "reason"]` annotations. Granularity is the
 export row: value declarations only, and intra-unit dependencies are
 conservative — a live unit keeps every export its own implementation

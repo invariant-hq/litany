@@ -38,14 +38,14 @@ let dune_roster dir =
   | r, Dune.Not_run -> r
   | _, (Dune.Succeeded | Dune.Failed) -> fail "build:false ran a build"
 
-let entry_for r source =
+let entry_for r cmt =
   match
-    List.find_opt (fun e -> Roster.Entry.source e = source) (Roster.entries r)
+    List.find_opt (fun e -> Roster.Entry.cmt e = Some cmt) (Roster.entries r)
   with
   | Some e -> e
   | None ->
-      failf "no entry for %s (have: %s)" source
-        (String.concat ", " (List.map Roster.Entry.source (Roster.entries r)))
+      failf "no entry for %s (have: %s)" cmt
+        (String.concat ", " (List.map Roster.Entry.name (Roster.entries r)))
 
 let dune_tests =
   group "Dune"
@@ -59,140 +59,64 @@ let dune_tests =
           | Error e ->
               failf "wrong refusal: %s" (Format.asprintf "%a" Dune.pp_error e)
           | Ok _ -> fail "reported a roster with no build tree");
-      test "a library unit carries its stanza's name, kind, and visibility"
-        (fun () ->
+      test "the object directory names the unit's library and kind" (fun () ->
           let dir, write = craft () in
-          write "lib/dune" "(library (name inv) (public_name inventory))\n";
-          write "lib/store.ml" "let x = 1\n";
           write "_build/default/lib/.inv.objs/byte/inv__Store.cmt" "";
+          write "_build/default/lib/.inv.objs/byte/inv__Store.cmti" "";
           write "_build/default/lib/.inv.objs/byte/inv.cmt" "";
-          write "_build/default/lib/inv.ml-gen" "";
+          write "_build/default/bin/.main.eobjs/byte/dune__exe__Main.cmt" "";
+          write "_build/default/test/.t.eobjs/byte/dune__exe__T.cmt" "";
           let r = dune_roster dir in
-          let store = entry_for r "lib/store.ml" in
+          let store =
+            entry_for r "_build/default/lib/.inv.objs/byte/inv__Store.cmt"
+          in
           equal (option string) (Some "inv") (Roster.Entry.library store);
           is_true (Roster.Entry.kind store = Some Roster.Library);
-          is_true (Roster.Entry.visibility store = Roster.Public);
-          (* The wrapped library's alias module stays, sourced from its
-             generated impl. *)
-          let alias = entry_for r "_build/default/lib/inv.ml-gen" in
-          is_true (Roster.Entry.kind alias = Some Roster.Library));
-      test "the trailing-underscore alias unit pairs its generated source"
-        (fun () ->
-          (* A wrapped library holding a module of its own name gets the
-             [lib__] alias unit; its leaf is empty under the [__] split, so
-             a naive pairing minted [dir/.ml] and every such unit skipped
-             missing-source (75 units on one real tree). *)
+          equal (option string)
+            (Some "_build/default/lib/.inv.objs/byte/inv__Store.cmti")
+            (Roster.Entry.cmti store);
+          (* The wrapped library's alias module stays. *)
+          ignore (entry_for r "_build/default/lib/.inv.objs/byte/inv.cmt");
+          (* Tests are programs: every executable-family stanza has an
+             [.eobjs] directory. *)
+          List.iter
+            (fun (cmt, name) ->
+              let e = entry_for r cmt in
+              equal (option string) (Some name) (Roster.Entry.library e);
+              is_true (Roster.Entry.kind e = Some Roster.Executable))
+            [
+              ("_build/default/bin/.main.eobjs/byte/dune__exe__Main.cmt", "main");
+              ("_build/default/test/.t.eobjs/byte/dune__exe__T.cmt", "t");
+            ]);
+      test "no entry states a source: the artifact names its input" (fun () ->
+          (* The [dune] file is never read and no source is looked up: a
+             stanza file that does not parse changes nothing. *)
           let dir, write = craft () in
-          write "lib/dune" "(library (name inv))\n";
-          write "lib/inv.ml" "";
-          write "_build/default/lib/.inv.objs/byte/inv__.cmt" "";
-          write "_build/default/lib/.inv.objs/byte/inv__Inv.cmt" "";
-          write "_build/default/lib/inv__.ml-gen" "";
-          let r = dune_roster dir in
-          let alias = entry_for r "_build/default/lib/inv__.ml-gen" in
-          equal (option string) (Some "inv") (Roster.Entry.library alias);
-          ignore (entry_for r "lib/inv.ml"));
-      test "a private library reads Private; an unfound stanza stays Unknown"
-        (fun () ->
-          let dir, write = craft () in
-          write "lib/dune" "(library (name inv))\n";
+          write "lib/dune" "(library (name inv\n";
           write "lib/store.ml" "";
           write "_build/default/lib/.inv.objs/byte/inv__Store.cmt" "";
-          write "other/store2.ml" "";
-          write "_build/default/other/.mystery.objs/byte/mystery__Store2.cmt" "";
+          write "_build/default/lib/store.pp.ml" "";
           let r = dune_roster dir in
-          is_true
-            (Roster.Entry.visibility (entry_for r "lib/store.ml")
-            = Roster.Private);
-          let unfound = entry_for r "other/store2.ml" in
-          is_true (Roster.Entry.visibility unfound = Roster.Unknown);
-          (* The objs directory still names the owning library. *)
-          equal (option string) (Some "mystery") (Roster.Entry.library unfound));
-      test "the dune-file scan splits tests from executables" (fun () ->
-          let dir, write = craft () in
-          write "bin/dune" "(executable (name main))\n";
-          write "bin/main.ml" "";
-          write "_build/default/bin/.main.eobjs/byte/dune__exe__Main.cmt" "";
-          write "test/dune" "(test (name t))\n";
-          write "test/t.ml" "";
-          write "_build/default/test/.t.eobjs/byte/dune__exe__T.cmt" "";
-          write "loose/dune" "; nothing relevant\n";
-          write "loose/x.ml" "";
-          write "_build/default/loose/.x.eobjs/byte/dune__exe__X.cmt" "";
-          let r = dune_roster dir in
-          is_true
-            (Roster.Entry.kind (entry_for r "bin/main.ml")
-            = Some Roster.Executable);
-          is_true
-            (Roster.Entry.kind (entry_for r "test/t.ml") = Some Roster.Test);
-          (* An eobjs unit whose stanza the scan cannot find declares no
-             kind — which stanza is not known — but exe-family is: the
-             object directory says so, and kind-gated rules fold exe and
-             test together. *)
-          let loose = entry_for r "loose/x.ml" in
-          is_true (Roster.Entry.declared_kind loose = None);
-          is_true (Roster.Entry.kind loose = Some Roster.Executable);
-          equal (option string) None (Roster.Entry.library loose));
+          let e =
+            entry_for r "_build/default/lib/.inv.objs/byte/inv__Store.cmt"
+          in
+          equal (option string) None (Roster.Entry.source e);
+          equal (option string) None (Roster.Entry.interface_source e);
+          equal (option string) (Some "inv") (Roster.Entry.library e));
       test "generated harness stanzas and the exe alias are excluded" (fun () ->
           (* The inline-tests runner mirrors a real stanza's sources under
-             a generated dot-directory stanza; admitting it minted
-             duplicate-source entries (and crashed the unit-file encoder on
-             a real tree). The per-stanza [dune__exe] alias collides by
-             construction. *)
+             a generated dot-directory stanza. The per-stanza [dune__exe]
+             alias collides by construction. *)
           let dir, write = craft () in
-          write "lib/dune" "(library (name inv) (inline_tests))\n";
-          write "lib/store.ml" "";
           write "_build/default/lib/.inv.objs/byte/inv__Store.cmt" "";
           write
             "_build/default/lib/.inv.inline-tests/.t.eobjs/byte/dune__exe__Main.cmt"
             "";
           write "_build/default/bin/.main.eobjs/byte/dune__exe.cmt" "";
           let r = dune_roster dir in
-          equal int 1 (List.length (Roster.entries r));
-          equal string "lib/store.ml"
-            (Roster.Entry.source (List.hd (Roster.entries r))));
-      test "same-leaf qualified units cannot steal each other's sources"
-        (fun () ->
-          (* [inv__Fs__Types] and [inv__Other__Types] both look up
-             [types.ml]; leaf proximity alone hands both the sorted-first
-             candidate — one wrong pairing (witness-accepted when the
-             bytes coincide) plus a duplicate-source roster. The component
-             path carried by the mangled base scopes each to its own
-             directory; the unit whose true source is missing skips
-             honestly instead of stealing. *)
-          let dir, write = craft () in
-          write "lib/dune" "(library (name inv))\n";
-          write "lib/fs/types.ml" "";
-          write "_build/default/lib/.inv.objs/byte/inv__Fs__Types.cmt" "";
-          write "_build/default/lib/.inv.objs/byte/inv__Other__Types.cmt" "";
-          let r = dune_roster dir in
-          ignore (entry_for r "lib/fs/types.ml");
-          let sources = List.map Roster.Entry.source (Roster.entries r) in
-          equal int ~msg:"no duplicate pairing" 1
-            (List.length (List.filter (String.equal "lib/fs/types.ml") sources)));
-      test "qualified subdir units pair through the source index" (fun () ->
-          (* Under [(include_subdirs qualified)] the unit's source lives
-             deeper than the stanza directory; the leaf convention alone
-             guessed [lib/read_file.ml] and skipped missing-source (40
-             units on one real tree). The proximity-scoped index pairs it;
-             a same-basename source in a sibling stanza's subtree does not
-             steal it. *)
-          let dir, write = craft () in
-          write "lib/dune" "(library (name inv))\n";
-          write "lib/fs/read_file.ml" "";
-          write "other/read_file.ml" "";
-          write "_build/default/lib/.inv.objs/byte/inv__Fs__Read_file.cmt" "";
-          let r = dune_roster dir in
-          ignore (entry_for r "lib/fs/read_file.ml"));
-      test "a built pp source rides its entry" (fun () ->
-          let dir, write = craft () in
-          write "lib/dune" "(library (name inv))\n";
-          write "lib/store.ml" "";
-          write "_build/default/lib/.inv.objs/byte/inv__Store.cmt" "";
-          write "_build/default/lib/store.pp.ml" "";
-          let r = dune_roster dir in
-          equal (option string) (Some "_build/default/lib/store.pp.ml")
-            (Roster.Entry.preprocessed_source (entry_for r "lib/store.ml")));
+          equal (list string)
+            [ "_build/default/lib/.inv.objs/byte/inv__Store.cmt" ]
+            (List.filter_map Roster.Entry.cmt (Roster.entries r)));
       test "the compile directory is the context root" (fun () ->
           let dir, write = craft () in
           write "lib/dune" "(library (name inv))\n";
@@ -220,7 +144,7 @@ let dune_tests =
           write "lib/b.ml" "";
           write "_build/default/lib/.inv.objs/byte/inv__A.cmt" "";
           write "_build/default/lib/.inv.objs/byte/inv__B.cmt" "";
-          let s r = List.map Roster.Entry.source (Roster.entries r) in
+          let s r = List.map Roster.Entry.name (Roster.entries r) in
           equal (list string) (s (dune_roster dir)) (s (dune_roster dir)));
     ]
 

@@ -9,8 +9,8 @@
     export/dependency facts ([Project_facts]); once, over the whole workspace,
     it runs the pure reachability solver ([Dead_code_solver]) — forward closure
     from the explicit roots — and reports every exported value outside the
-    closure, dead islands (mutually recursive included) whole. Roots: public (or
-    unknown-visibility) library exports unless [closed-world], the top level of
+    closure, dead islands (mutually recursive included) whole. Roots: library
+    exports (every library is public) unless [closed-world], the top level of
     executables and tests, [[\@litany.root]] annotations. Value rows only;
     intra-unit granularity is conservative (a live unit keeps its
     internally-referenced exports alive — recorded false-negative direction).

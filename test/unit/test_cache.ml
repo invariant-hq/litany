@@ -12,15 +12,13 @@ module Key = Litany.Cache.Key
 let day = 86_400.
 let t0 = 1_000_000_000.
 
-let key ?(cmt = "cmt-digest") ?cmti ?(path = "lib/unit.ml")
-    ?(source = "source-digest") ?input ?(compile_dir = "_build/default") ?intf
-    ?lib ?(vis = "public") ?kind ?(config = "config-fp") ?(build = false)
-    ?(rules = [ "a-rule"; "b-rule" ]) ?(binary = "binary-digest") () =
-  Key.v ~cmt_digest:cmt ~cmti_digest:cmti ~source_path:path
-    ~source_digest:source ~input_digest:input ~compile_dir
-    ~interface_source:intf ~library:lib ~visibility:vis ~kind
-    ~config_fingerprint:config ~vouched:build ~selected_rules:rules
-    ~binary_digest:binary
+let key ?(cmt = "cmt-digest") ?cmti ?source ?intf
+    ?(compile_dir = "_build/default") ?lib ?kind ?(config = "config-fp")
+    ?(vouched = false) ?(rules = [ "a-rule"; "b-rule" ])
+    ?(binary = "binary-digest") () =
+  Key.v ~cmt_digest:cmt ~cmti_digest:cmti ~source ~interface_source:intf
+    ~compile_dir ~library:lib ~kind ~config_fingerprint:config ~vouched
+    ~selected_rules:rules ~binary_digest:binary
 
 let rec rm_rf path =
   match (Unix.lstat path).Unix.st_kind with
@@ -66,19 +64,15 @@ let keys =
           (* Golden: the derivation is the on-disk cache format. If this test
              breaks, the key encoding changed; that is a deliberate
              cache-format change and must bump the version tag, not slip
-             through. Pinned for key-v3: the compile directory and the
-             compiler's input join the named components. *)
-          equal string "3a0409126b7cf53196441211b743d2fa"
+             through. Pinned for key-v4: the unit's files leave the key,
+             what the entry states of them stays. *)
+          equal string "19da785a84c5c1a7edaeb711b2e0f1d1"
             (Key.to_hex
                (Key.v ~cmt_digest:"0123456789abcdef0123456789abcdef"
                   ~cmti_digest:(Some "00112233445566778899aabbccddeeff")
-                  ~source_path:"lib/unit.ml"
-                  ~source_digest:"fedcba9876543210fedcba9876543210"
-                  ~input_digest:(Some "0f1e2d3c4b5a69788796a5b4c3d2e1f0")
-                  ~compile_dir:"_build/default"
-                  ~interface_source:
-                    (Some ("lib/unit.mli", "ffeeddccbbaa99887766554433221100"))
-                  ~library:(Some "litany") ~visibility:"public"
+                  ~source:(Some "lib/unit.ml")
+                  ~interface_source:(Some "lib/unit.mli")
+                  ~compile_dir:"_build/default" ~library:(Some "litany")
                   ~kind:(Some "lib") ~config_fingerprint:"config-v1"
                   ~vouched:true ~selected_rules:[ "b-rule"; "a-rule" ]
                   ~binary_digest:"binary-digest-000")));
@@ -97,21 +91,18 @@ let keys =
                 key ();
                 key ~cmt:"other" ();
                 key ~cmti:"other" ();
-                key ~path:"other" ();
                 key ~source:"other" ();
-                key ~input:"other" ();
+                key ~intf:"lib/unit.mli" ();
                 key ~compile_dir:"other" ();
-                key ~intf:("lib/unit.mli", "intf-digest") ();
                 key ~lib:"other" ();
-                key ~vis:"private" ();
                 key ~kind:"lib" ();
                 key ~config:"other" ();
-                key ~build:true ();
+                key ~vouched:true ();
                 key ~rules:[ "a-rule" ] ();
                 key ~binary:"other" ();
               ]
           in
-          equal int 15 (List.length (List.sort_uniq String.compare hexes)));
+          equal int 12 (List.length (List.sort_uniq String.compare hexes)));
       test "component boundaries cannot be confused" (fun () ->
           (* Length-prefixing at work: shifting bytes across a field boundary,
              or splitting one rule name into two, must change the key. *)
@@ -124,12 +115,14 @@ let keys =
              semantic states (no cmti named vs a named one digesting empty)
              and must never share a key. *)
           is_false (Key.equal (key ()) (key ~cmti:"" ()));
-          is_false (Key.equal (key ()) (key ~input:"" ()));
+          is_false (Key.equal (key ()) (key ~source:"" ()));
           is_false (Key.equal (key ()) (key ~lib:"" ()));
           is_false (Key.equal (key ()) (key ~kind:"" ()));
-          is_false (Key.equal (key ()) (key ~intf:("", "") ()));
+          is_false (Key.equal (key ()) (key ~intf:"" ()));
           is_false
-            (Key.equal (key ~intf:("ab", "") ()) (key ~intf:("a", "b") ())));
+            (Key.equal
+               (key ~source:"ab" ~intf:"" ())
+               (key ~source:"a" ~intf:"b" ())));
       prop "equal agrees with compare"
         Gen.(pair gen_rule_name gen_rule_name)
         (fun (a, b) ->

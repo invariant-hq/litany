@@ -169,9 +169,8 @@ val meta :
       selected with no form: selected-but-unconfigured is the mirror of the
       configured-but-unselected trap, and both are enumerated.
     - [kind_gated] (default [false]) declares that the rule's callback gates on
-      roster metadata — the unit's stanza kind or visibility
-      ([Unit.kind]/[Unit.visibility]) — and degrades to silence where the roster
-      carries none. In a run whose roster carries no kind at all (the artifact
+      roster metadata — the unit's stanza kind ([Unit.kind]) — and degrades to
+      silence where the roster carries none. In a run whose roster carries no kind at all (the artifact
       walk, a metadata-less unit file) the engine reports the rule inactive on
       the withheld channel ([Engine.Report.withheld_rules]) so structural
       silence is enumerated, never read as a clean corpus.
@@ -415,7 +414,7 @@ val requires_options : t -> bool
 
 val kind_gated : t -> bool
 (** [kind_gated r] is [true] iff [r] declared that its callback gates on the
-    roster's kind/visibility metadata (see {!meta}). The engine's
+    roster's kind metadata (see {!meta}). The engine's
     kind-gated-inactive enumeration reads it. *)
 
 val on_by_default : t -> bool

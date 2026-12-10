@@ -37,24 +37,17 @@ let () =
           is_true ~msg:"fix promise is Never" (Rule.fix rule = Rule.Never);
           is_true ~msg:"local rule" (not (Rule.is_project rule));
           equal string "1.0" (Rule.since rule));
-      test "public mli-backed library: fires exactly on the marked exceptions"
-        (fun () ->
-          Support.check_markers rule ~kind:Litany.Roster.Library
-            ~visibility:Litany.Roster.Public ~cmti:mli_cmti ~source:mli_source
-            ~cmt:mli_cmt);
-      test "unknown visibility is treated as public (the roster convention)"
+      test "mli-backed library: fires exactly on the marked exceptions"
         (fun () ->
           Support.check_markers rule ~kind:Litany.Roster.Library ~cmti:mli_cmti
             ~source:mli_source ~cmt:mli_cmt);
-      test "public ml-only library: the derived signature is the surface"
-        (fun () ->
+      test "ml-only library: the derived signature is the surface" (fun () ->
           Support.check_markers rule ~kind:Litany.Roster.Library
-            ~visibility:Litany.Roster.Public ~source:bare_source ~cmt:bare_cmt);
+            ~source:bare_source ~cmt:bare_cmt);
       test "messages name the exception" (fun () ->
           let rep =
-            Support.report rule ~kind:Litany.Roster.Library
-              ~visibility:Litany.Roster.Public ~cmti:mli_cmti ~source:mli_source
-              ~cmt:mli_cmt
+            Support.report rule ~kind:Litany.Roster.Library ~cmti:mli_cmti
+              ~source:mli_source ~cmt:mli_cmt
           in
           check_clean rep;
           equal (list string)
@@ -67,14 +60,6 @@ let () =
             (List.map
                (fun (_, f) -> Litany.Finding.message f)
                (Litany.Engine.Report.findings rep)));
-      test "a private library is silent" (fun () ->
-          let rep =
-            Support.report rule ~kind:Litany.Roster.Library
-              ~visibility:Litany.Roster.Private ~cmti:mli_cmti
-              ~source:mli_source ~cmt:mli_cmt
-          in
-          check_clean rep;
-          equal (list int) [] (finding_lines rep));
       test "an executable unit is silent" (fun () ->
           let rep =
             Support.report rule ~kind:Litany.Roster.Executable
@@ -91,8 +76,7 @@ let () =
           equal (list int) [] (finding_lines rep));
       test "a unit without kind metadata is silent" (fun () ->
           let rep =
-            Support.report ~kindless:true rule ~source:bare_source
-              ~cmt:bare_cmt
+            Support.report ~kindless:true rule ~source:bare_source ~cmt:bare_cmt
           in
           check_clean rep;
           equal (list int) [] (finding_lines rep));

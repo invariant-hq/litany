@@ -98,7 +98,7 @@ assignment exact at -j 2.)
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): [] = []
     
-  File "two.ml", line 1:
+  File "_build/default/.two.eobjs/byte/dune__exe__Two.cmt", line 1:
   Warning 0 [not-judged]: unreadable artifact — worker lost (exited 66) [unreadable]
     Hint: rebuild to regenerate the artifacts
   

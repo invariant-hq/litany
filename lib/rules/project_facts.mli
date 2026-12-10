@@ -31,9 +31,8 @@ type decl = {
           A loc whose recorded name matches neither (a preprocessed unit's pp
           file) is carried as recorded and renders location-only. *)
   root : bool;
-      (** Explicit root: a public (or unknown-visibility) library export under
-          the open-world default, or a [[\@litany.root]]-annotated declaration.
-      *)
+      (** Explicit root: a library export (every library is public) under the
+          open-world default, or a [[\@litany.root]]-annotated declaration. *)
   used_internally : bool;
       (** The unit's own implementation references the declaration ([uses]
           joined through [implementations] for interface UIDs). *)

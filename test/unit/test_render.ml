@@ -26,12 +26,8 @@ let a_source = "fixtures/engine/plain/emit_a.ml"
 let a_cmt = plain_objs ^ "/fix_engine__Emit_a.cmt"
 let nope_source = "fixtures/engine/nope/wit_nope.ml"
 let nope_cmt = "fixtures/engine/nope/.fix_nope.objs/byte/fix_nope__Wit_nope.cmt"
-let nope_pp = "fixtures/engine/nope/wit_nope.pp.ml"
 let entry_a () = Entry.v ~source:a_source ~cmt:a_cmt ()
-
-let entry_nope () =
-  Entry.v ~source:nope_source ~cmt:nope_cmt ~preprocessed_source:nope_pp ()
-
+let entry_nope () = Entry.v ~source:nope_source ~cmt:nope_cmt ()
 let entry_missing () = Entry.v ~source:"missing.ml" ~cmt:"missing.cmt" ()
 
 (* The fixtures were compiled at the build context root the suite runs

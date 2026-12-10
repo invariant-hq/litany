@@ -100,11 +100,11 @@ let both_ways run =
     (report_lines rep);
   rep
 
-let report ?cmti ?kind ?visibility ?(kindless = false) rule ~source ~cmt =
+let report ?cmti ?kind ?(kindless = false) rule ~source ~cmt =
   let entry =
     Litany.Roster.Entry.v ~source
       ~cmt:(if kindless then outside_objs cmt else cmt)
-      ?cmti ?kind ?visibility ()
+      ?cmti ?kind ()
   in
   assert_all_resolve (audit_resolver ());
   let compile_dir = compile_dir cmt in
@@ -143,8 +143,8 @@ let fire_lines ~source =
       in
       loop 1 [])
 
-let check_markers ?message ?cmti ?kind ?visibility rule ~source ~cmt =
-  let rep = report ?cmti ?kind ?visibility rule ~source ~cmt in
+let check_markers ?message ?cmti ?kind rule ~source ~cmt =
+  let rep = report ?cmti ?kind rule ~source ~cmt in
   (* A raising rule must read as a failure, not a marker mismatch. *)
   equal ~msg:"rule failures" (list string) []
     (List.map
@@ -225,20 +225,17 @@ type project_unit = {
   pu_cmti : string option;
   pu_interface_source : string option;
   pu_library : string;
-  pu_visibility : Litany.Roster.visibility;
   pu_kind : Litany.Roster.kind;
 }
 
 let project_unit ?cmti ?interface_source ?(library = "fixlib")
-    ?(visibility = Litany.Roster.Private) ?(kind = Litany.Roster.Library)
-    ~source ~cmt () =
+    ?(kind = Litany.Roster.Library) ~source ~cmt () =
   {
     pu_source = source;
     pu_cmt = cmt;
     pu_cmti = cmti;
     pu_interface_source = interface_source;
     pu_library = library;
-    pu_visibility = visibility;
     pu_kind = kind;
   }
 
@@ -247,7 +244,7 @@ let project_entries units =
     (fun u ->
       Litany.Roster.Entry.v ~source:u.pu_source ~cmt:u.pu_cmt ?cmti:u.pu_cmti
         ?interface_source:u.pu_interface_source ~library:u.pu_library
-        ~visibility:u.pu_visibility ~kind:u.pu_kind ())
+        ~kind:u.pu_kind ())
     units
 
 let project_compile_dir units =
@@ -280,10 +277,9 @@ let check_project_marshal rule units =
               Litany.Unit.load ~interfaces ~compile_dir ~vouched:true entry
             with
             | Ok u -> collect u
-            | Error sk ->
+            | Error (path, sk) ->
                 failwith
-                  (Format.asprintf "fixture unit skipped: %s (%a)"
-                     (Litany.Roster.Entry.source entry)
+                  (Format.asprintf "fixture unit skipped: %s (%a)" path
                      Litany.Unit.Skip.pp sk))
           (project_entries units)
       in

@@ -7,11 +7,10 @@
 
     Reports every exception of the export surface — the interface when the unit
     has one, the inferred signature otherwise — of units whose roster kind is
-    [Library] and whose visibility is [Public] ([Unknown] is treated as
-    [Public], the roster's root convention), anchored at the implementation's
-    matching root [exception] declaration. Executables, tests, private
-    libraries, and kindless units never fire — a metadata-gated rule degrades to
-    silence, never to guessing.
+    [Library] (every library is public), anchored at the implementation's
+    matching root [exception] declaration. Executables, tests, and kindless
+    units never fire — a metadata-gated rule degrades to silence, never to
+    guessing.
 
     Exceptions the [.mli] hides, [let exception] inside functions, and
     [type t += …] extension constructors do not fire. Recorded false negatives

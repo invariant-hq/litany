@@ -21,7 +21,7 @@ let is_real_dir path =
 let is_artifact name =
   Filename.check_suffix name ".cmt" || Filename.check_suffix name ".cmti"
 
-(* Directory-walk skeleton shared by [walk_artifacts] and [source_index].
+(* Directory-walk skeleton of [walk_artifacts].
    [Unix.stat] follows symlinks — a stat failure drops the entry (dangling
    symlink, unreadable) — and the visited [(st_dev, st_ino)] set makes
    symlink cycles terminate: a directory is descended into at most once.
@@ -92,32 +92,6 @@ let group_units rels =
     rels;
   List.rev !order
 
-let strip_trailing drop rel_dir =
-  let rec drop_leading = function
-    | seg :: rest when drop seg -> drop_leading rest
-    | segs -> segs
-  in
-  match
-    List.rev (drop_leading (List.rev (String.split_on_char '/' rel_dir)))
-  with
-  | [] | [ "" ] -> ""
-  | segs -> String.concat "/" segs
-
-let mode_seg seg =
-  String.equal seg "byte" || String.equal seg "native"
-  || String.equal seg "melange"
-
-(* Dune object directories are [.lib.objs/byte] tails under the stanza
-   directory; dropping dot-prefixed and mode segments recovers the source
-   directory the artifacts belong to. *)
-let clean_rel_dir =
-  strip_trailing (fun seg ->
-      mode_seg seg || (String.length seg > 0 && seg.[0] = '.'))
-
-(* Keeps the object directory itself: generated namespace sources
-   ([dune__exe.ml-gen]) live there, one level above [byte]. *)
-let objs_rel_dir = strip_trailing mode_seg
-
 (* Dune names every stanza's object directory after the stanza:
    [.NAME.objs] for a [(library NAME)], [.NAME.eobjs] for an
    executable-family stanza ([executable]/[executables]/[test]/[tests])
@@ -159,186 +133,6 @@ let generated_stanza_dir stanza_dir =
     (fun seg -> String.length seg > 0 && seg.[0] = '.')
     (String.split_on_char '/' stanza_dir)
 
-(* ["lib__Foo"] names module [Foo] of wrapped library [lib]; the source
-   basename is the uncapitalized last [__] component. A base {e ending} in
-   ["__"] is the wrapped library's own alias unit ([lib__], minted when the
-   library holds a module of its own name): its leaf is the whole base —
-   the generated [lib__.ml-gen] is the source the pairing must find. *)
-let leaf_of base =
-  let len = String.length base in
-  let rec last_sep i found =
-    if i + 1 >= len then found
-    else if base.[i] = '_' && base.[i + 1] = '_' then last_sep (i + 2) (i + 2)
-    else last_sep (i + 1) found
-  in
-  match last_sep 0 0 with
-  | 0 -> base
-  | at when at = len -> base
-  | at -> String.sub base at (len - at)
-
-(* The [__]-separated components of a mangled base: ["lib__Fs__Read_file"]
-   is [["lib"; "Fs"; "Read_file"]]. Under [(include_subdirs qualified)] the
-   components past the stanza prefix are the unit's directory path, so a
-   library unit's source candidate must end with that path — leaf proximity
-   alone lets two same-leaf units of one stanza steal each other's
-   sources (and a byte-identical steal would pass the digest witness). *)
-let base_components base =
-  let len = String.length base in
-  let rec go start i acc =
-    if i + 1 >= len then List.rev (String.sub base start (len - start) :: acc)
-    else if base.[i] = '_' && base.[i + 1] = '_' then
-      go (i + 2) (i + 2) (String.sub base start (i - start) :: acc)
-    else go start (i + 1) acc
-  in
-  go 0 0 []
-
-(* Editable-source index of a source tree: basename -> sorted paths, each
-   [mk rel] ([Walk] anchors them under its source root, the dune roster
-   keeps them root-relative). Directories starting with ['.'] or ['_']
-   never hold editable sources ([_build] copies must not be anchors), so
-   they are pruned. *)
-let source_index root =
-  let tbl = Hashtbl.create 256 in
-  walk_tree root
-    ~prune:(fun name -> name = "" || name.[0] = '.' || name.[0] = '_')
-    ~file:(fun ~rel ~name ->
-      if Filename.check_suffix name ".ml" || Filename.check_suffix name ".mli"
-      then
-        Hashtbl.replace tbl name
-          (rel :: Option.value (Hashtbl.find_opt tbl name) ~default:[]));
-  (* Deterministic buckets: candidates in path order. *)
-  Hashtbl.filter_map_inplace
-    (fun _ paths -> Some (List.sort String.compare paths))
-    tbl;
-  tbl
-
-(* [segments p] is [p]'s path components, empty and [.] segments dropped, so
-   textual prefix comparison works on relative and absolute paths alike. *)
-let segments p =
-  List.filter (fun s -> s <> "" && s <> ".") (String.split_on_char '/' p)
-
-let rec shared_prefix n a b =
-  match (a, b) with
-  | x :: a', y :: b' when String.equal x y -> shared_prefix (n + 1) a' b'
-  | _ -> n
-
-(* The pairing heuristic, shared by [Walk] and the dune union walk. The
-   editable candidate always wins over build-tree copies — a [_build] copy is
-   never the anchor except for generated units whose only source is in
-   [_build] ([.ml-gen] alias modules and kin). [lookup] is the caller's
-   basename index of the source tree (empty for the union walk). A wrong
-   pick costs a skip.
-
-   The basename fallback is proximity-scoped, never global. Over a
-   store holding several unrelated trees (a [.pkg] dependency store, two
-   compiler versions side by side), a global first-in-sorted-order pick
-   pairs a cmt in package A with a same-basename source in package B — the
-   digest witness then refuses the join as a stale skip (20% of a real
-   store's units), or, worse, accepts a byte-identical copy and reports
-   findings under the other package's path. The fallback therefore keeps
-   only the candidates whose directory shares the longest leading-segment
-   prefix with the artifact's own directory, and demands at least one
-   shared segment below the walked root — an artifact never pairs outside
-   the top-level subtree it lives in. No candidate in the artifact's
-   subtree means no source: an honest missing-source skip. Artifacts at
-   the walk root itself have no subtree to scope by; every candidate is
-   equally near and the sorted-first pick stands.
-
-   The one-segment floor is a package boundary only for flat store
-   layouts (packages at the root's immediate children). A walk root whose
-   projects share a parent segment — [duniverse/*], [packages/*],
-   [vendor/*] — satisfies the floor via the shared parent alone, and the
-   fallback regresses to a cross-package pick one level down: an artifact
-   in [duniverse/x] with no in-package candidate scores root+1 against a
-   same-basename source in [duniverse/y]. The floor cannot simply be
-   raised — a legitimate in-package pair ([pkga/objs/bar.cmt] ↔
-   [pkga/src/bar.ml]) shares only root+1 — so the scope uses boundary
-   knowledge where it exists: when the artifact's own ancestry, strictly
-   below the walked root, holds a project marker ([dune-project], [.git],
-   a [*.opam] file — [project_boundary]), the deepest marked directory is
-   the boundary and a candidate must share every segment down to it.
-   Without a marker the one-segment floor stands, so the guarantee is:
-   the artifact's innermost marked project when its tree declares one,
-   its top-level subtree of the walked root otherwise. *)
-let pair_source ~exists ~project_boundary ~editable_root ~build_root ~lookup
-    ~rel_dir ~base ~intf_only =
-  let clean = clean_rel_dir rel_dir in
-  let leaf = String.uncapitalize_ascii (leaf_of base) in
-  let ext = if intf_only then ".mli" else ".ml" in
-  let editable = editable_root // clean // (leaf ^ ext) in
-  if exists editable then editable
-  else
-    let nearest =
-      let artifact_dir = segments (editable_root // clean) in
-      let root_len = List.length (segments editable_root) in
-      let score p =
-        shared_prefix 0 artifact_dir (segments (Filename.dirname p))
-      in
-      let floor =
-        let rec deepest_marked dir =
-          if List.length (segments dir) <= root_len then None
-          else if project_boundary dir then Some (List.length (segments dir))
-          else deepest_marked (Filename.dirname dir)
-        in
-        match
-          if clean = "" then None else deepest_marked (editable_root // clean)
-        with
-        | Some marked -> marked
-        | None -> root_len + 1
-      in
-      let best =
-        List.fold_left
-          (fun best p ->
-            let s = score p in
-            match best with
-            | Some (s', _) when s' >= s -> best
-            | _ -> Some (s, p))
-          None
-          (lookup (leaf ^ ext))
-      in
-      match best with
-      | Some (s, p) when s >= floor || clean = "" -> Some p
-      | Some _ | None -> None
-    in
-    match nearest with
-    | Some p -> p
-    | None ->
-        let gen_candidates =
-          if intf_only then []
-          else
-            [
-              build_root // clean // (leaf ^ ".ml-gen");
-              build_root // objs_rel_dir rel_dir // (base ^ ".ml-gen");
-            ]
-        in
-        let candidates =
-          (build_root // clean // (leaf ^ ext)) :: gen_candidates
-        in
-        Option.value (List.find_opt exists candidates) ~default:editable
-
-(* A directory is a project boundary when it holds a project marker —
-   [dune-project], [.git] (file or directory: worktrees), or a [*.opam]
-   file. Memoized per directory: the walk asks along every artifact's
-   ancestry. An unreadable directory is no boundary. *)
-let project_boundary_probe () =
-  let memo = Hashtbl.create 64 in
-  fun dir ->
-    match Hashtbl.find_opt memo dir with
-    | Some b -> b
-    | None ->
-        let b =
-          Sys.file_exists (dir // "dune-project")
-          || Sys.file_exists (dir // ".git")
-          ||
-          match Sys.readdir dir with
-          | exception Sys_error _ -> false
-          | names ->
-              Array.exists (fun n -> Filename.check_suffix n ".opam") names
-        in
-        Hashtbl.add memo dir b;
-        b
-
-(* Allocation-free: [s] can be a whole captured build transcript. *)
 let contains_substring ~sub s =
   let n = String.length sub and len = String.length s in
   n = 0
@@ -508,39 +302,40 @@ module Unit_file = struct
       (fun field ->
         let o, key, vo, value = unit_field field in
         match key with
-        | "source" | "cmt" | "cmti" | "pp-source" | "intf-source" | "library" ->
+        | "source" | "cmt" | "cmti" | "intf-source" | "library" ->
             store key o value
-        | "public" -> (
-            match value with
-            | "true" | "false" -> store key o value
-            | _ -> err vo "expected true or false for public")
+        | "pp-source" ->
+            err o
+              "the pp-source field was removed: the artifact names the \
+               compiler's input"
+        | "public" ->
+            err o
+              "the public field was removed: every library is public unless \
+               the configuration says (closed-world true)"
         | "kind" ->
             if Roster.kind_of_string value <> None then store key o value
             else err vo "expected lib, exe, or test for kind"
         | _ -> err o "unknown field %S in unit form" key)
       fields;
     let get key = Hashtbl.find_opt found key in
-    let source =
-      match get "source" with
-      | Some s -> s
-      | None -> err offset "unit form missing its source field"
-    in
+    let source = get "source" in
     let cmt = get "cmt" and cmti = get "cmti" in
     if cmt = None && cmti = None then
-      err offset "unit form for %S names neither cmt nor cmti" source;
-    if Hashtbl.mem seen_sources source then
-      err offset "duplicate unit for source %S" source;
-    Hashtbl.replace seen_sources source ();
-    let visibility =
-      match get "public" with
-      | Some "true" -> Roster.Public
-      | Some "false" -> Roster.Private
-      | _ -> Roster.Unknown
-    in
-    let kind = Option.bind (get "kind") Roster.kind_of_string in
-    Roster.Entry.v ~source ?cmt ?cmti ?preprocessed_source:(get "pp-source")
-      ?interface_source:(get "intf-source") ?library:(get "library") ~visibility
-      ?kind ()
+      match source with
+      | Some source ->
+          err offset "unit form for %S names neither cmt nor cmti" source
+      | None -> err offset "unit form names neither cmt nor cmti"
+    else begin
+      Option.iter
+        (fun source ->
+          if Hashtbl.mem seen_sources source then
+            err offset "duplicate unit for source %S" source;
+          Hashtbl.replace seen_sources source ())
+        source;
+      let kind = Option.bind (get "kind") Roster.kind_of_string in
+      Roster.Entry.v ?source ?cmt ?cmti ?interface_source:(get "intf-source")
+        ?library:(get "library") ?kind ()
+    end
 
   let decode bytes =
     match
@@ -614,24 +409,21 @@ module Unit_file = struct
     List.iter
       (fun e ->
         let module E = Roster.Entry in
-        let source = E.source e in
-        if Hashtbl.mem seen source then
-          invalid_arg
-            (Printf.sprintf "Adapter.Unit_file.encode: duplicate source %S"
-               source);
-        Hashtbl.replace seen source ();
+        Option.iter
+          (fun source ->
+            if Hashtbl.mem seen source then
+              invalid_arg
+                (Printf.sprintf "Adapter.Unit_file.encode: duplicate source %S"
+                   source);
+            Hashtbl.replace seen source ())
+          (E.source e);
         Buffer.add_char b '(';
         add_atom b "unit";
-        add_field b "source" source;
+        Option.iter (add_field b "source") (E.source e);
         Option.iter (add_field b "cmt") (E.cmt e);
         Option.iter (add_field b "cmti") (E.cmti e);
-        Option.iter (add_field b "pp-source") (E.preprocessed_source e);
         Option.iter (add_field b "intf-source") (E.interface_source e);
         Option.iter (add_field b "library") (E.library e);
-        (match E.visibility e with
-        | Roster.Public -> add_field b "public" "true"
-        | Roster.Private -> add_field b "public" "false"
-        | Roster.Unknown -> ());
         Option.iter
           (fun k -> add_field b "kind" (Roster.kind_to_string k))
           (E.declared_kind e);
@@ -639,142 +431,6 @@ module Unit_file = struct
       (Roster.entries r);
     Buffer.contents b
 end
-
-(* {1 Tolerant dune-file scan}
-
-   Stanza metadata comes from scanning the [dune] file of each walked
-   unit's stanza directory: a [(library ...)] stanza answers visibility — a
-   [(public_name ...)] is [Public], its absence in a found stanza
-   [Private] — and the executable-family stanza names split [Executable]
-   from [Test]. An unscannable file or an unfound stanza stays [Unknown] /
-   kind-less — stated, never guessed. This is a lenient human-syntax sexp
-   reader: bare atoms, quoted strings, [;] comments; anything it cannot read
-   makes the whole file unscannable.
-
-   This reader stays separate from the strict positioned reader in
-   [litany_config] on purpose — their failure contracts are inverses. This
-   one scans files litany does not own and must degrade to Unknown on
-   anything unexpected; the config reader parses litany's own file and must
-   refuse loudly with a position. Folding one into the other would flip a
-   failure contract. *)
-
-type dune_sexp = Atom of string | List of dune_sexp list
-
-exception Unscannable
-
-let parse_dune_file contents =
-  let len = String.length contents in
-  let rec skip_ws i =
-    if i >= len then i
-    else
-      match contents.[i] with
-      | ' ' | '\t' | '\n' | '\r' -> skip_ws (i + 1)
-      | ';' ->
-          let rec eol i =
-            if i >= len || contents.[i] = '\n' then i else eol (i + 1)
-          in
-          skip_ws (eol i)
-      | _ -> i
-  in
-  let rec value i =
-    if i >= len then raise_notrace Unscannable
-    else
-      match contents.[i] with
-      | '(' -> values (i + 1) []
-      | '"' ->
-          let buf = Buffer.create 16 in
-          let rec quoted i =
-            if i >= len then raise_notrace Unscannable
-            else
-              match contents.[i] with
-              | '"' -> (Atom (Buffer.contents buf), i + 1)
-              | '\\' when i + 1 < len ->
-                  Buffer.add_char buf contents.[i + 1];
-                  quoted (i + 2)
-              | c ->
-                  Buffer.add_char buf c;
-                  quoted (i + 1)
-          in
-          quoted (i + 1)
-      | ')' -> raise_notrace Unscannable
-      | _ ->
-          let stop = ref i in
-          let bare c =
-            match c with
-            | ' ' | '\t' | '\n' | '\r' | '(' | ')' | '"' | ';' -> false
-            | _ -> true
-          in
-          while !stop < len && bare contents.[!stop] do
-            incr stop
-          done;
-          (Atom (String.sub contents i (!stop - i)), !stop)
-  and values i acc =
-    let i = skip_ws i in
-    if i >= len then raise_notrace Unscannable
-    else if contents.[i] = ')' then (List (List.rev acc), i + 1)
-    else
-      let v, i = value i in
-      values i (v :: acc)
-  in
-  let rec top i acc =
-    let i = skip_ws i in
-    if i >= len then List.rev acc
-    else
-      let v, i = value i in
-      top i (v :: acc)
-  in
-  match top 0 [] with sexps -> Some sexps | exception Unscannable -> None
-
-let library_visibilities sexps =
-  List.filter_map
-    (function
-      | List (Atom "library" :: fields) ->
-          let name =
-            List.find_map
-              (function List [ Atom "name"; Atom n ] -> Some n | _ -> None)
-              fields
-          in
-          let public =
-            List.exists
-              (function List (Atom "public_name" :: _) -> true | _ -> false)
-              fields
-          in
-          Option.map
-            (fun n -> (n, if public then Roster.Public else Roster.Private))
-            name
-      | _ -> None)
-    sexps
-
-(* The stanza names of one scanned dune file, per family. An [.eobjs]
-   object directory says only "executable family": whether NAME is a
-   [(test ...)]/[(tests ...)] or an [(executable ...)]/[(executables ...)]
-   stanza can come only from this scan, the same reader that answers
-   visibility. An unscannable file or an unfound stanza yields no claim:
-   the unit stays metadata-less and project capability degrades with the
-   cause named — stated, never guessed. *)
-let stanza_field_names field fields =
-  List.concat_map
-    (function
-      | List (Atom head :: names) when String.equal head field ->
-          List.filter_map (function Atom n -> Some n | List _ -> None) names
-      | _ -> [])
-    fields
-
-let test_stanza_names sexps =
-  List.concat_map
-    (function
-      | List (Atom "test" :: fields) -> stanza_field_names "name" fields
-      | List (Atom "tests" :: fields) -> stanza_field_names "names" fields
-      | _ -> [])
-    sexps
-
-let executable_stanza_names sexps =
-  List.concat_map
-    (function
-      | List (Atom "executable" :: fields) -> stanza_field_names "name" fields
-      | List (Atom "executables" :: fields) -> stanza_field_names "names" fields
-      | _ -> [])
-    sexps
 
 (* {1 The dune adapter} *)
 
@@ -824,67 +480,16 @@ module Dune = struct
           Ok Failed
         end
 
-  (* One tolerant scan per stanza directory, memoized — one directory owns
-     many walked units. The scan reads the editable dune file: stanza
-     directories are context-relative, hence source-tree paths. *)
-  type stanza_scan = {
-    libraries : (string * Roster.visibility) list;
-    executables : string list;
-    tests : string list;
-  }
-
-  let unscanned = { libraries = []; executables = []; tests = [] }
-
-  let stanza_scan_cache root =
-    let memo = Hashtbl.create 16 in
-    fun stanza_dir ->
-      match Hashtbl.find_opt memo stanza_dir with
-      | Some scan -> scan
-      | None ->
-          let scan =
-            match
-              In_channel.with_open_bin
-                (root // stanza_dir // "dune")
-                In_channel.input_all
-            with
-            | exception Sys_error _ -> unscanned
-            | contents -> (
-                match parse_dune_file contents with
-                | None -> unscanned
-                | Some sexps ->
-                    {
-                      libraries = library_visibilities sexps;
-                      executables = executable_stanza_names sexps;
-                      tests = test_stanza_names sexps;
-                    })
-          in
-          Hashtbl.add memo stanza_dir scan;
-          scan
-
   (* The roster read straight from the build tree: the artifact walk is the
-     enumeration, the object-directory name recovers each unit's stanza,
-     and the tolerant dune-file scan classifies it. Nothing here asks dune
-     anything — after a green [@check] every stanza module's artifact is
-     materialized, so walking finds exactly what describe used to report,
-     plus the [(test)] stanzas describe always omitted. A roster is an
-     enumeration, never a proof: a walk racing a rebuild costs
-     witness-gated skips at join time, never findings. *)
+     enumeration, and the object directory's name is dune's own statement of
+     which stanza owns each unit — its name and family. Nothing here asks dune
+     anything, and nothing pairs a unit with a source: the artifact names its
+     compiler input, and the loader pairs it with its origin ([Unit.load]).
+     After a green [@check] every stanza module's artifact is materialized.
+     A roster is an enumeration, never a proof: a walk racing a rebuild
+     costs witness-gated skips at join time, never findings. *)
   let build_tree_roster ~root ~context =
     let units = group_units (walk_artifacts (root // context)) in
-    let scan = stanza_scan_cache root in
-    (* The source index answers layouts the leaf convention cannot — under
-       [(include_subdirs qualified)] a unit's source lives deeper than its
-       stanza directory — with [pair_source]'s proximity scope deciding, the
-       same way the [Walk] adapter pairs (the index holds root-relative
-       paths; this roster's world is root-relative throughout). Lazy: a
-       tree whose every unit pairs by convention never walks its
-       sources. *)
-    let index = lazy (source_index root) in
-    let lookup name =
-      Option.value (Hashtbl.find_opt (Lazy.force index) name) ~default:[]
-    in
-    let boundary = project_boundary_probe () in
-    let project_boundary dir = boundary (root // dir) in
     (* Generated harness stanzas (dot-directory stanza dirs) and the
        per-stanza executable alias module ([dune__exe.ml-gen], compilation
        unit [Dune__exe] for every executable-family stanza with two or more
@@ -904,103 +509,26 @@ module Dune = struct
         | None -> false)
       || String.equal u.base "dune__exe"
     in
-    let units = List.filter (fun u -> not (excluded u)) units in
     let entries =
       List.filter_map
         (fun (u : unit_group) ->
-          let stanza = stanza_of_rel_dir u.rel_dir in
-          let cmt = Option.map (fun rel -> context // rel) u.cmt in
-          let cmti = Option.map (fun rel -> context // rel) u.cmti in
-          let intf_only = Option.is_none cmt in
-          let exists p = Sys.file_exists (root // p) in
-          (* A library unit's mangled base carries its component path;
-               the fallback may only offer candidates ending with it. The
-               executable prefix ([dune__exe__Main]) is mangling, not a
-               path, so exe-family units keep the bare-leaf lookup. *)
-          let lookup =
-            match stanza with
-            | Some (_, _, Library_stanza) -> (
-                match base_components u.base with
-                | _ :: (_ :: _ :: _ as components)
-                  when List.for_all
-                         (fun c -> not (String.equal c ""))
-                         components ->
-                    let suffix =
-                      "/"
-                      ^ String.concat "/"
-                          (List.map String.uncapitalize_ascii
-                             (List.filteri
-                                (fun i _ -> i < List.length components - 1)
-                                components))
-                      ^ "/"
-                    in
-                    fun name ->
-                      List.filter
-                        (fun p ->
-                          String.length p > String.length suffix
-                          &&
-                          let dir = "/" ^ Filename.dirname p ^ "/" in
-                          String.length dir >= String.length suffix
-                          && String.equal suffix
-                               (String.sub dir
-                                  (String.length dir - String.length suffix)
-                                  (String.length suffix)))
-                        (lookup name)
-                | _ -> lookup)
-            | _ -> lookup
-          in
-          let pair intf_only =
-            pair_source ~exists ~project_boundary ~editable_root:""
-              ~build_root:context ~lookup ~rel_dir:u.rel_dir ~base:u.base
-              ~intf_only
-          in
-          let source = pair intf_only in
-          (* The unit's companion mli is its impl's sibling, never a
-               lookup pick: interface sources are the one input joins never
-               witness-gate, so a proximity fallback here could hand a
-               foreign mli to the text lane. *)
-          let interface_source =
-            if intf_only then None
-            else
-              let mli = Filename.remove_extension source ^ ".mli" in
-              if exists mli then Some mli else None
-          in
-          (* Preprocessed modules read a built [<m>.pp.ml]: dune
-               materializes it beside the module's build-tree impl. Naming
-               it lets such units join Derived instead of skipping stale;
-               the witness still decides. *)
-          let preprocessed_source =
-            if intf_only then None
-            else
-              let pp =
-                context // clean_rel_dir u.rel_dir
-                // (String.uncapitalize_ascii (leaf_of u.base) ^ ".pp.ml")
-              in
-              if exists pp then Some pp else None
-          in
-          let library, visibility, kind =
-            match stanza with
-            | None -> (None, Roster.Unknown, None)
-            | Some (stanza_dir, name, Library_stanza) ->
-                (* The [.objs] directory is dune's own statement that a
-                     library named [name] owns these units; the scan adds
-                     visibility when it finds the stanza. *)
-                ( Some name,
-                  Option.value
-                    (List.assoc_opt name (scan stanza_dir).libraries)
-                    ~default:Roster.Unknown,
-                  Some Roster.Library )
-            | Some (stanza_dir, name, Executable_family) ->
-                let claims = scan stanza_dir in
-                if List.mem name claims.tests then
-                  (Some name, Roster.Unknown, Some Roster.Test)
-                else if List.mem name claims.executables then
-                  (Some name, Roster.Unknown, Some Roster.Executable)
-                else (None, Roster.Unknown, None)
-          in
-          Some
-            (Roster.Entry.v ~source ?cmt ?cmti ?preprocessed_source
-               ?interface_source ?library ~visibility ?kind ()))
+          if excluded u then None
+          else
+            let cmt = Option.map (fun rel -> context // rel) u.cmt in
+            let cmti = Option.map (fun rel -> context // rel) u.cmti in
+            (* Tests are programs: dune gives every executable-family stanza
+               an [.eobjs] directory, so a test stanza's units are
+               [Executable], which is what kind-gated rules mean by "not a
+               library". *)
+            let library, kind =
+              match stanza_of_rel_dir u.rel_dir with
+              | None -> (None, None)
+              | Some (_, name, Library_stanza) ->
+                  (Some name, Some Roster.Library)
+              | Some (_, name, Executable_family) ->
+                  (Some name, Some Roster.Executable)
+            in
+            Some (Roster.Entry.v ?cmt ?cmti ?library ?kind ()))
         units
     in
     Roster.v ~compile_dir:context entries

@@ -128,16 +128,11 @@ let collect ~closed_world u =
     | Some Unit.Library | None -> false
   in
   let policy_root =
-    (* Public-library exports are roots, never candidates — external
-       consumers exist outside every universe litany can enumerate;
-       [closed-world] opts the workspace out. Unknown visibility
-       means public. *)
+    (* Library exports are roots, never candidates — every library is
+       public, and external consumers exist outside every universe litany
+       can enumerate; [closed-world] opts the workspace out. *)
     (not closed_world)
-    && (match Unit.kind u with Some Unit.Library -> true | _ -> false)
-    &&
-    match Unit.visibility u with
-    | Unit.Public | Unit.Unknown -> true
-    | Unit.Private -> false
+    && match Unit.kind u with Some Unit.Library -> true | _ -> false
   in
   let rooted =
     match Unit.interface u with

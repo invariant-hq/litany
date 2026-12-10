@@ -4,33 +4,31 @@
   ---------------------------------------------------------------------------*)
 
 (* Engine-end-to-end suite for the unused-export project rule, over a
-   compiled multi-unit fixture workspace: one private unwrapped library
-   (mli-backed units, an mli-side include re-export, a module ascription, a
-   [@litany.root] annotation) plus one executable. *)
+   compiled multi-unit fixture workspace: one unwrapped library (mli-backed
+   units, an mli-side include re-export, a module ascription, a
+   [@litany.root] annotation) plus one executable. Every library is public,
+   so the suite runs the rule closed-world to make the library's exports
+   candidates; [open_rule] is the default. *)
 
 open Windtrap
 module Support = Rules_test_support
 
-let rule = Litany_rules.Unused_export.rule
+let rule = Litany_rules.Unused_export.v ~closed_world:true
+let open_rule = Litany_rules.Unused_export.rule
 let fx name = Filename.concat "fixtures" name
 let obj name = Filename.concat "fixtures/.uexp.objs/byte" name
 
-let units ?visibility () =
+let units () =
   [
-    Support.project_unit ?visibility ~source:(fx "uexp_api.ml")
-      ~cmt:(obj "uexp_api.cmt") ~cmti:(obj "uexp_api.cmti")
-      ~interface_source:(fx "uexp_api.mli") ();
-    Support.project_unit ?visibility ~source:(fx "uexp_lone.ml")
-      ~cmt:(obj "uexp_lone.cmt") ~cmti:(obj "uexp_lone.cmti")
-      ~interface_source:(fx "uexp_lone.mli") ();
-    Support.project_unit ?visibility ~source:(fx "uexp_asc.ml")
-      ~cmt:(obj "uexp_asc.cmt") ();
-    Support.project_unit ?visibility ~source:(fx "uexp_sigs.ml")
-      ~cmt:(obj "uexp_sigs.cmt") ~cmti:(obj "uexp_sigs.cmti")
-      ~interface_source:(fx "uexp_sigs.mli") ();
-    Support.project_unit ?visibility ~source:(fx "uexp_incl.ml")
-      ~cmt:(obj "uexp_incl.cmt") ~cmti:(obj "uexp_incl.cmti")
-      ~interface_source:(fx "uexp_incl.mli") ();
+    Support.project_unit ~source:(fx "uexp_api.ml") ~cmt:(obj "uexp_api.cmt")
+      ~cmti:(obj "uexp_api.cmti") ~interface_source:(fx "uexp_api.mli") ();
+    Support.project_unit ~source:(fx "uexp_lone.ml") ~cmt:(obj "uexp_lone.cmt")
+      ~cmti:(obj "uexp_lone.cmti") ~interface_source:(fx "uexp_lone.mli") ();
+    Support.project_unit ~source:(fx "uexp_asc.ml") ~cmt:(obj "uexp_asc.cmt") ();
+    Support.project_unit ~source:(fx "uexp_sigs.ml") ~cmt:(obj "uexp_sigs.cmt")
+      ~cmti:(obj "uexp_sigs.cmti") ~interface_source:(fx "uexp_sigs.mli") ();
+    Support.project_unit ~source:(fx "uexp_incl.ml") ~cmt:(obj "uexp_incl.cmt")
+      ~cmti:(obj "uexp_incl.cmti") ~interface_source:(fx "uexp_incl.mli") ();
     Support.project_unit ~source:(fx "uexp_main.ml")
       ~cmt:"fixtures/.uexp_main.eobjs/byte/dune__exe__Uexp_main.cmt"
       ~kind:Litany.Roster.Executable ();
@@ -119,27 +117,12 @@ let findings =
 let world =
   group "root policy"
     [
-      test "public visibility roots everything (open world)" (fun () ->
-          let rep =
-            Support.project_report [ rule ]
-              (units ~visibility:Litany.Roster.Public ())
-          in
+      test "the open world roots every library export" (fun () ->
+          let rep = Support.project_report [ open_rule ] (units ()) in
           no_failures rep;
           equal ~msg:"no candidates in a public library"
             (list (quad string string int string))
             [] (view rep));
-      test "closed-world makes public exports candidates" (fun () ->
-          let closed = Litany_rules.Unused_export.v ~closed_world:true in
-          let rep =
-            Support.project_report [ closed ]
-              (units ~visibility:Litany.Roster.Public ())
-          in
-          no_failures rep;
-          equal ~msg:"same findings as the private run" (list string)
-            (List.map
-               (fun (_, _, _, m) -> m)
-               (view (Support.project_report [ rule ] (units ()))))
-            (List.map (fun (_, _, _, m) -> m) (view rep)));
     ]
 
 let honesty =

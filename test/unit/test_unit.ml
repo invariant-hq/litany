@@ -54,10 +54,12 @@ let load ?(vouched = false) ?(interfaces = Litany.Naming.Interfaces.v ()) entry
     =
   Unit.load ~interfaces ~compile_dir ~vouched entry
 
-let require_load ?vouched ?interfaces entry =
-  require_ok ~pp:Unit.Skip.pp (load ?vouched ?interfaces entry)
+let pp_skip ppf (path, sk) = Format.fprintf ppf "%s: %a" path Unit.Skip.pp sk
 
-let require_skip ?vouched entry = require_error (load ?vouched entry)
+let require_load ?vouched ?interfaces entry =
+  require_ok ~pp:pp_skip (load ?vouched ?interfaces entry)
+
+let require_skip ?vouched entry = snd (require_error (load ?vouched entry))
 
 (* A file with chosen bytes, deleted on all outcomes. *)
 let with_bytes name setup fn =
@@ -116,18 +118,15 @@ let direct_tests =
           let u =
             require_load
               (Entry.v ~source:direct_source ~cmt:direct_cmt ~library:"fix_wit"
-                 ~visibility:Litany.Roster.Public ~kind:Litany.Roster.Library ())
+                 ~kind:Litany.Roster.Library ())
           in
           equal (option string) (Some "fix_wit") (Unit.library u);
-          is_true (Unit.visibility u = Unit.Public);
           is_true (Unit.kind u = Some Unit.Library));
-      test "defaults metadata to absent and Unknown; kind from the objs dir"
-        (fun () ->
+      test "defaults metadata to absent; kind from the objs dir" (fun () ->
           let u =
             require_load (Entry.v ~source:direct_source ~cmt:direct_cmt ())
           in
           equal (option string) None (Unit.library u);
-          is_true (Unit.visibility u = Unit.Unknown);
           (* [.fix_wit.objs] is dune's statement that a library owns it. *)
           equal bool true (Unit.kind u = Some Unit.Library));
     ]
@@ -158,8 +157,9 @@ let skip_tests =
           (* [load] still has no implementation to admit; the engine and
              the listing ask [interface_only] first and record no row. *)
           is_true
-            (Unit.interface_only (Entry.v ~source:mli_intf ~cmti:mli_cmti ())
-            = Some (Ok ())));
+            (Unit.interface_only ~compile_dir ~vouched:false
+               (Entry.v ~source:mli_intf ~cmti:mli_cmti ())
+            = Some (Ok mli_intf)));
       test "an interface-only module's stale or absent cmti is a skip"
         (fun () ->
           let dir = temp_dir () in
@@ -167,14 +167,17 @@ let skip_tests =
           Out_channel.with_open_bin path (fun oc ->
               Out_channel.output_string oc
                 (read_file mli_intf ^ "\n(* edited *)\n"));
+          let interface_only =
+            Unit.interface_only ~compile_dir ~vouched:false
+          in
           is_true ~msg:"stale"
-            (Unit.interface_only (Entry.v ~source:path ~cmti:mli_cmti ())
-            = Some (Error Unit.Skip.Stale));
+            (interface_only (Entry.v ~source:path ~cmti:mli_cmti ())
+            = Some (Error (path, Unit.Skip.Stale)));
           is_true ~msg:"no cmti"
-            (Unit.interface_only (Entry.v ~source:mli_intf ())
-            = Some (Error Unit.Skip.Missing_artifact));
+            (interface_only (Entry.v ~source:mli_intf ())
+            = Some (Error (mli_intf, Unit.Skip.Missing_artifact)));
           is_true ~msg:"an implementation is not interface-only"
-            (Unit.interface_only (Entry.v ~source:direct_source ()) = None));
+            (interface_only (Entry.v ~source:direct_source ()) = None));
       test "a nonexistent cmt path is missing-artifact" (fun () ->
           equal skip_t Unit.Skip.Missing_artifact
             (require_skip
@@ -247,10 +250,7 @@ let message_tests =
             ]);
     ]
 
-let derived_entry ?pp () =
-  Entry.v ~source:pp_source ~cmt:pp_cmt
-    ?preprocessed_source:(Some (Option.value pp ~default:pp_built))
-    ()
+let derived_entry () = Entry.v ~source:pp_source ~cmt:pp_cmt ()
 
 let derived_tests =
   group "Derived witness"
@@ -261,12 +261,15 @@ let derived_tests =
                ~recorded:(Digest.BLAKE128.string (read_file pp_built))
                (read_file pp_built));
           is_false (String.equal (read_file pp_built) (read_file pp_source)));
-      test "joins Derived when the pp digest matches and the run is vouched"
-        (fun () ->
+      test "joins Derived through the artifact's input when vouched" (fun () ->
+          (* The compiler never read the stated source: its input,
+             [compile_dir / cmt_sourcefile], is the built pp file, and the
+             recorded digest is that file's. *)
           let u = require_load ~vouched:true (derived_entry ()) in
           let w = Unit.witness u in
           is_true (Unit.Witness.kind w = Unit.Witness.Derived);
-          equal string pp_built (Unit.Witness.anchor w);
+          equal string (read_file pp_built) (read_file (Unit.Witness.anchor w));
+          equal string pp_source (Unit.path u);
           equal string
             (Digest.BLAKE128.string (read_file pp_source))
             (Unit.Witness.source_digest w);
@@ -274,35 +277,15 @@ let derived_tests =
       test "skips unvouched without a voucher" (fun () ->
           equal skip_t Unit.Skip.Unvouched
             (require_skip ~vouched:false (derived_entry ())));
-      test "a pp unit without a named pp source has no Derived anchor"
+      test "-pp in cmt_args joins Direct: the compiler digested the origin"
         (fun () ->
-          (* fix_pp carries no -pp in cmt_args (dune compiled the built file
-             directly), so the Direct digest check fails — but the recorded
-             source name ([wit_pp.pp.ml]) is not the supplied source's
-             basename: the compiler never read [wit_pp.ml], so this is a
-             derived unit with no anchor, not a staleness claim. *)
-          equal skip_t Unit.Skip.Missing_artifact
-            (require_skip (Entry.v ~source:pp_source ~cmt:pp_cmt ())));
-      test "a pp file with the wrong digest is stale" (fun () ->
-          equal skip_t Unit.Skip.Stale
-            (require_skip ~vouched:true (derived_entry ~pp:direct_source ())));
-      test "a missing pp file is missing-artifact" (fun () ->
-          equal skip_t Unit.Skip.Missing_artifact
-            (require_skip ~vouched:true
-               (derived_entry ~pp:"fixtures/unit/pp/absent.pp.ml" ())));
-      test "-pp in cmt_args without a pp path is missing-artifact" (fun () ->
-          equal skip_t Unit.Skip.Missing_artifact
-            (require_skip ~vouched:true
-               (Entry.v ~source:ppflag_source ~cmt:ppflag_cmt ())));
-      test "-pp in cmt_args joins Derived through a named pp file" (fun () ->
-          (* ocamlc -pp digests the editable source itself, so the editable
-             file doubles as the pp anchor here. *)
+          (* ocamlc -pp digests the file on its command line, before the
+             preprocessor runs: the input is the origin, and the unit is no
+             preprocessed input's. *)
           let u =
-            require_load ~vouched:true
-              (Entry.v ~source:ppflag_source ~cmt:ppflag_cmt
-                 ~preprocessed_source:ppflag_source ())
+            require_load (Entry.v ~source:ppflag_source ~cmt:ppflag_cmt ())
           in
-          is_true (Unit.Witness.kind (Unit.witness u) = Unit.Witness.Derived);
+          is_true (Unit.Witness.kind (Unit.witness u) = Unit.Witness.Direct);
           is_true (Unit.preprocessed u));
     ]
 
@@ -1113,10 +1096,7 @@ let generated_tests =
              hand-written, editable sources — those keep linting. The pp
              fixture's editable source is the probe: inject nothing, just
              assert the loaded pp unit stays unclassified. *)
-          let entry =
-            Entry.v ~source:pp_source ~cmt:pp_cmt ~preprocessed_source:pp_built
-              ()
-          in
+          let entry = derived_entry () in
           let u = require_load ~vouched:true entry in
           equal (option string) None (Unit.generated u));
       test "a quoted directive line classifies — named, never anonymous"

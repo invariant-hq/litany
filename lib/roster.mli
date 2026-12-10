@@ -6,10 +6,11 @@
 (** The adapter-supplied enumeration of units.
 
     A roster is what an adapter hands the core: the list of candidate units —
-    each a source path with its artifact paths and optional project metadata
-    ({!Entry}) — plus the directory the compiler ran in and whether the run is
-    vouched for. It is the value the unit file serializes ([Adapter.Unit_file]),
-    and the only channel through which any build system reaches the core.
+    each its artifact paths, optionally its source, and optional project
+    metadata ({!Entry}) — plus the directory the compiler ran in and whether the
+    run is vouched for. It is the value the unit file serializes
+    ([Adapter.Unit_file]), and the only channel through which any build system
+    reaches the core.
 
     A roster is an enumeration, never a proof: per-unit freshness witnesses gate
     every join ([Unit.load]), so a stale or wrong roster costs only skips, never
@@ -26,16 +27,6 @@
     construct rosters, the driver and engine consume them. *)
 
 (** {1:entries Entries} *)
-
-(** The type for library visibility. *)
-type visibility =
-  | Public  (** Reachable by consumers outside the workspace. *)
-  | Private  (** Internal to the workspace. *)
-  | Unknown
-      (** Metadata absent or unresolvable — an adapter that cannot answer says
-          so, it never guesses. Treated as [Public] wherever root policy
-          applies: exports of a library of unknown visibility are dead-code
-          roots, never candidates. *)
 
 (** The type for stanza kinds — which kind of build product owns the unit.
     [Test] has a producer: the dune walk lane ([Adapter]) mints [Test] rows from
@@ -66,41 +57,38 @@ module Entry : sig
   (** The type for roster entries. *)
 
   val v :
-    source:string ->
+    ?source:string ->
     ?cmt:string ->
     ?cmti:string ->
-    ?preprocessed_source:string ->
     ?interface_source:string ->
     ?library:string ->
-    ?visibility:visibility ->
     ?kind:kind ->
     unit ->
     t
-  (** [v ~source ()] is an entry for the unit whose editable source is [source].
-      All paths are adapter-supplied and are used verbatim — never resolved
-      against recorded artifact paths.
+  (** [v ()] is an entry for one unit. All paths are adapter-supplied and are
+      used verbatim.
 
-      - [cmt], [cmti]: the unit's artifacts. Litany 1.0 admits implementation
-        units only, so an entry without [cmt] — including one naming no artifact
-        at all — loads as [Unit.Skip.Missing_artifact], the skip taxonomy's own
-        word for it, never an error; the fields are optional so the unit-file
-        grammar and future interface-only support need no new constructor.
-      - [preprocessed_source]: the built preprocessed source ([<m>.pp.ml]) for
-        units the compiler read from a built pp file — the anchor of the Derived
-        witness. Defaults to none, meaning the unit is expected to join Direct.
-      - [interface_source]: the unit's paired interface source ([.mli]) — the
-        second editable file of a unit whose [source] is an implementation. Text
-        rules ([Rule.source]) run over it too; nothing else reads it. Defaults
-        to none. An interface-only unit names its [.mli] as [source], never
-        here.
+      - [cmt], [cmti]: the unit's artifacts. An entry without [cmt] is an
+        interface-only module when it names a [cmti] (and, if it states a
+        source, that source is an [.mli]); otherwise it loads as
+        [Unit.Skip.Missing_artifact].
+      - [source]: the unit's origin, the file the user edits, when the adapter
+        states it (a unit file does). Defaults to none: the artifact decides —
+        the compiler's input is [compile_dir / cmt_sourcefile], and its origin
+        is found from that ([Unit.load]).
+      - [interface_source]: the unit's interface source ([.mli]) when the
+        adapter states it. Defaults to none: the [.mli] beside the origin, when
+        the entry names a [cmti].
       - [library]: the owning library's name. [kind]: the owning stanza's kind.
         Both default to none; project rules need both on every entry. An absent
-        [kind] is derived on read ({!kind}). [visibility]: the owning library's
-        visibility; defaults to [Unknown]. *)
+        [kind] is derived on read ({!kind}). *)
 
-  val source : t -> string
-  (** [source e] is the editable source path — the file the user edits, the one
-      findings anchor in. *)
+  val source : t -> string option
+  (** [source e] is the origin the adapter stated, if any. *)
+
+  val name : t -> string
+  (** [name e] names [e] before it is loaded: its stated source, else its [cmt],
+      else its [cmti]. *)
 
   val cmt : t -> string option
   (** [cmt e] is the path of the unit's [.cmt], if named. *)
@@ -110,21 +98,12 @@ module Entry : sig
       demand-gated: nothing reads it unless a selected rule needs interface
       annotations. *)
 
-  val preprocessed_source : t -> string option
-  (** [preprocessed_source e] is the built preprocessed source path, if the
-      compiler read one. *)
-
   val interface_source : t -> string option
-  (** [interface_source e] is the paired interface source path ([.mli]), if the
-      adapter named one. Read once at load ([Unit.load]) for the text lane;
-      never witness-checked — text findings anchor in the exact bytes read. *)
+  (** [interface_source e] is the interface source path ([.mli]) the adapter
+      stated, if any. *)
 
   val library : t -> string option
   (** [library e] is the owning library's name, if known. *)
-
-  val visibility : t -> visibility
-  (** [visibility e] is the owning library's visibility. [Unknown] is treated as
-      [Public] wherever root policy applies. *)
 
   val kind : t -> kind option
   (** [kind e] is the owning stanza's kind, if known: the declared kind
@@ -136,9 +115,9 @@ module Entry : sig
       withholds them. *)
 
   val interface_only : t -> bool
-  (** [interface_only e] is [true] iff [e] is an interface-only module: its
-      source is an [.mli] and it names no [.cmt]. Admission decides whether its
-      [.cmti] is fresh ([Unit.interface_only]). *)
+  (** [interface_only e] is [true] iff [e] is an interface-only module: it names
+      no [.cmt] but a [.cmti] (and a stated source, if any, is an [.mli]).
+      Admission decides whether its [.cmti] is fresh ([Unit.interface_only]). *)
 
   val declared_kind : t -> kind option
   (** [declared_kind e] is the kind the adapter supplied, without derivation —

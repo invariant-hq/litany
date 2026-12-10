@@ -30,26 +30,40 @@ let entries =
           equal (option string) None (Roster.Entry.cmt e);
           equal (option string) (Some "a.cmti") (Roster.Entry.cmti e));
       test "paths are kept verbatim" (fun () ->
-          let e =
-            Roster.Entry.v ~source:"lib/a.ml" ~cmt:"_build/x/a.cmt"
-              ~preprocessed_source:"_build/x/a.pp.ml" ()
-          in
-          equal string "lib/a.ml" (Roster.Entry.source e);
-          equal (option string) (Some "_build/x/a.pp.ml")
-            (Roster.Entry.preprocessed_source e));
-      test "metadata defaults to absent, visibility to Unknown" (fun () ->
+          let e = Roster.Entry.v ~source:"lib/a.ml" ~cmt:"_build/x/a.cmt" () in
+          equal (option string) (Some "lib/a.ml") (Roster.Entry.source e);
+          equal (option string) (Some "_build/x/a.cmt") (Roster.Entry.cmt e));
+      test "an entry is named by its source, else its artifact" (fun () ->
+          equal string "lib/a.ml"
+            (Roster.Entry.name
+               (Roster.Entry.v ~source:"lib/a.ml" ~cmt:"a.cmt" ()));
+          equal string "a.cmt"
+            (Roster.Entry.name (Roster.Entry.v ~cmt:"a.cmt" ()));
+          equal string "a.cmti"
+            (Roster.Entry.name (Roster.Entry.v ~cmti:"a.cmti" ())));
+      test "a cmti without a cmt is an interface-only module" (fun () ->
+          is_true
+            (Roster.Entry.interface_only (Roster.Entry.v ~cmti:"a.cmti" ()));
+          is_true
+            (Roster.Entry.interface_only
+               (Roster.Entry.v ~source:"a.mli" ~cmti:"a.cmti" ()));
+          is_false
+            (Roster.Entry.interface_only
+               (Roster.Entry.v ~source:"a.ml" ~cmti:"a.cmti" ()));
+          is_false
+            (Roster.Entry.interface_only
+               (Roster.Entry.v ~cmt:"a.cmt" ~cmti:"a.cmti" ())));
+      test "metadata defaults to absent" (fun () ->
           let e = Roster.Entry.v ~source:"a.ml" ~cmt:"a.cmt" () in
           equal (option string) None (Roster.Entry.library e);
-          is_true (Roster.Entry.kind e = None);
-          is_true (Roster.Entry.visibility e = Roster.Unknown));
+          is_true (Roster.Entry.kind e = None));
       test "metadata is recorded when given" (fun () ->
           let e =
             Roster.Entry.v ~source:"a.ml" ~cmt:"a.cmt" ~library:"mylib"
-              ~visibility:Roster.Private ~kind:Roster.Executable ()
+              ~kind:Roster.Executable ()
           in
           equal (option string) (Some "mylib") (Roster.Entry.library e);
-          is_true (Roster.Entry.kind e = Some Roster.Executable);
-          is_true (Roster.Entry.visibility e = Roster.Private));
+          is_true (Roster.Entry.kind e = Some Roster.Executable));
       test "an absent kind is read from dune's object directory" (fun () ->
           let kind ?cmt ?cmti () =
             Roster.Entry.kind (Roster.Entry.v ~source:"a.ml" ?cmt ?cmti ())
@@ -127,12 +141,11 @@ let capability =
           is_false
             (Roster.project_capable
                (Roster.v ~vouched:true ~compile_dir:"." [ full "a.ml"; bare ])));
-      test "Unknown visibility never gates capability" (fun () ->
-          (* Unknown resolves to Public under root policy; capability only
-             needs library and kind. *)
+      test "an entry with no stated source is capable" (fun () ->
+          (* The dune roster states none: the artifact names its input. *)
           let e =
-            Roster.Entry.v ~source:"a.ml" ~cmt:"a.cmt" ~library:"lib"
-              ~visibility:Roster.Unknown ~kind:Roster.Library ()
+            Roster.Entry.v ~cmt:"_build/default/.l.objs/byte/l__A.cmt"
+              ~library:"l" ~kind:Roster.Library ()
           in
           is_true
             (Roster.project_capable

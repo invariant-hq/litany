@@ -60,13 +60,10 @@ module Key : sig
   val v :
     cmt_digest:string ->
     cmti_digest:string option ->
-    source_path:string ->
-    source_digest:string ->
-    input_digest:string option ->
+    source:string option ->
+    interface_source:string option ->
     compile_dir:string ->
-    interface_source:(string * string) option ->
     library:string option ->
-    visibility:string ->
     kind:string option ->
     config_fingerprint:string ->
     vouched:bool ->
@@ -81,18 +78,13 @@ module Key : sig
       - [cmti_digest] — digest of the companion cmti; [None] when the entry
         names none (an unreadable cmti is the caller's sentinel, not [None] —
         absent and unreadable must not collide);
-      - [source_path] — the unit's editable source path (findings anchor by
-        path, so the same bytes at another path are another result);
-      - [source_digest] — digest of the unit's editable source bytes;
-      - [input_digest] — digest of the compiler's input when it is not the
-        editable source (a preprocessed unit's [.pp.ml]), [None] otherwise;
+      - [source], [interface_source] — the origin and interface paths the entry
+        states, if any. The files the artifact pairs with are not key
+        components: knowing them takes the decode a hit must not perform, so the
+        caller re-checks them before a hit replays;
       - [compile_dir] — the directory the compiler ran in, against which the
-        unit's recorded load path is anchored;
-      - [interface_source] — the paired interface's (path, digest of its bytes),
-        or [None] when the entry names none or it is unreadable (unreadable
-        loads as absent, so it keys as absent — derive and load stay one story);
+        unit's recorded paths are anchored;
       - [library] — the owning library's name, if known;
-      - [visibility] — the owning library's visibility, as the caller spells it;
       - [kind] — the owning stanza's kind, if known, as the caller spells it;
       - [config_fingerprint] — fingerprint of the resolved configuration;
       - [vouched] — whether the run is vouched ([Roster.vouched]);

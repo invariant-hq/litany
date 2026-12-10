@@ -16,12 +16,11 @@ let cmt = "fixtures/.fix_spd.objs/byte/fix_spd.cmt"
    copy of the artifact outside dune's object directory, which would
    otherwise name the kind; its load path stays anchored at the original's
    build context root. *)
-let report ?(source = source) ?(cmt = cmt) ?preprocessed_source ?kind
-    ?(kindless = false) () =
+let report ?(source = source) ?(cmt = cmt) ?kind ?(kindless = false) () =
   let entry =
     Litany.Roster.Entry.v ~source
       ~cmt:(if kindless then Rules_test_support.outside_objs cmt else cmt)
-      ?preprocessed_source ?kind ()
+      ?kind ()
   in
   let compile_dir = Rules_test_support.compile_dir cmt in
   Rules_test_support.both_ways (fun ~first_sets ->
@@ -73,7 +72,6 @@ let () =
           let rep =
             report ~source
               ~cmt:"fixtures/.fix_spd_inline.objs/byte/fix_spd_inline.cmt"
-              ~preprocessed_source:"fixtures/fix_spd_inline.pp.ml"
               ~kind:Litany.Roster.Library ()
           in
           check_clean rep;

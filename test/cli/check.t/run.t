@@ -62,25 +62,31 @@ in find none of the interfaces their load path names: each unit is a
 missing import — never resolved against whatever interfaces happen to sit
 nearby — named as not judged with the remedy, exit 1. A unit file states
 the compile directory; this one names a directory holding the sources and
-none of the compiled interfaces.
+none of the compiled interfaces. The wrapper's generated alias module has
+no source but its input, which lives in the compile directory and is not
+in this one: missing source.
 
   $ mkdir moved && cp alpha.ml beta.ml beta.mli gamma.mli moved/
   $ litany units --save all.units
   $ { head -1 all.units; printf '(11:compile-dir5:moved)\n'; tail -n +3 all.units; } > moved.units
   $ litany check --units moved.units --built --list-units
-  unit _build/default/fix_cli.ml-gen (direct, generated: path ends in .ml-gen)
   skip alpha.ml (missing import — no interface of Fix_cli on this unit's load path)
   skip beta.ml (missing import — no interface of Fix_cli on this unit's load path)
   intf gamma.mli (interface only, not linted as a unit)
-  summary: 4 entries, 1 admitted, 1 interface-only, 2 skipped (missing-import 2)
-  roster: incomplete (2 entries skipped; project rules would be withheld)
+  skip moved/fix_cli.ml-gen (missing source — the source file cannot be read)
+  summary: 4 entries, 0 admitted, 1 interface-only, 3 skipped (missing-import 2, missing-source 1)
+  roster: incomplete (3 entries skipped; project rules would be withheld)
   [1]
   $ litany check --units moved.units --built
+  File "moved/fix_cli.ml-gen", line 1:
+  Warning 0 [not-judged]: missing source — the source file cannot be read [missing-source]
+    Hint: restore the missing sources
+    
   Warning 0 [not-judged]: 2 units: missing import — no interface of Fix_cli on this unit's load path [missing-import]
     alpha.ml, beta.ml
     Hint: build in place, or name the directory the compiler ran in
   
-  28 rules selected · 1 of 3 units judged · 0 findings · 2 not judged (missing-import 2) · 1 facts-only
+  28 rules selected · 0 of 3 units judged · 0 findings · 3 not judged (missing-import 2, missing-source 1)
   [1]
   $ rm -r moved all.units moved.units
 
@@ -106,16 +112,17 @@ linted — in the run and in the listing alike, both exiting 1.
   [1]
 
 An artifact written by another compiler generation is refused at its magic
-number, before any decode. The version this litany reads varies with the
-toolchain, so it is masked here.
+number, before any decode — so it is named by its own path, since nothing
+decoded says which source it was compiled from. The version this litany
+reads varies with the toolchain, so it is masked here.
 
   $ printf 'Caml1999T099-not-a-real-artifact' > _build/default/junk.cmt
   $ litany check --built --list-units | sed 's/this litany reads OCaml [0-9.]*/this litany reads OCaml X.Y/'
   unit _build/default/fix_cli.ml-gen (direct, generated: path ends in .ml-gen)
+  skip _build/default/junk.cmt (built with magic "Caml1999T099"; this litany reads OCaml X.Y)
   unit alpha.ml (direct)
   skip beta.ml (stale — the source changed since the compiler read it)
   intf gamma.mli (interface only, not linted as a unit)
-  skip junk.ml (built with magic "Caml1999T099"; this litany reads OCaml X.Y)
   summary: 5 entries, 2 admitted, 1 interface-only, 2 skipped (stale 1, wrong-magic 1)
   roster: none (project rules unavailable)
   $ litany check --built
@@ -123,7 +130,7 @@ toolchain, so it is masked here.
   Warning 0 [not-judged]: stale — the source changed since the compiler read it [stale]
     Hint: build, then check again
     
-  File "junk.ml", line 1:
+  File "_build/default/junk.cmt", line 1:
   Warning 0 [not-judged]: built with magic "Caml1999T099"; this litany reads OCaml 5.5 [wrong-magic]
     Hint: install litany in the switch that built these artifacts
   

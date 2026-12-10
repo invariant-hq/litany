@@ -1,8 +1,9 @@
-The restricted-public-exception cram: the kind and visibility gates end
-to end — a nested dune project with a public library (an mli exception,
-the positive; an mli-hidden exception, a negative), a private library
-and an executable each holding the same interface exception (both
-silent), selection by exact name. The fixture is built for real inside
+The restricted-public-exception cram: the kind gate end to end — a
+nested dune project with a library with a public name (an mli exception,
+the positive; an mli-hidden exception, a negative), a library without
+one holding the same interface exception (also a positive: every library
+is public) and an executable holding it too (silent), selection by exact
+name. The fixture is built for real inside
 the sandbox; cram commands run inside dune, so the shell unsets
 INSIDE_DUNE exactly as a user's shell has it.
 
@@ -64,17 +65,23 @@ whole session.)
   > EOP
 
 Selected by exact name — the rule is Restriction, outside default and
-all, so only the exact name runs it. The public library's interface
-exception fires, anchored at the implementation's declaration; the
-exception its mli hides, the private library's byte-identical interface
-exception, and the executable's exception never fire.
+all, so only the exact name runs it. Each library's interface exception
+fires, anchored at the implementation's declaration — a library without
+a public name is public too, its exports may have consumers outside the
+workspace; the exception an mli hides and the executable's exception
+never fire.
 
   $ env -u INSIDE_DUNE litany check --select restricted-public-exception
+  File "priv/privlib.ml", line 1, characters 10-14:
+  1 | exception Boom
+                ^^^^
+  Warning 0 [restricted-public-exception]: exception Boom is declared in a public library interface; return a result instead
+    
   File "pub/api.ml", line 1, characters 10-21:
   1 | exception Parse_error of string
                 ^^^^^^^^^^^
   Warning 0 [restricted-public-exception]: exception Parse_error is declared in a public library interface; return a result instead
   
-  1 rule selected · 5 of 5 units judged · 1 finding · 1 facts-only
+  1 rule selected · 5 of 5 units judged · 2 findings · 1 facts-only
   [1]
 

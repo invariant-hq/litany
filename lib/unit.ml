@@ -4,7 +4,7 @@
   ---------------------------------------------------------------------------*)
 
 module Witness = struct
-  type kind = Direct | Derived
+  type kind = Direct | Copied | Derived
   type t = { kind : kind; anchor : string; source_digest : string }
 
   let kind w = w.kind
@@ -13,7 +13,10 @@ module Witness = struct
 
   let pp ppf w =
     Format.fprintf ppf "@[<h>%s witness on %s (source digest %s)@]"
-      (match w.kind with Direct -> "direct" | Derived -> "derived")
+      (match w.kind with
+      | Direct -> "direct"
+      | Copied -> "copied"
+      | Derived -> "derived")
       w.anchor
       (Digest.to_hex w.source_digest)
 end
@@ -185,53 +188,199 @@ let intra_of_cmt (cmt : Cmt_format.cmt_infos) =
 
 let args_have flag args = Array.exists (String.equal flag) args
 
-(* The witness join, the flat three-way decision the mli states. Direct when
-   the compiler read the editable source itself: no pp anchor named and no
-   [-pp] in [cmt_args] — [-ppx] alone transforms the AST of the editable
-   source, so such units join Direct. [-pp] with no named pp file has no
-   Derived anchor at all. On a Direct digest miss, the recorded source name
-   ([recorded_source], consulted as a string only — never resolved as a
-   path) discriminates genuine staleness from a unit whose compiler input
-   was a derived file the entry does not name ([*.pp.ml], [*.ml-gen],
-   menhir outputs): such a unit has no Derived anchor either, and "the
-   source changed" would be false — the compiler never read it. *)
-let join_witness ~vouched ~recorded ~recorded_source ~path ~contents ~pp_arg
-    entry =
-  match (Roster.Entry.preprocessed_source entry, pp_arg) with
-  | None, false ->
-      if Digest0.matches ~recorded contents then
-        Ok
-          {
-            Witness.kind = Witness.Direct;
-            anchor = path;
-            source_digest = recorded;
-          }
+(* {1 Pairing}
+
+   A unit's compiler input is [compile_dir / cmt_sourcefile]: the path given
+   on the compiler's command line, which resolves against the directory the
+   compiler ran in. Its origin — the file the user edits, where findings
+   anchor — is the adapter's word when the entry states one (a unit file):
+   of the input's own basename it is the input's twin, under another name
+   the input was made from it. Otherwise it comes from the input path alone: the same relative path
+   under the source root (litany's working directory) when that file
+   exists; else dune's conventions — an input [x.pp.ml] was made from
+   [x.ml] ([.pp.mli] from [.mli]), and an input whose first line is
+   [# 1 "PATH"] was copied from [PATH] ([copy_files#], [copy#]); else the
+   unit is generated: the input is all there is, and the unit is
+   facts-only. *)
+
+type how =
+  | Same  (** The origin is the input's own file, or its source-tree twin. *)
+  | Stated
+      (** The entry states an origin under another name than the input's: the
+          input was made from it. *)
+  | Copied of int
+      (** The input is [# 1 "ORIGIN"] then the origin's bytes; the int is the
+          directive line's length. *)
+  | Preprocessed  (** The input is [x.pp.ml], the origin [x.ml]. *)
+  | Generated  (** No origin: the input itself. *)
+
+let input_path ~compile_dir sourcefile =
+  if Filename.is_relative sourcefile && not (String.equal compile_dir ".") then
+    Filename.concat compile_dir sourcefile
+  else sourcefile
+
+let regular_file path =
+  match Sys.is_directory path with
+  | is_dir -> not is_dir
+  | exception Sys_error _ -> false
+
+(* The header dune writes on a [copy_files#]/[copy#] copy: the first line
+   is exactly [# 1 "PATH"]. [Some (path, length)], the length counting the
+   newline. *)
+let copy_header contents =
+  match String.index_opt contents '\n' with
+  | None -> None
+  | Some nl ->
+      let prefix = "# 1 \"" in
+      let p = String.length prefix in
+      if
+        nl > p + 1
+        && String.equal (String.sub contents 0 p) prefix
+        && contents.[nl - 1] = '"'
+      then Some (String.sub contents p (nl - 1 - p), nl + 1)
+      else None
+
+let chop_pp path =
+  List.find_map
+    (fun (suffix, ext) ->
+      if Filename.check_suffix path suffix then
+        Some (Filename.chop_suffix path suffix ^ ext)
+      else None)
+    [ (".pp.ml", ".ml"); (".pp.mli", ".mli") ]
+
+(* [origin] without reading the input: [Some] for every arm but the
+   copied and generated ones, which need the input's first line. *)
+let pair ~compile_dir ~stated sourcefile =
+  let input = input_path ~compile_dir sourcefile in
+  match stated with
+  | Some origin ->
+      (* A stated origin of the input's own name is its twin: the compiler
+         read those bytes, and an edit since is staleness. Under another
+         name ([x.ml] for an input [x.pp.ml]) the input was made from it. *)
+      let twin =
+        String.equal origin input
+        || String.equal (Filename.basename origin)
+             (Filename.basename sourcefile)
+      in
+      (input, Some (origin, if twin then Same else Stated))
+  | None -> (
+      let under_root p = Filename.is_relative p && regular_file p in
+      if under_root sourcefile then (input, Some (sourcefile, Same))
       else
-        let derived_unnamed =
-          match recorded_source with
-          | None -> false
-          | Some recorded_source ->
-              not
-                (String.equal
-                   (Filename.basename recorded_source)
-                   (Filename.basename path))
-        in
-        if derived_unnamed then Error Skip.Missing_artifact
-        else Error Skip.Stale
-  | None, true -> Error Skip.Missing_artifact
-  | Some pp_path, _ -> (
-      match read_file pp_path with
-      | None -> Error Skip.Missing_artifact
-      | Some pp_contents ->
-          if not (Digest0.matches ~recorded pp_contents) then Error Skip.Stale
-          else if not vouched then Error Skip.Unvouched
-          else
-            Ok
-              {
-                Witness.kind = Witness.Derived;
-                anchor = pp_path;
-                source_digest = Digest0.digest contents;
-              })
+        match chop_pp sourcefile with
+        | Some origin when under_root origin ->
+            (input, Some (origin, Preprocessed))
+        | Some _ | None -> (input, None))
+
+(* The admission of the unit's bytes: [Ok (origin, how, origin bytes,
+   witness)] or the skip, with the path its row is named by. *)
+let admit_bytes ~compile_dir ~vouched ~stated ~sourcefile ~recorded =
+  let input, paired = pair ~compile_dir ~stated sourcefile in
+  let direct origin contents =
+    if Digest0.matches ~recorded contents then
+      Some { Witness.kind = Direct; anchor = origin; source_digest = recorded }
+    else None
+  in
+  let derived origin contents =
+    if not vouched then Error (origin, Skip.Unvouched)
+    else
+      Ok
+        {
+          Witness.kind = Derived;
+          anchor = input;
+          source_digest = Digest0.digest contents;
+        }
+  in
+  match paired with
+  | Some (origin, how) -> (
+      match read_file origin with
+      | None -> Error (origin, Skip.Missing_source)
+      | Some contents -> (
+          match how with
+          | Same -> (
+              match direct origin contents with
+              | Some w -> Ok (origin, how, contents, w)
+              | None -> Error (origin, Skip.Stale))
+          | Stated -> (
+              match direct origin contents with
+              | Some w -> Ok (origin, how, contents, w)
+              | None -> (
+                  match read_file input with
+                  | Some bytes when Digest0.matches ~recorded bytes ->
+                      Result.map
+                        (fun w -> (origin, how, contents, w))
+                        (derived origin contents)
+                  | Some _ | None -> Error (origin, Skip.Stale)))
+          | Preprocessed -> (
+              match read_file input with
+              | None -> Error (origin, Skip.Missing_source)
+              | Some bytes when Digest0.matches ~recorded bytes ->
+                  Result.map
+                    (fun w -> (origin, how, contents, w))
+                    (derived origin contents)
+              | Some _ -> Error (origin, Skip.Stale))
+          | Copied _ | Generated -> assert false))
+  | None -> (
+      match read_file input with
+      | None -> Error (input, Skip.Missing_source)
+      | Some bytes -> (
+          (* A copy: a first line [# 1 "PATH"] naming a file of the
+             input's own basename, which the rest of the input must equal
+             byte for byte — a copy whose origin changed since is that
+             origin's stale copy. A directive naming another file
+             ([lexer.mll], [x.cppo.ml], a [.mly]) is a generator's: the
+             unit is generated. *)
+          let copied =
+            match copy_header bytes with
+            | Some (origin, k)
+              when Filename.is_relative origin
+                   && String.equal (Filename.basename origin)
+                        (Filename.basename input) ->
+                Some (origin, k)
+            | Some _ | None -> None
+          in
+          match copied with
+          | Some (origin, k) -> (
+              match read_file origin with
+              | None -> Error (origin, Skip.Missing_source)
+              | Some contents ->
+                  let exact =
+                    String.length bytes - k = String.length contents
+                    && String.equal
+                         (String.sub bytes k (String.length contents))
+                         contents
+                  in
+                  if exact && Digest0.matches ~recorded bytes then
+                    Ok
+                      ( origin,
+                        Copied k,
+                        contents,
+                        {
+                          Witness.kind = Copied;
+                          anchor = input;
+                          source_digest = Digest0.digest contents;
+                        } )
+                  else Error (origin, Skip.Stale))
+          | None -> (
+              match direct input bytes with
+              | Some w -> Ok (input, Generated, bytes, w)
+              | None -> Error (input, Skip.Stale))))
+
+(* A copied unit's tree carries the input's byte offsets: the directive
+   line shifts every position of the origin by its length, while line
+   numbers already restart at the directive. Shifting the tree's own
+   locations naming the origin puts the unit in the origin's coordinates
+   — the bytes its source holds, where findings anchor and fixes write. *)
+let shift_locations ~file k =
+  let pos (p : Lexing.position) =
+    if String.equal p.pos_fname file && p.pos_cnum >= k then
+      { p with pos_cnum = p.pos_cnum - k; pos_bol = max 0 (p.pos_bol - k) }
+    else p
+  in
+  let location _ (l : Location.t) =
+    { l with loc_start = pos l.loc_start; loc_end = pos l.loc_end }
+  in
+  { Tast_mapper.default with location }
 
 (* {1 Exported declarations} *)
 
@@ -281,7 +430,6 @@ end
 
 (* {1 Units} *)
 
-type visibility = Roster.visibility = Public | Private | Unknown
 type kind = Roster.kind = Library | Executable | Test
 
 (* Demand-gated substrate cache: [Not_loaded] until first access, then the
@@ -385,14 +533,23 @@ type t = {
   generated_marker : string option;
   preprocessed : bool;
   library : string option;
-  visibility : visibility;
   kind : kind option;
   implementation : Typedtree.structure;
   cmti : string option;
+  compile_dir : string;
+  sourcefile : string;
+  recorded : string;
+  copied : (string * int) list;
+      (* The copies the trees were shifted out of: [(origin, header
+         length)], the implementation's and, once the interface is
+         decoded, a copied interface's. The type-level locations the
+         mapper does not reach — the signatures' [val_loc]s the export
+         rows read — are shifted by them when the rows are made. *)
   resolver : Naming.Resolver.t;
   scope : Naming.Scope.t;
   intra : Shape.Uid.t -> Shape.Uid.t list;
   mutable interface : Typedtree.signature option demand;
+  mutable interface_copied : (string * int) option;
   mutable parsetree : Parsetree.structure option demand;
   mutable uses : Location.t list Shape.Uid.Tbl.t demand;
   mutable module_uses : Location.t list Ident.Tbl.t demand;
@@ -408,36 +565,42 @@ type t = {
    [cmt_initial_env], [cmt_uid_to_decl] — is unreachable once [load] returns,
    so RSS stays bounded when the driver streams units. *)
 
-(* An interface-only module — an [.mli] source with no [.cmt] — is not a
-   unit this design lints yet: like a companion interface, it is neither
-   judged nor skipped, provided its [.cmti] records the digest of the bytes
-   on disk. A missing or stale [.cmti] stays a skip. *)
-let interface_only entry =
+(* An interface-only module — a [.cmti] with no [.cmt] — is not a unit this
+   design lints yet: like a companion interface, it is neither judged nor
+   skipped, provided its input pairs and its [.cmti] records the digest of
+   the bytes on disk. A missing or stale [.cmti] stays a skip. *)
+let interface_only ~compile_dir ~vouched entry =
   if not (Roster.Entry.interface_only entry) then None
   else
-    let source = Roster.Entry.source entry in
+    let name = Roster.Entry.name entry in
     Some
       (match Roster.Entry.cmti entry with
-      | None -> Error Skip.Missing_artifact
+      | None -> Error (name, Skip.Missing_artifact)
       | Some cmti_path -> (
           match precheck_magic cmti_path with
-          | Error _ as e -> e
+          | Error sk -> Error (name, sk)
           | Ok () -> (
               match decode_cmt cmti_path with
-              | Error _ as e -> e
+              | Error sk -> Error (name, sk)
               | Ok cmti -> (
-                  match cmti.cmt_annots with
-                  | Interface _ -> (
-                      match (cmti.cmt_source_digest, read_file source) with
-                      | _, None -> Error Skip.Missing_source
-                      | None, Some _ ->
-                          Error (Skip.Unreadable "no source digest recorded")
-                      | Some recorded, Some contents ->
-                          if Digest0.matches ~recorded contents then Ok ()
-                          else Error Skip.Stale)
-                  | Packed _ | Implementation _ | Partial_implementation _
-                  | Partial_interface _ ->
-                      Error Skip.Partial_or_packed))))
+                  match (cmti.cmt_annots, cmti.cmt_sourcefile) with
+                  | Interface _, Some sourcefile -> (
+                      match cmti.cmt_source_digest with
+                      | None ->
+                          Error
+                            (name, Skip.Unreadable "no source digest recorded")
+                      | Some recorded ->
+                          Result.map
+                            (fun (origin, _, _, _) -> origin)
+                            (admit_bytes ~compile_dir ~vouched
+                               ~stated:(Roster.Entry.source entry)
+                               ~sourcefile ~recorded))
+                  | Interface _, None ->
+                      Error (name, Skip.Unreadable "no source file recorded")
+                  | ( ( Packed _ | Implementation _ | Partial_implementation _
+                      | Partial_interface _ ),
+                      _ ) ->
+                      Error (name, Skip.Partial_or_packed)))))
 
 (* The unit's load path as its compiler searched it: visible entries, then
    hidden, each relative entry — the empty one is the compiler's working
@@ -464,41 +627,73 @@ let world ~interfaces ~compile_dir (cmt : Cmt_format.cmt_infos) =
   | Error (`Missing name) -> Error (Skip.Missing_import name)
   | Error (`Stale name) -> Error (Skip.Stale_import name)
 
+(* The interface source: the entry's stated one, else the [.mli] beside
+   an editable origin. A generated unit has none: nothing of it is
+   editable. *)
+let interface_path ~stated_source entry ~origin how =
+  match stated_source with
+  | Some _ -> Roster.Entry.interface_source entry
+  | None -> (
+      match how with
+      | Generated -> None
+      | Same | Stated | Copied _ | Preprocessed ->
+          if Filename.check_suffix origin ".ml" then
+            let mli = origin ^ "i" in
+            if regular_file mli then Some mli else None
+          else None)
+
 let load ~interfaces ~compile_dir ~vouched entry =
+  let name = Roster.Entry.name entry in
   match Roster.Entry.cmt entry with
-  | None -> Error Skip.Missing_artifact
+  | None -> Error (name, Skip.Missing_artifact)
   | Some cmt_path -> (
       match precheck_magic cmt_path with
-      | Error _ as e -> e
+      | Error sk -> Error (name, sk)
       | Ok () -> (
           match decode_cmt cmt_path with
-          | Error _ as e -> e
+          | Error sk -> Error (name, sk)
           | Ok cmt -> (
-              match cmt.cmt_annots with
-              | Packed _ | Interface _ | Partial_implementation _
-              | Partial_interface _ ->
-                  Error Skip.Partial_or_packed
-              | Implementation implementation -> (
-                  let path = Roster.Entry.source entry in
-                  match read_file path with
-                  | None -> Error Skip.Missing_source
-                  | Some contents -> (
-                      match cmt.cmt_source_digest with
-                      | None ->
-                          Error (Skip.Unreadable "no source digest recorded")
-                      | Some recorded -> (
-                          let pp_arg = args_have "-pp" cmt.cmt_args in
-                          match
-                            Result.bind
-                              (join_witness ~vouched ~recorded
-                                 ~recorded_source:cmt.cmt_sourcefile ~path
-                                 ~contents ~pp_arg entry) (fun witness ->
-                                Result.map
-                                  (fun resolver -> (witness, resolver))
-                                  (world ~interfaces ~compile_dir cmt))
-                          with
-                          | Error _ as e -> e
-                          | Ok (witness, resolver) ->
+              match (cmt.cmt_sourcefile, cmt.cmt_source_digest) with
+              | None, _ ->
+                  Error (name, Skip.Unreadable "no source file recorded")
+              | Some _, None ->
+                  Error (name, Skip.Unreadable "no source digest recorded")
+              | Some sourcefile, Some recorded -> (
+                  match cmt.cmt_annots with
+                  | Packed _ | Interface _ | Partial_implementation _
+                  | Partial_interface _ ->
+                      (* Reported under its origin when the input's path
+                         names one, so a path rule reaches it. *)
+                      let path =
+                        match
+                          pair ~compile_dir
+                            ~stated:(Roster.Entry.source entry)
+                            sourcefile
+                        with
+                        | _, Some (origin, _) -> origin
+                        | input, None -> input
+                      in
+                      Error (path, Skip.Partial_or_packed)
+                  | Implementation implementation -> (
+                      let stated_source = Roster.Entry.source entry in
+                      match
+                        admit_bytes ~compile_dir ~vouched ~stated:stated_source
+                          ~sourcefile ~recorded
+                      with
+                      | Error _ as e -> e
+                      | Ok (path, how, contents, witness) -> (
+                          match world ~interfaces ~compile_dir cmt with
+                          | Error sk -> Error (path, sk)
+                          | Ok resolver ->
+                              let implementation =
+                                match how with
+                                | Copied k ->
+                                    let m = shift_locations ~file:path k in
+                                    m.structure m implementation
+                                | Same | Stated | Preprocessed | Generated ->
+                                    implementation
+                              in
+                              let pp_arg = args_have "-pp" cmt.cmt_args in
                               let intra = intra_of_cmt cmt in
                               Ok
                                 {
@@ -510,40 +705,57 @@ let load ~interfaces ~compile_dir ~vouched entry =
                                        IO place. The text lane needs no
                                        witness: its findings anchor in the
                                        exact bytes read, so staleness cannot
-                                       misattribute; an unreadable named
-                                       interface is absent, and the text
-                                       lane sees nothing there. These bytes
-                                       are also the [interface] substrate's
-                                       witness: the demand-gated cmti decode
-                                       checks its recorded source digest
-                                       against them. *)
-                                    (match
-                                       Roster.Entry.interface_source entry
-                                     with
-                                    | None -> None
-                                    | Some ipath ->
+                                       misattribute; an unreadable interface
+                                       is absent, and the text lane sees
+                                       nothing there. These bytes are also
+                                       the [interface] substrate's witness:
+                                       the demand-gated cmti decode checks
+                                       its recorded source digest against
+                                       them. *)
+                                    Option.bind
+                                      (interface_path ~stated_source entry
+                                         ~origin:path how) (fun ipath ->
                                         Option.map
                                           (fun bytes ->
                                             Source.v ~path:ipath bytes)
                                           (read_file ipath));
                                   witness;
                                   generated_marker =
-                                    generated_marker_of ~path ~contents;
+                                    (match
+                                       generated_marker_of ~path ~contents
+                                     with
+                                    | Some _ as m -> m
+                                    | None -> (
+                                        match how with
+                                        | Generated ->
+                                            Some "no source file pairs with it"
+                                        | Same | Stated | Copied _
+                                        | Preprocessed ->
+                                            None));
                                   preprocessed =
                                     witness.Witness.kind = Derived
                                     || pp_arg
                                     || args_have "-ppx" cmt.cmt_args;
                                   library = Roster.Entry.library entry;
-                                  visibility = Roster.Entry.visibility entry;
                                   kind = Roster.Entry.kind entry;
                                   implementation;
                                   cmti = Roster.Entry.cmti entry;
+                                  compile_dir;
+                                  sourcefile;
+                                  recorded;
                                   resolver;
                                   scope =
                                     Naming.Scope.v ~resolver ~intra
                                       ~local:implementation.Typedtree.str_type;
                                   intra;
+                                  copied =
+                                    (match how with
+                                    | Copied k -> [ (path, k) ]
+                                    | Same | Stated | Preprocessed | Generated
+                                      ->
+                                        []);
                                   interface = Not_loaded;
+                                  interface_copied = None;
                                   parsetree = Not_loaded;
                                   uses = Not_loaded;
                                   module_uses = Not_loaded;
@@ -557,6 +769,23 @@ let load ~interfaces ~compile_dir ~vouched entry =
                                       };
                                 }))))))
 
+let rejoin ~compile_dir ~vouched entry ~sourcefile ~recorded =
+  let stated_source = Roster.Entry.source entry in
+  match
+    admit_bytes ~compile_dir ~vouched ~stated:stated_source ~sourcefile
+      ~recorded
+  with
+  | Error _ -> None
+  | Ok (path, how, contents, witness) ->
+      let intf =
+        Option.bind (interface_path ~stated_source entry ~origin:path how)
+          (fun ipath ->
+            Option.map
+              (fun bytes -> Source.v ~path:ipath bytes)
+              (read_file ipath))
+      in
+      Some (Source.v ~path contents, intf, witness)
+
 (* {1 Queries} *)
 
 let path u = u.path
@@ -567,7 +796,7 @@ let witness u = u.witness
 let generated u = u.generated_marker
 let preprocessed u = u.preprocessed
 let library u = u.library
-let visibility u = u.visibility
+let compiled_from u = (u.sourcefile, u.recorded)
 let kind u = u.kind
 let implementation u = u.implementation
 let scope u = u.scope
@@ -595,14 +824,43 @@ let interface u =
                lane is untouched either way: it linted [interface_source]'s
                exact bytes and never reads the cmti. *)
             match Cmt_format.read cmti_path with
-            | _, Some ({ cmt_annots = Interface sg; _ } as info) ->
-                let fresh =
-                  match (info.cmt_source_digest, u.interface_source) with
-                  | Some recorded, Some src ->
-                      Digest0.matches ~recorded (Source.contents src)
-                  | None, _ | _, None -> true
+            | _, Some ({ cmt_annots = Interface sg; _ } as info) -> (
+                (* A copied interface ([copy_files#]) records the copy's
+                   digest and offsets: it is fresh when the copy is the
+                   header then the interface source's bytes, and its tree
+                   is shifted into the source's coordinates like the
+                   implementation's. *)
+                let copy_shift src =
+                  match info.cmt_sourcefile with
+                  | None -> None
+                  | Some sf -> (
+                      match
+                        read_file (input_path ~compile_dir:u.compile_dir sf)
+                      with
+                      | None -> None
+                      | Some bytes -> (
+                          match copy_header bytes with
+                          | Some (origin, k)
+                            when String.equal origin (Source.path src)
+                                 && String.equal
+                                      (String.sub bytes k
+                                         (String.length bytes - k))
+                                      (Source.contents src) ->
+                              Some (bytes, k)
+                          | Some _ | None -> None))
                 in
-                if fresh then Some sg else None
+                match (info.cmt_source_digest, u.interface_source) with
+                | Some recorded, Some src -> (
+                    if Digest0.matches ~recorded (Source.contents src) then
+                      Some sg
+                    else
+                      match copy_shift src with
+                      | Some (bytes, k) when Digest0.matches ~recorded bytes ->
+                          let m = shift_locations ~file:(Source.path src) k in
+                          u.interface_copied <- Some (Source.path src, k);
+                          Some (m.signature m sg)
+                      | Some _ | None -> None)
+                | None, _ | _, None -> Some sg)
             | _ -> None
             | exception
                 ( Cmi_format.Error _ | Cmt_format.Error _ | End_of_file
@@ -949,6 +1207,19 @@ let exports u =
         | None -> (u.implementation.Typedtree.str_type, declared)
       in
       let v = List.rev (exports_of_signature ~implementation "" [] sg) in
+      let v =
+        match u.copied @ Option.to_list u.interface_copied with
+        | [] -> v
+        | copies ->
+            let shift loc =
+              List.fold_left
+                (fun loc (file, k) ->
+                  let m = shift_locations ~file k in
+                  m.location m loc)
+                loc copies
+            in
+            List.map (fun (x : Export.t) -> { x with loc = shift x.loc }) v
+      in
       u.exports <- Loaded v;
       v
 

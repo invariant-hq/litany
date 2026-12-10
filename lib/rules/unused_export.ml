@@ -21,8 +21,8 @@ users are themselves alive (that judgment is `dead-code`'s).
     (* bad *)  val helper : int -> int   (* no other unit mentions it *)
     (* good *) delete the export (and the binding, if nothing local uses it)
 
-Roots are never candidates: exports of public (or unknown-visibility)
-libraries — external consumers exist outside every universe litany can
+Roots are never candidates: exports of libraries (every library is
+public) — external consumers exist outside every universe litany can
 enumerate%s — and declarations annotated with the item attribute
 `[@@litany.root "reason"]`.
 Executables and tests have no interface surface, so their values are

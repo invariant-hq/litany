@@ -44,7 +44,6 @@ let () =
           let entry =
             Litany.Roster.Entry.v ~source
               ~cmt:"fixtures/.fix_sfil_inline.objs/byte/fix_sfil_inline.cmt"
-              ~preprocessed_source:"fixtures/fix_sfil_inline.pp.ml"
               ~kind:Litany.Roster.Library ()
           in
           let compile_dir = Support.compile_dir cmt in

@@ -476,7 +476,7 @@ val run :
   rules:Rule.t list ->
   catalog:Rule.t list ->
   roster:Roster.t ->
-  load:(Roster.Entry.t -> (Unit.t, Unit.Skip.t) result) ->
+  load:(Roster.Entry.t -> (Unit.t, string * Unit.Skip.t) result) ->
   unit ->
   Report.t
 (** [run ~rules ~catalog ~roster ~load ()] analyzes every entry of [roster] with

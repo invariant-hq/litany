@@ -27,13 +27,10 @@ let attr_source = "fixtures/engine/plain/attr.ml"
 let attr_cmt = plain_objs ^ "/fix_engine__Attr.cmt"
 let nope_source = "fixtures/engine/nope/wit_nope.ml"
 let nope_cmt = "fixtures/engine/nope/.fix_nope.objs/byte/fix_nope__Wit_nope.cmt"
-let nope_pp = "fixtures/engine/nope/wit_nope.pp.ml"
 let entry_a () = Entry.v ~source:a_source ~cmt:a_cmt ()
 let entry_b () = Entry.v ~source:b_source ~cmt:b_cmt ()
 let entry_attr () = Entry.v ~source:attr_source ~cmt:attr_cmt ()
-
-let entry_nope () =
-  Entry.v ~source:nope_source ~cmt:nope_cmt ~preprocessed_source:nope_pp ()
+let entry_nope () = Entry.v ~source:nope_source ~cmt:nope_cmt ()
 
 (* An entry whose artifact does not exist: a [Missing_artifact] skip. *)
 let entry_missing () =
@@ -1415,9 +1412,8 @@ let unit_cache_tests =
     let tbl = Hashtbl.create 8 in
     ( tbl,
       {
-        Engine.Unit_cache.load =
-          (fun e -> Hashtbl.find_opt tbl (Entry.source e));
-        store = (fun e bytes -> Hashtbl.replace tbl (Entry.source e) bytes);
+        Engine.Unit_cache.load = (fun e -> Hashtbl.find_opt tbl (Entry.name e));
+        store = (fun e bytes -> Hashtbl.replace tbl (Entry.name e) bytes);
       } )
   in
   let same_report a b =
@@ -1448,8 +1444,8 @@ let unit_cache_tests =
             Engine.run ~unit_cache:uc ~rules ~catalog:rules
               ~roster:(Litany.Roster.v ~vouched:true ~compile_dir entries)
               ~load:(fun e ->
-                if Hashtbl.mem tbl (Entry.source e) then
-                  failf "replay called load for %s" (Entry.source e)
+                if Hashtbl.mem tbl (Entry.name e) then
+                  failf "replay called load for %s" (Entry.name e)
                 else load e)
               ()
           in
@@ -1459,7 +1455,7 @@ let unit_cache_tests =
           let entries = [ entry_a (); entry_missing () ] in
           let captured () =
             let acc = ref [] in
-            ((fun e (_ : string) -> acc := Entry.source e :: !acc), acc)
+            ((fun e (_ : string) -> acc := Entry.name e :: !acc), acc)
           in
           let cap_cold, cold_acc = captured () in
           let _ =

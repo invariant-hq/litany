@@ -110,118 +110,103 @@ module Result_cache = struct
                   hit_keys = [];
                 })
 
-  (* [derive t ~vouched ~compile_dir entry] is the entry's key, its
-   source bytes, and its interface source's (path, bytes) when one is named
-   and readable — or [None] when the entry is not keyable: no cmt (the skip
-   lane) or an unreadable file. A preprocessed unit keys on the compiler's
-   input (the pp file) as well as its editable source. The bytes double as
-   the hit lane's snapshots: the digests in the key pin them to the bytes the
-   stored run analyzed. *)
+  (* [derive t ~vouched ~compile_dir entry] is the entry's key, or [None]
+   when the entry is not keyable: no cmt (the skip lane) or an unreadable
+   file. The files the artifact pairs with are not key components — the
+   artifact names them, and knowing them would take the decode a hit must
+   not perform; the row carries them instead ([check]), re-checked before
+   it replays. *)
   let derive t ~vouched ~compile_dir entry =
-    let input_digest =
-      match Roster.Entry.preprocessed_source entry with
-      | None -> Some None
-      | Some pp -> (
-          match Digest.BLAKE128.file pp with
-          | d -> Some (Some d)
-          | exception Sys_error _ -> None)
-    in
-    match input_digest with
+    match Roster.Entry.cmt entry with
     | None -> None
-    | Some input_digest -> (
-        match Roster.Entry.cmt entry with
-        | None -> None
-        | Some cmt -> (
-            (* Wrong-magic pre-filter: an artifact from another compiler
-             generation can only skip, so digesting it (or its source)
-             would be pure waste — the dominant population in shared build
-             stores. Both of this compiler's magics admit — a cmt whose
-             module has no mli leads with a cmi block — mirroring the
-             loader's own precheck; the load lane re-reads the magic and
-             produces the honest counted skip. *)
-            let right_magic =
-              match
-                In_channel.with_open_bin cmt (fun ic ->
-                    In_channel.really_input_string ic
-                      (String.length Config.cmt_magic_number))
-              with
-              | Some magic ->
-                  String.equal magic Config.cmt_magic_number
-                  || String.equal magic Config.cmi_magic_number
-              | None -> false
-              | exception Sys_error _ -> false
-            in
-            if not right_magic then None
-            else
-              let source_path = Roster.Entry.source entry in
-              match
-                In_channel.with_open_bin source_path In_channel.input_all
-              with
-              | exception Sys_error _ -> None
-              | source_bytes -> (
-                  match Digest.BLAKE128.file cmt with
-                  | exception Sys_error _ -> None
-                  | cmt_digest ->
-                      (* An unreadable named cmti is a sentinel, not absence:
-                       the interface substrate demand would fail where the
-                       absent case never demands, so the two must not share a
-                       key. *)
-                      let cmti_digest =
-                        match Roster.Entry.cmti entry with
-                        | None -> None
-                        | Some p -> (
-                            try Some (Digest.BLAKE128.file p)
-                            with Sys_error _ -> Some "cmti-unreadable")
-                      in
-                      (* The interface text lane's bytes are a key component:
-                       fixing an mli must miss, not replay its findings. An
-                       unreadable named interface loads as absent, so it
-                       keys as absent too — derive and load stay one
-                       story. *)
-                      let intf =
-                        match Roster.Entry.interface_source entry with
-                        | None -> None
-                        | Some ipath -> (
-                            match
-                              In_channel.with_open_bin ipath
-                                In_channel.input_all
-                            with
-                            | bytes -> Some (ipath, bytes)
-                            | exception Sys_error _ -> None)
-                      in
-                      (* Roster metadata is a semantic input: project
-                       facts bake in the root policy (library, visibility,
-                       kind), and kind-gated rules read the same fields —
-                       flipping a library public must miss, never replay
-                       facts collected under the old policy. *)
-                      let key =
-                        Cache.Key.v ~cmt_digest ~cmti_digest ~source_path
-                          ~source_digest:(Digest.BLAKE128.string source_bytes)
-                          ~input_digest ~compile_dir
-                          ~interface_source:
-                            (Option.map
-                               (fun (ipath, bytes) ->
-                                 (ipath, Digest.BLAKE128.string bytes))
-                               intf)
-                          ~library:(Roster.Entry.library entry)
-                          ~visibility:
-                            (match Roster.Entry.visibility entry with
-                            | Roster.Public -> "public"
-                            | Roster.Private -> "private"
-                            | Roster.Unknown -> "unknown")
-                          ~kind:
-                            (match Roster.Entry.kind entry with
-                            | None -> None
-                            | Some Roster.Library -> Some "lib"
-                            | Some Roster.Executable -> Some "exe"
-                            | Some Roster.Test -> Some "test")
-                          ~config_fingerprint:t.config_bytes ~vouched
-                          ~selected_rules:t.rule_names
-                          ~binary_digest:t.binary_digest
-                      in
-                      Some (key, source_bytes, intf))))
+    | Some cmt -> (
+        (* Wrong-magic pre-filter: an artifact from another compiler
+           generation can only skip, so digesting it would be pure waste —
+           the dominant population in shared build stores. Both of this
+           compiler's magics admit — a cmt whose module has no mli leads
+           with a cmi block — mirroring the loader's own precheck; the load
+           lane re-reads the magic and produces the honest counted skip. *)
+        let right_magic =
+          match
+            In_channel.with_open_bin cmt (fun ic ->
+                In_channel.really_input_string ic
+                  (String.length Config.cmt_magic_number))
+          with
+          | Some magic ->
+              String.equal magic Config.cmt_magic_number
+              || String.equal magic Config.cmi_magic_number
+          | None -> false
+          | exception Sys_error _ -> false
+        in
+        if not right_magic then None
+        else
+          match Digest.BLAKE128.file cmt with
+          | exception Sys_error _ -> None
+          | cmt_digest ->
+              (* An unreadable named cmti is a sentinel, not absence: the
+                 interface substrate demand would fail where the absent case
+                 never demands, so the two must not share a key. *)
+              let cmti_digest =
+                match Roster.Entry.cmti entry with
+                | None -> None
+                | Some p -> (
+                    try Some (Digest.BLAKE128.file p)
+                    with Sys_error _ -> Some "cmti-unreadable")
+              in
+              (* Roster metadata is a semantic input: project facts bake in
+                 the root policy (library, kind), and kind-gated rules read
+                 the same fields. *)
+              Some
+                (Cache.Key.v ~cmt_digest ~cmti_digest
+                   ~source:(Roster.Entry.source entry)
+                   ~interface_source:(Roster.Entry.interface_source entry)
+                   ~compile_dir
+                   ~library:(Roster.Entry.library entry)
+                   ~kind:
+                     (Option.map Roster.kind_to_string (Roster.Entry.kind entry))
+                   ~config_fingerprint:t.config_bytes ~vouched
+                   ~selected_rules:t.rule_names ~binary_digest:t.binary_digest))
 
-  let unit_cache t ~interfaces ~compile_dir ~vouched ~snapshots ~baselines =
+  (* What a stored row was computed from beyond its key: the artifact's
+     input record, and the files it paired with — re-checked by
+     [Unit.rejoin] before the row replays. *)
+  type check = {
+    sourcefile : string;
+    recorded : string;
+    origin : string * string;  (** Path and BLAKE128 of its bytes. *)
+    interface : (string * string) option;
+  }
+
+  let row_magic = "litany-row-v1\n"
+
+  let digest_source src =
+    (Source.path src, Digest.BLAKE128.string (Source.contents src))
+
+  let check_of_unit u =
+    let sourcefile, recorded = Unit.compiled_from u in
+    {
+      sourcefile;
+      recorded;
+      origin = digest_source (Unit.source u);
+      interface = Option.map digest_source (Unit.interface_source u);
+    }
+
+  let unwrap bytes =
+    let m = String.length row_magic in
+    if
+      String.length bytes < m
+      || not (String.equal (String.sub bytes 0 m) row_magic)
+    then None
+    else
+      match (Marshal.from_string bytes m : check * string) with
+      | row -> Some row
+      | exception (Failure _ | Invalid_argument _ | End_of_file) ->
+          (* What [Marshal] raises on truncated or malformed input; the
+             entry is already digest-framed, so this is defense. *)
+          None
+
+  let unit_cache t ~interfaces ~compile_dir ~vouched ~snapshots ~baselines
+      ~checks =
     (* Memoized per pass: the engine calls [store] only after [load] on the
      same entry, so the digests are computed once. Entries are inert records
      of strings — structural hashing is exact. *)
@@ -235,61 +220,74 @@ module Result_cache = struct
           d
     in
     (* The rest of the key: the interfaces the stored row read, looked up
-       again along its load path now. A row whose reads no longer hold —
-       an interface changed, moved, or appeared earlier on the path — never
-       replays; the recompute re-stores it. *)
+       again along its load path now, and the files the artifact paired
+       with, paired again now. A row whose reads or pairing no longer hold
+       never replays; the recompute re-stores it. *)
     let still_valid payload =
       match Engine.Unit_cache.reads payload with
       | Some (load_path, reads) ->
           Naming.Interfaces.recheck interfaces ~load_path reads
       | None -> false
     in
+    let rejoined entry check =
+      match
+        Unit.rejoin ~compile_dir ~vouched entry ~sourcefile:check.sourcefile
+          ~recorded:check.recorded
+      with
+      | Some (src, intf, _)
+        when digest_source src = check.origin
+             && Option.map digest_source intf = check.interface ->
+          Some (src, intf)
+      | Some _ | None -> None
+    in
     {
       Engine.Unit_cache.load =
         (fun entry ->
           match derive entry with
           | None -> None
-          | Some (key, source_bytes, intf) -> (
-              match Cache.load t.cache key with
+          | Some key -> (
+              match Option.bind (Cache.load t.cache key) unwrap with
               | None ->
                   t.misses <- t.misses + 1;
                   None
-              | Some payload when not (still_valid payload) ->
-                  (* A digest-valid frame around bytes that are no engine
-                   payload can never replay — the engine quietly recomputes —
-                   so the stats line must call it a miss: it misreports
-                   exactly the corruption it exists to diagnose otherwise.
-                   A row whose interface reads no longer hold is a miss for
-                   the same reason. Not a hit key either; the recompute
-                   re-stores the entry (self-heal). *)
-                  t.misses <- t.misses + 1;
-                  None
-              | Some payload ->
-                  t.hits <- t.hits + 1;
-                  t.hit_keys <- key :: t.hit_keys;
-                  (* The driver's [load] never runs on a hit: fill its tables
-                   here. The key's source digest pins these bytes to the
-                   bytes the stored run analyzed — the interface source's
-                   included. *)
-                  let path = Roster.Entry.source entry in
-                  Hashtbl.replace snapshots path (Source.v ~path source_bytes);
-                  Hashtbl.replace baselines path
-                    (Digest.BLAKE128.string source_bytes);
-                  Option.iter
-                    (fun (ipath, bytes) ->
-                      Hashtbl.replace snapshots ipath
-                        (Source.v ~path:ipath bytes);
-                      Hashtbl.replace baselines ipath
-                        (Digest.BLAKE128.string bytes))
-                    intf;
-                  Some payload));
+              | Some (check, payload) -> (
+                  match
+                    if still_valid payload then rejoined entry check else None
+                  with
+                  | None ->
+                      (* A digest-valid frame around bytes that are no engine
+                       payload can never replay — the engine quietly
+                       recomputes — so the stats line must call it a miss:
+                       it misreports exactly the corruption it exists to
+                       diagnose otherwise. A row whose reads or pairing no
+                       longer hold is a miss for the same reason. Not a hit
+                       key either; the recompute re-stores the entry
+                       (self-heal). *)
+                      t.misses <- t.misses + 1;
+                      None
+                  | Some (src, intf) ->
+                      t.hits <- t.hits + 1;
+                      t.hit_keys <- key :: t.hit_keys;
+                      (* The driver's [load] never runs on a hit: fill its
+                       tables here, with the bytes the rejoin read and the
+                       check pinned to the bytes the stored run analyzed. *)
+                      Hashtbl.replace checks entry check;
+                      List.iter
+                        (fun src ->
+                          let path = Source.path src in
+                          Hashtbl.replace snapshots path src;
+                          Hashtbl.replace baselines path
+                            (Digest.BLAKE128.string (Source.contents src)))
+                        (src :: Option.to_list intf);
+                      Some payload)));
       store =
         (fun entry payload ->
-          match derive entry with
-          | None -> ()
-          | Some (key, _, _) ->
+          match (derive entry, Hashtbl.find_opt checks entry) with
+          | Some key, Some check ->
               t.stores <- t.stores + 1;
-              Cache.store t.cache ~now:(Unix.gettimeofday ()) key payload);
+              Cache.store t.cache ~now:(Unix.gettimeofday ()) key
+                (row_magic ^ Marshal.to_string (check, payload) [])
+          | None, _ | _, None -> ());
     }
 
   let absorb_counts t ~hits ~misses ~stores keys =
@@ -309,6 +307,32 @@ module Result_cache = struct
         t.misses t.stores sw.Cache.evicted_entries
 end
 
+(* The loader every lane runs: [Unit.load], retaining each admitted unit's
+   source snapshot — excerpts must render exactly the bytes the run analyzed
+   (the renderer's [source_of_path] obligation), end-of-run revalidation
+   compares against it — its write baseline (the witness digest under
+   [--fix]), and the row's pairing [check] for the result cache. The
+   interface text lane's file joins the tables under its own path: [--fix]
+   needs a write baseline for mli fixes, and revalidation re-reads it like
+   any analyzed source. *)
+let loader ~interfaces ~compile_dir ~vouched ~snapshots ~baselines ~checks entry
+    =
+  match Unit.load ~interfaces ~compile_dir ~vouched entry with
+  | Ok u ->
+      Hashtbl.replace snapshots (Unit.path u) (Unit.source u);
+      Hashtbl.replace baselines (Unit.path u)
+        (Unit.Witness.source_digest (Unit.witness u));
+      Option.iter
+        (fun isrc ->
+          let ipath = Source.path isrc in
+          Hashtbl.replace snapshots ipath isrc;
+          Hashtbl.replace baselines ipath
+            (Digest.BLAKE128.string (Source.contents isrc)))
+        (Unit.interface_source u);
+      Hashtbl.replace checks entry (Result_cache.check_of_unit u);
+      Ok u
+  | Error _ as e -> e
+
 module Parallel = struct
   (* Process workers for [litany check -j N]. The parent forks one child per
    shard; each child runs the real engine over its sub-roster (loading and
@@ -327,8 +351,9 @@ module Parallel = struct
    with the shard's entries by position. *)
 
   type wire_row =
-    | Skipped of Unit.Skip.t
+    | Skipped of string * Unit.Skip.t
     | Admitted of {
+        path : string;  (** The path the unit is reported under. *)
         payload : string;  (** The engine's per-unit payload bytes. *)
         source : string;
             (** The admitted source snapshot — render excerpts and end-of-run
@@ -393,22 +418,16 @@ module Parallel = struct
     let roster = Roster.v ~vouched ~compile_dir entries in
     let snapshots = Hashtbl.create 32 in
     let baselines = Hashtbl.create 32 in
+    let checks = Hashtbl.create 32 in
     let unit_cache =
       Option.map
         (fun c ->
           Result_cache.unit_cache c ~interfaces ~compile_dir ~vouched ~snapshots
-            ~baselines)
+            ~baselines ~checks)
         cache
     in
-    let load entry =
-      match Unit.load ~interfaces ~compile_dir ~vouched entry with
-      | Ok u ->
-          Hashtbl.replace snapshots (Unit.path u) (Unit.source u);
-          Option.iter
-            (fun isrc -> Hashtbl.replace snapshots (Source.path isrc) isrc)
-            (Unit.interface_source u);
-          Ok u
-      | Error _ as e -> e
+    let load =
+      loader ~interfaces ~compile_dir ~vouched ~snapshots ~baselines ~checks
     in
     let captured : (Roster.Entry.t, string) Hashtbl.t = Hashtbl.create 64 in
     let report =
@@ -427,7 +446,7 @@ module Parallel = struct
       List.map2
         (fun entry (path, outcome) ->
           match outcome with
-          | Engine.Report.Skipped sk -> Skipped sk
+          | Engine.Report.Skipped sk -> Skipped (path, sk)
           | Engine.Report.Linted | Engine.Report.Facts_only ->
               let payload =
                 match Hashtbl.find_opt captured entry with
@@ -440,14 +459,14 @@ module Parallel = struct
                 | None -> invalid_arg ("worker: no source snapshot for " ^ path)
               in
               let intf =
-                match Roster.Entry.interface_source entry with
-                | None -> None
-                | Some ipath ->
+                match Hashtbl.find_opt checks entry with
+                | Some { Result_cache.interface = Some (ipath, _); _ } ->
                     Option.map
                       (fun s -> (ipath, Source.contents s))
                       (Hashtbl.find_opt snapshots ipath)
+                | Some { interface = None; _ } | None -> None
               in
-              Admitted { payload; source; intf })
+              Admitted { path; payload; source; intf })
         entries
         (Engine.Report.units report)
     in
@@ -630,7 +649,8 @@ module Parallel = struct
        every arm below (a wire row, a lost shard) writes it, so the
        defensive arms of the two engine callbacks are visibly unreachable.
        [snapshots] stays separate: keyed by path, the renderer's interface. *)
-      let results : (Roster.Entry.t, (string, Unit.Skip.t) Either.t) Hashtbl.t =
+      let results :
+          (Roster.Entry.t, (string, string * Unit.Skip.t) Either.t) Hashtbl.t =
         Hashtbl.create 256
       in
       let snapshots : (string, Source.t) Hashtbl.t = Hashtbl.create 256 in
@@ -644,7 +664,8 @@ module Parallel = struct
           (fun entry ->
             Hashtbl.replace results entry
               (Either.Right
-                 (Unit.Skip.Unreadable ("worker lost (" ^ describe ^ ")"))))
+                 ( Roster.Entry.name entry,
+                   Unit.Skip.Unreadable ("worker lost (" ^ describe ^ ")") )))
           shard
       in
       List.iter2
@@ -663,11 +684,10 @@ module Parallel = struct
               List.iter2
                 (fun entry row ->
                   match row with
-                  | Skipped sk ->
-                      Hashtbl.replace results entry (Either.Right sk)
-                  | Admitted { payload; source; intf } ->
+                  | Skipped (path, sk) ->
+                      Hashtbl.replace results entry (Either.Right (path, sk))
+                  | Admitted { path; payload; source; intf } ->
                       Hashtbl.replace results entry (Either.Left payload);
-                      let path = Roster.Entry.source entry in
                       Hashtbl.replace snapshots path (Source.v ~path source);
                       Option.iter
                         (fun (ipath, bytes) ->
@@ -693,11 +713,12 @@ module Parallel = struct
       let load entry =
         Error
           (match Hashtbl.find_opt results entry with
-          | Some (Either.Right sk) -> sk
+          | Some (Either.Right row) -> row
           | Some (Either.Left _) | None ->
               (* Unreachable: the engine consults [load] only below a [None]
                from the cache, and every entry has exactly one row. *)
-              Unit.Skip.Unreadable "worker result missing")
+              ( Roster.Entry.name entry,
+                Unit.Skip.Unreadable "worker result missing" ))
       in
       let report =
         Engine.run ?keep ~unit_cache ~first_sets:(first_sets ()) ~rules ~catalog
@@ -712,7 +733,7 @@ end
 let skip_rank_slug sk = (Unit.Skip.rank sk, Unit.Skip.slug sk)
 
 (* The admission listing, behind [--list-units]: load every entry, print units and
-   skips in (source, artifact) order, then the counted summary. The roster
+   skips in (reported path, artifact) order, then the counted summary. The roster
    line says [complete] only when nothing was skipped — a project-capable
    roster with skips is a universe the project rules would not run over —
    and the exit is the run's own law for what admission alone can tell: a
@@ -721,59 +742,54 @@ let listing roster ~build_failed ~rules ~keep =
   let asked = Engine.asked ?keep rules in
   let store = Naming.Interfaces.v () in
   let compile_dir = Roster.compile_dir roster in
-  let entries =
-    (* The listing's order is its own law: by source path, then artifact. *)
-    List.sort
-      (fun e e' ->
-        match
-          String.compare (Roster.Entry.source e) (Roster.Entry.source e')
-        with
-        | 0 ->
-            Option.compare String.compare (Roster.Entry.cmt e)
-              (Roster.Entry.cmt e')
-        | c -> c)
-      (Roster.entries roster)
-  in
+  let vouched = Roster.vouched roster in
+  let entries = Roster.entries roster in
   let skips = Hashtbl.create 8 in
   let admitted = ref 0 and interfaces = ref 0 in
   let unclean = ref build_failed in
-  let skip entry sk =
+  let skip (path, sk) =
     let key = skip_rank_slug sk in
     Hashtbl.replace skips key
       (1 + Option.value (Hashtbl.find_opt skips key) ~default:0);
-    if asked (Roster.Entry.source entry) then unclean := true;
-    Printf.printf "skip %s (%s)\n"
-      (Roster.Entry.source entry)
-      (Unit.Skip.message sk)
+    if asked path then unclean := true;
+    (path, Printf.sprintf "skip %s (%s)\n" path (Unit.Skip.message sk))
   in
+  let lines =
+    List.map
+      (fun entry ->
+        let path, line =
+          match Unit.interface_only ~compile_dir ~vouched entry with
+          | Some (Ok path) ->
+              incr interfaces;
+              ( path,
+                Printf.sprintf
+                  "intf %s (interface only, not linted as a unit)\n" path )
+          | Some (Error row) -> skip row
+          | None -> (
+              match Unit.load ~interfaces:store ~compile_dir ~vouched entry with
+              | Ok u ->
+                  incr admitted;
+                  ( Unit.path u,
+                    Printf.sprintf "unit %s (%s%s)\n" (Unit.path u)
+                      (match Unit.Witness.kind (Unit.witness u) with
+                      | Direct -> "direct"
+                      | Copied -> "copied"
+                      | Derived -> "derived")
+                      (* A unit the generated classifier reclassifies to
+                         facts-only is named here, not just counted, so its
+                         consequence is traceable. *)
+                      (match Unit.generated u with
+                      | Some why -> ", generated: " ^ why
+                      | None -> "") )
+              | Error row -> skip row)
+        in
+        ((path, Roster.Entry.cmt entry), line))
+      entries
+  in
+  (* The listing's order is its own law: by reported path, then artifact. *)
   List.iter
-    (fun entry ->
-      match Unit.interface_only entry with
-      | Some (Ok ()) ->
-          incr interfaces;
-          Printf.printf "intf %s (interface only, not linted as a unit)\n"
-            (Roster.Entry.source entry)
-      | Some (Error sk) -> skip entry sk
-      | None -> (
-          match
-            Unit.load ~interfaces:store ~compile_dir
-              ~vouched:(Roster.vouched roster) entry
-          with
-          | Ok u ->
-              incr admitted;
-              Printf.printf "unit %s (%s%s)\n" (Unit.path u)
-                (match Unit.Witness.kind (Unit.witness u) with
-                | Direct -> "direct"
-                | Derived -> "derived")
-                (* A unit the generated classifier reclassifies to
-                   facts-only is named here, not just counted — the marker is
-                   lexical and spoofable, so its consequence must be
-                   traceable. *)
-                (match Unit.generated u with
-                | Some why -> ", generated: " ^ why
-                | None -> "")
-          | Error sk -> skip entry sk))
-    entries;
+    (fun (_, line) -> print_string line)
+    (List.sort (fun (k, _) (k', _) -> compare k k') lines);
   let total = List.length entries in
   let skipped = total - !admitted - !interfaces in
   let by_reason =
@@ -1050,32 +1066,16 @@ let run_engine ~progress ~label ~jobs ~cache roster ~rules ~catalog ~keep =
       let vouched = Roster.vouched roster in
       let snapshots = Hashtbl.create 32 in
       let baselines = Hashtbl.create 32 in
+      let checks = Hashtbl.create 32 in
       let unit_cache =
         Option.map
           (fun c ->
             Result_cache.unit_cache c ~interfaces ~compile_dir ~vouched
-              ~snapshots ~baselines)
+              ~snapshots ~baselines ~checks)
           cache
       in
-      let load entry =
-        match Unit.load ~interfaces ~compile_dir ~vouched entry with
-        | Ok u ->
-            Hashtbl.replace snapshots (Unit.path u) (Unit.source u);
-            Hashtbl.replace baselines (Unit.path u)
-              (Unit.Witness.source_digest (Unit.witness u));
-            (* The interface text lane's file joins both tables under its
-               own path: excerpts must render the bytes the run analyzed,
-               [--fix] needs a write baseline for mli fixes, and end-of-run
-               revalidation re-reads it like any analyzed source. *)
-            Option.iter
-              (fun isrc ->
-                let ipath = Source.path isrc in
-                Hashtbl.replace snapshots ipath isrc;
-                Hashtbl.replace baselines ipath
-                  (Digest.BLAKE128.string (Source.contents isrc)))
-              (Unit.interface_source u);
-            Ok u
-        | Error _ as e -> e
+      let load =
+        loader ~interfaces ~compile_dir ~vouched ~snapshots ~baselines ~checks
       in
       let report =
         Engine.run ?keep ?unit_cache ~first_sets:(first_sets ())
@@ -1219,9 +1219,8 @@ let explain_withheld_page report ~roster =
       match blocked with
       | (_, Engine.Report.Not_capable) :: _ ->
           (* Name the cause, not just the judgment: which capability the
-             roster lacks, and — the common field case, a (test) stanza the
-             dune adapter cannot describe — exactly which entries lack
-             metadata. Not-capable blocks every rule identically, so the
+             roster lacks, and exactly which entries lack metadata (a unit
+             file's forms without library or kind). Not-capable blocks every rule identically, so the
              diagnosis prints once. *)
           let missing =
             List.filter
@@ -1254,12 +1253,9 @@ let explain_withheld_page report ~roster =
                       Printf.sprintf " (and %d more)" (n - 5) )
                 in
                 [
-                  Printf.sprintf
-                    "%d %s lack library/kind metadata: %s%s (dune (test) \
-                     stanzas are not described to the adapter)"
-                    n
+                  Printf.sprintf "%d %s lack library/kind metadata: %s%s" n
                     (if n = 1 then "entry" else "entries")
-                    (String.concat ", " (List.map Roster.Entry.source named))
+                    (String.concat ", " (List.map Roster.Entry.name named))
                     elided;
                 ]
           in

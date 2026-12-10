@@ -25,7 +25,7 @@ let unit_ =
          (Litany.Roster.Entry.v ~source ~cmt ())
      with
     | Ok u -> u
-    | Error sk -> failf "fixture did not load: %a" Litany.Unit.Skip.pp sk)
+    | Error (_, sk) -> failf "fixture did not load: %a" Litany.Unit.Skip.pp sk)
 
 let exprs u =
   let acc = ref [] in

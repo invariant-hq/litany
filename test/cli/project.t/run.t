@@ -9,11 +9,12 @@ whole session.)
 
   $ unset GITHUB_ACTIONS
 
-An unwrapped private library plus an executable root: alpha is used by the
+An unwrapped library plus an executable root: alpha is used by the
 executable (its spare export is conservatively shielded by that unit-level
 reference), lone is referenced by nobody (its kept export carries a
 [@litany.root] annotation), and island_top -> island_leaf is the dead
-island no root reaches.
+island no root reaches. Every library is public, its exports roots, so
+the workspace says (closed-world true) to make them candidates.
 
   $ mkdir proj && cd proj
   $ cat > dune-project <<'EOP'
@@ -53,6 +54,10 @@ island no root reaches.
   > EOP
   $ cat > main.ml <<'EOP'
   > let () = ignore (Alpha.used 3)
+  > EOP
+  $ cat > litany <<'EOP'
+  > (lint
+  >  (closed-world true))
   > EOP
 
 The report: dead-code reaches through the island (leaf is used, but only
@@ -128,28 +133,20 @@ nothing was withheld.
   $ tail -1 page.back
   withheld: nothing — dead-code, unused-export ran over the complete universe
 
-closed-world: the config bit makes public exports candidates. With the
-library public, only the never-referenced exports of the (implicitly
-rooted) surface change status — under open world a public library's
-exports are all roots and only nothing remains; closed-world restores the
-private-run findings.
+closed-world: the config bit makes library exports candidates. Without
+it — the open world, every library public, with or without a public name
+— a library's exports are all roots and nothing remains; closed-world
+gives the findings above.
 
-  $ sed -i.bak 's/(name plib)/(name plib) (public_name plib)/' dune && rm dune.bak
-  $ cat > plib.opam <<'EOP'
-  > EOP
-  $ env -u INSIDE_DUNE litany check --select unused-export,dead-code > page.pub
-  $ grep -c "^Warning" page.pub
-  0
-  [1]
-  $ cat > litany <<'EOP'
-  > (lint
-  >  (closed-world true))
-  > EOP
   $ env -u INSIDE_DUNE litany check --select unused-export,dead-code > page.closed
   [1]
   $ grep -c "^Warning" page.closed
   5
   $ rm litany
+  $ env -u INSIDE_DUNE litany check --select unused-export,dead-code > page.open
+  $ grep -c "^Warning" page.open
+  0
+  [1]
 
 Facts-only keeps the universe complete without withholding: a wrapped
 library's generated alias module (.ml-gen) admits as facts-only — collect
@@ -216,10 +213,9 @@ judged, so the run is not clean: exit 1.
   withheld unused-export: duplicate compilation unit name Dune__exe__Main: bin/main.ml, tools/main.ml — cross-module identity is keyed by unit name
   [1]
 
-Two pinned classification hazards. The scanned dune files split
-(test)/(tests) stanzas from (executable)/(executables) — kind test, the
-stanza name as library — so a tree with tests stays project-capable;
-and every multi-module executable-family stanza generates a Dune__exe
+Two pinned classification hazards. A test stanza's object directory is
+an executable's ([.gtest.eobjs]) — kind exe, the stanza name as library
+— so a tree with tests stays project-capable; and every multi-module executable-family stanza generates a Dune__exe
 alias unit (dune__exe.ml-gen), so any two such stanzas hold duplicate
 compilation unit names by construction — the adapter excludes the
 generated alias units from the roster, tests and executables alike: two
@@ -272,6 +268,10 @@ nobody is reported.
   $ cat > test/gtest.ml <<'EOP'
   > let () = assert (Gt_helper.mul 2 = 6)
   > EOP
+  $ cat > litany <<'EOP'
+  > (lint
+  >  (closed-world true))
+  > EOP
   $ env -u INSIDE_DUNE litany check --select unused-export,dead-code --explain-withheld
   File "lib/glone.ml", line 1, characters 4-10:
   1 | let nobody = 1
@@ -293,9 +293,9 @@ units appear nowhere (9 units above: three library modules, four
 executable modules, two test modules — never the three Dune__exe
 aliases).
 
-  $ env -u INSIDE_DUNE litany units --dump | grep "kind test"
-  (unit (source test/gt_helper.ml) (cmt _build/default/test/.gtest.eobjs/byte/dune__exe__Gt_helper.cmt) (library gtest) (kind test))
-  (unit (source test/gtest.ml) (cmt _build/default/test/.gtest.eobjs/byte/dune__exe__Gtest.cmt) (cmti _build/default/test/.gtest.eobjs/byte/dune__exe__Gtest.cmti) (library gtest) (kind test))
+  $ env -u INSIDE_DUNE litany units --dump | grep "library gtest"
+  (unit (cmt _build/default/test/.gtest.eobjs/byte/dune__exe__Gt_helper.cmt) (library gtest) (kind exe))
+  (unit (cmt _build/default/test/.gtest.eobjs/byte/dune__exe__Gtest.cmt) (cmti _build/default/test/.gtest.eobjs/byte/dune__exe__Gtest.cmti) (library gtest) (kind exe))
   $ env -u INSIDE_DUNE litany units --dump | grep -c "dune__exe.ml-gen"
   0
   [1]
