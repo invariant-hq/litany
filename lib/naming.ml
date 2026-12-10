@@ -208,6 +208,8 @@ module Interfaces = struct
         (* directory -> normalized cmi filename -> path *)
     crcs : (string, Digest.t option) Hashtbl.t;
         (* path -> the CRC the file stores for itself *)
+    headers : (string, (string * Digest.t option) list) Hashtbl.t;
+        (* path -> the file's crcs list, read for a missing import only *)
     signatures : (string, (Types.signature, string) result) Hashtbl.t;
         (* path -> signature, or the one-line reason it cannot be read *)
     load_paths : (string list, int) Hashtbl.t;
@@ -222,6 +224,7 @@ module Interfaces = struct
     {
       listings = Hashtbl.create 64;
       crcs = Hashtbl.create 256;
+      headers = Hashtbl.create 16;
       signatures = Hashtbl.create 64;
       load_paths = Hashtbl.create 16;
       values = Hashtbl.create 256;
@@ -264,11 +267,11 @@ module Interfaces = struct
     let key = String.uncapitalize_ascii unit_name ^ ".cmi" in
     List.find_map (fun dir -> Hashtbl.find_opt (listing s dir) key) load_path
 
-  (* The CRC a cmi stores for itself is the first element of the crcs list
-     that follows the marshalled (name, signature) header
-     ([Cmi_format.output_cmi]): skip the header by its marshal size and read
-     the short list after it, never the signature. *)
-  let stored_crc path =
+  (* The crcs list a cmi stores after the marshalled (name, signature)
+     header ([Cmi_format.output_cmi]): its own CRC first, then each interface
+     it was typed against. Skip the header by its marshal size and read the
+     short list after it, never the signature. *)
+  let stored_crcs path =
     let magic_len = String.length Config.cmi_magic_number in
     match
       In_channel.with_open_bin path (fun ic ->
@@ -277,24 +280,32 @@ module Interfaces = struct
               (String.equal
                  (really_input_string ic magic_len)
                  Config.cmi_magic_number)
-          then None
+          then []
           else
             let header = Bytes.make 64 '\000' in
             let n = In_channel.input ic header 0 (Bytes.length header) in
-            if n < Marshal.header_size then None
+            if n < Marshal.header_size then []
             else begin
               In_channel.seek ic
                 (Int64.of_int (magic_len + Marshal.total_size header 0));
-              match (input_value ic : (string * Digest.t option) list) with
-              | (_, crc) :: _ -> crc
-              | [] -> None
+              (input_value ic : (string * Digest.t option) list)
             end)
     with
-    | crc -> crc
+    | crcs -> crcs
     | exception (Sys_error _ | End_of_file | Failure _ | Invalid_argument _) ->
-        None
+        []
 
-  let crc s path = memo s.crcs path stored_crc
+  let crc s path =
+    memo s.crcs path (fun path ->
+        match stored_crcs path with (_, crc) :: _ -> crc | [] -> None)
+
+  (* Whether the cmi at [path] was typed against [name] at [crc]. *)
+  let lists s path name crc =
+    let crcs = memo s.headers path stored_crcs in
+    List.exists
+      (fun (n, c) ->
+        String.equal n name && Option.equal Digest.equal c (Some crc))
+      crcs
 
   (* The reasons are fixed one-line strings, so reports stay
      byte-deterministic. *)
@@ -394,10 +405,30 @@ module Resolver = struct
              | _ -> acc)
            t.st.imports [])
     in
+    (* The compiler records an import for every entry of the crcs list of
+       each cmi it read, whether or not it ever looked that unit up: an
+       installed library's private modules sit in [.private/], off every load
+       path, and its public cmis list them. An import no directory holds is
+       accounted for when an import found fresh on the path lists it at the
+       same CRC; the compiler could not find it either, so resolution reads
+       nothing for it, as the compiler did. *)
+    let listed name want =
+      List.exists
+        (fun (other, crc) ->
+          (not (String.equal other name))
+          &&
+          match lookup t.st other with
+          | { file = Some path; crc = Some found; _ } ->
+              Digest.equal found crc
+              && Interfaces.lists t.st.store path name want
+          | _ -> false)
+        checked
+    in
     let rec go = function
       | [] -> Ok ()
       | (name, want) :: rest -> (
           match lookup t.st name with
+          | { file = None; _ } when listed name want -> go rest
           | { file = None; _ } -> Error (`Missing name)
           | { crc = Some crc; _ } when Digest.equal crc want -> go rest
           | _ -> Error (`Stale name))

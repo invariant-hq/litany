@@ -128,10 +128,17 @@ every `(name, Some crc)` of `cmt_imports` — the unit's own interface aside:
 the compiler writes or reads it beside its output, never along the path —
 the first `name.cmi` along that path must exist and carry `crc`, else the
 unit skips as `missing import` or `stale import`, naming the import. The
-stored CRC is read without unmarshalling the signature; directory listings
-and CRCs are memoized per process. What the two checks do not prove — the
-command line (`-open`, flags), the set of modules the build made visible,
-the preprocessor edge — stays the build's to keep current.
+one exception is an import no directory of the path holds that the cmi of
+an import found fresh lists at the same CRC: the compiler records every
+entry of a read cmi's crcs list as an import, looked up or not, so an
+installed library's private module (dune puts its cmi in `.private/`, on
+no load path) is an import of every unit typed against the public
+interface that exposes it; the compiler found no file for it, and neither
+does resolution. The stored CRC is read without unmarshalling the
+signature; directory listings and CRCs are memoized per process. What the
+two checks do not prove — the command line (`-open`, flags), the set of
+modules the build made visible, the preprocessor edge — stays the build's
+to keep current.
 
 **Skips.** A unit that fails admission is a skip with an enumerated reason
 (stale, stale or missing import, missing source or artifact, wrong magic,

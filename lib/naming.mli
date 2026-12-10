@@ -225,7 +225,8 @@ end
 
     - {e The import filter} ({!check_imports}): every interface the unit
       imported with a CRC must be the first [.cmi] of its name along the path
-      and carry that CRC. Admission refuses the unit otherwise.
+      and carry that CRC, or be on no directory of the path and listed at
+      that CRC by an import found so. Admission refuses the unit otherwise.
     - {e Matching reads only imports.} A canonical name resolves through an
       interface only when the unit imported that compilation unit with a CRC:
       a name whose unit the unit does not import cannot occur in it, so the
@@ -258,10 +259,17 @@ module Resolver : sig
     t -> own:string -> (unit, [ `Missing of string | `Stale of string ]) result
   (** [check_imports r ~own] is the import filter: [Ok ()] iff for each
       [(name, Some crc)] of [r]'s imports the first [name.cmi] along its load
-      path exists and carries [crc]. Otherwise the first failing import in
-      name order: [`Missing name] when no directory holds the file, [`Stale
-      name] when the file found carries another CRC or its CRC cannot be read.
-      The stored CRC is read without unmarshalling the signature.
+      path exists and carries [crc], or no directory holds it and the cmi of
+      another import that passes this way lists [(name, Some crc)]. The
+      compiler records every entry of the crcs list of each cmi it read as an
+      import, looked up or not: an installed library's private module, whose
+      cmi dune puts in the library's [.private/] directory on no load path,
+      is listed by the public cmis that expose its types. The compiler found
+      no file for it, and resolution finds none either. Otherwise the first
+      failing import in name order: [`Missing name] when no directory holds
+      the file, [`Stale name] when the file found carries another CRC or its
+      CRC cannot be read. The stored CRC is read without unmarshalling the
+      signature.
 
       Two kinds of import are not checked. Imports without a CRC (dune's
       alias modules under [-no-alias-deps]: the compiler read no file for

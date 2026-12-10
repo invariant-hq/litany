@@ -191,3 +191,52 @@ that unit misses, the rest hit.
   [1]
   $ grep '^litany: cache:' edit.err
   litany: cache: 2 hits, 1 misses, 1 stored, 0 evicted
+
+An installed library's private module. Dune installs its cmi in the
+library's .private directory, which no consumer's load path names; the
+library's public interface exposes its type, so pub.cmi lists Pub__Hid
+at a CRC, and the compiler records every interface a cmi it read lists as
+an import of its own, whether or not it ever looked that unit up. The
+compiler could not find pub__Hid.cmi when it typed main.ml, and neither
+does litany: the import is accounted for by pub.cmi, found fresh on the
+path, listing it at the same CRC. The unit is judged.
+
+  $ cd .. && mkdir private && cd private
+  $ mkdir pub use
+  $ printf '(lang dune 3.20)\n(package (name pub))\n' > pub/dune-project
+  $ printf '(library (name pub) (public_name pub) (private_modules hid))\n' > pub/dune
+  $ printf 'type t = int\nlet make n : t = n\n' > pub/hid.ml
+  $ printf 'type t = Hid.t\nval make : int -> t\n' > pub/pub.mli
+  $ printf 'type t = Hid.t\nlet make = Hid.make\n' > pub/pub.ml
+  $ (cd pub && env -u INSIDE_DUNE dune build --root . @install 2>&1 && env -u INSIDE_DUNE dune install --root . --prefix "$PWD/../inst" 2> /dev/null)
+  $ find inst/lib/pub -name '*Hid.cmi' | sort
+  inst/lib/pub/.private/pub__Hid.cmi
+  $ export OCAMLPATH=$PWD/inst/lib:$OCAMLPATH
+  $ cd use
+  $ printf '(lang dune 3.20)\n' > dune-project
+  $ printf '(executable (name main) (libraries pub))\n' > dune
+  $ printf 'let () = ignore (Pub.make 1)\n' > main.ml
+  $ env -u INSIDE_DUNE litany check
+  28 rules selected · 1 of 1 unit judged · 0 findings
+
+The check is no looser. A pub__Hid.cmi on the path is the one the
+compiler would read now, and it must carry the CRC main.ml was typed
+against: another one is a stale import.
+
+  $ (cd ../pub && printf 'type t = int\nlet make n : t = n + 1\nlet other = 0\n' > hid.ml && env -u INSIDE_DUNE dune build --root . @install 2>&1)
+  $ chmod u+w ../inst/lib/pub && cp ../pub/_build/default/.pub.objs/byte/pub__Hid.cmi ../inst/lib/pub/
+  $ env -u INSIDE_DUNE litany check --built --list-units
+  skip main.ml (stale import — the interface of Pub__Hid is not the one this unit was typed against)
+  summary: 1 entries, 0 admitted, 1 skipped (stale-import 1)
+  roster: incomplete (1 entry skipped; project rules would be withheld)
+  [1]
+
+And an import no interface found fresh on the path accounts for is still
+missing: without pub.cmi, neither Pub nor its private module is.
+
+  $ rm -f ../inst/lib/pub/pub__Hid.cmi ../inst/lib/pub/pub.cmi
+  $ env -u INSIDE_DUNE litany check --built --list-units
+  skip main.ml (missing import — no interface of Pub on this unit's load path)
+  summary: 1 entries, 0 admitted, 1 skipped (missing-import 1)
+  roster: incomplete (1 entry skipped; project rules would be withheld)
+  [1]
