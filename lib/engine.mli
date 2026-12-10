@@ -33,16 +33,19 @@
     location is (a) non-ghost, (b) inside the unit's own editable source file,
     (c) offset-consistent with that file's line index ({!Source.consistent}) —
     inconsistent findings degrade to line-anchored renderings without carets and
-    lose their fixes — and (d) when the unit's pre-PPX parse exists
-    ({!Unit.parsetree}), corroborated by a node span in that parse: a finding
-    can only anchor at a span that existed in the editable source, so a PPX that
-    fabricates or splices locations cannot land a finding, while one that copies
-    a whole user span onto generated code can still surface a finding
-    {e at that user span} (deduplicated when the copies agree). In units whose
-    editable source does not parse, (d) is waived: findings are kept under
-    (a)–(c) alone, degrading as under (c), and the summary notes the reduced
-    guarantee for that unit ({!Report.degraded}). A finding is also dropped (e)
-    when it starts, at a consistent offset, inside committed ppx output — from a
+    lose their fixes — and (d) for a typed finding, when the unit's pre-PPX
+    parse exists ({!Unit.parsetree}), standing on a node the user wrote: the
+    node at the finding's location, found in the value its callback was given or
+    among the nodes enclosing it, has a node at the same span in that parse
+    whose head types to its own ([Head]: [Pexp_apply] to [Texp_apply],
+    [Pexp_let] to [Texp_let] or [Texp_match], …), never an extension node other
+    than the compiler's built-ins. A rewriter that fabricates or splices
+    locations cannot land a finding, nor one that gives generated code a user's
+    location without ghosting it. In units whose editable source does not parse,
+    (d) is waived: findings are kept under (a)–(c) alone, degrading as under
+    (c), and the summary notes the reduced guarantee for that unit
+    ({!Report.degraded}). A finding is also dropped (e) when it starts, at a
+    consistent offset, inside committed ppx output — from a
     [[@@deriving_inline ...]] attribute to the next [[@@@end]] marker (or
     ppxlib's other spellings of it) in the file it anchors in: code the ppx
     regenerates is not the user's to edit. Kept findings are paired with their

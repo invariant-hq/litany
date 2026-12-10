@@ -15,13 +15,16 @@
     contract of {!val:loc}): a finding is kept only if its location is (a)
     non-ghost, (b) inside the unit's own editable source file, (c)
     offset-consistent — its positions agree with that file's actual line index
-    (see [Source.consistent]) — and (d) when the unit's pre-PPX parse exists
-    ([Unit.parsetree]), corroborated by a node span in that parse: a finding can
-    only anchor at a span that existed in the editable source (a PPX that copies
-    a whole user span onto generated code can still surface a finding at that
-    user span). In units whose editable source does not parse, (d) is waived:
-    findings are kept under (a)–(c) alone and the summary notes the reduced
-    guarantee for that unit. Offset-inconsistent findings degrade to
+    (see [Source.consistent]) — and (d) for a typed finding, when the unit's
+    pre-PPX parse exists ([Unit.parsetree]), standing on a node the user wrote:
+    the node at its location, among the value the callback was given and the
+    nodes enclosing it, must have a node at the same span in that parse whose
+    head the type checker types to its own ([Texp_apply] from [Pexp_apply], and
+    so on), and that parse node is not an extension node other than the
+    compiler's built-ins. Code a rewriter generated at a user's location, ghost
+    or not, draws no finding. In units whose editable source does not parse, (d)
+    is waived: findings are kept under (a)–(c) alone and the summary notes the
+    reduced guarantee for that unit. Offset-inconsistent findings degrade to
     line-anchored renderings without carets and lose their fixes; everything
     else failing the contract is dropped and counted, never rendered.
     Findings are deduplicated by (rule, location, message) — the rule name
@@ -49,7 +52,10 @@ val v : ?fix:Fix.t -> ?hint:string -> loc:Location.t -> string -> t
       the problem and gives no hint. Defaults to no hint.
 
     [loc] must lie in the editable source of the unit the callback was given;
-    findings elsewhere are dropped by the emit contract. *)
+    findings elsewhere are dropped by the emit contract. A typed callback's
+    [loc] is the location of a node of the value it was given or of one of the
+    nodes enclosing it ([Ctx.ancestors]): the engine learns from there which
+    node the finding stands on. *)
 
 (** {1:queries Queries} *)
 

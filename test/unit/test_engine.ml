@@ -352,17 +352,12 @@ let kinds_tests =
           equal int 0 !calls;
           equal shape_t [] (shape rep));
       test "export dispatches every row of the export index" (fun () ->
-          (* The probe anchors every finding at the first structure item
-             (a real span, so the emit contract keeps it) and encodes the
-             dispatched row as its message; same rule and location, so the
-             report's total order sorts by message. *)
+          (* The probe records each dispatched row; it returns no finding,
+             since a typed finding must stand on a node and a module row
+             carries none to anchor at. *)
+          let rows = ref [] in
           let r =
-            Rule.export (meta "exp") (fun ctx x ->
-                let u = Litany.Ctx.unit ctx in
-                let anchor =
-                  (List.hd (Litany.Unit.implementation u).Typedtree.str_items)
-                    .Typedtree.str_loc
-                in
+            Rule.export (meta "exp") (fun _ x ->
                 let k =
                   match Litany.Unit.Export.kind x with
                   | Litany.Unit.Export.Value -> "value"
@@ -370,9 +365,10 @@ let kinds_tests =
                   | Litany.Unit.Export.Module -> "module"
                   | Litany.Unit.Export.Exception -> "exception"
                 in
-                [ Finding.v ~loc:anchor (k ^ ":" ^ Litany.Unit.Export.name x) ])
+                rows := (k ^ ":" ^ Litany.Unit.Export.name x) :: !rows;
+                [])
           in
-          let rep = run ~rules:[ r ] [ entry_kinds () ] in
+          let _ = run ~rules:[ r ] [ entry_kinds () ] in
           equal (list string)
             [
               "exception:Kaboom";
@@ -393,7 +389,7 @@ let kinds_tests =
               "value:pair_b";
               "value:uses_single";
             ]
-            (messages rep));
+            (List.sort String.compare !rows));
       test "an export row carries its implementing declaration" (fun () ->
           (* Anchored at the declared name each row carries; module rows
              carry none. *)
@@ -565,23 +561,34 @@ let emit_contract_tests =
             [ ("flag-int", a_source, 13, 15); ("flag-int", a_source, 18, 19) ]
             (shape rep);
           equal int 1 (Report.dropped rep));
-      test "corroboration is span membership, not node identity" (fun () ->
-          (* A typed finding anchored at a different real node's span — here
-             the enclosing [41 + 1] — passes (d): the guarantee is that a
-             finding can only anchor at a span that existed in the editable
-             source, not that generated nodes cannot produce diagnostics
-             (a PPX copying a whole user span onto generated code still
-             surfaces, at that user span). *)
+      test "a typed finding may stand on a node enclosing its dispatch"
+        (fun () ->
+          (* Anchored at the enclosing [41 + 1]: an application the parse
+             has at that span, so (d) keeps it. *)
           let r =
-            on_41 "elsewhere-span" (fun u _ ->
+            on_41 "enclosing" (fun u _ ->
                 let src = Litany.Unit.source u in
                 match Source.location src (Span.v ~start:13 ~stop:19) with
                 | Some loc -> [ Finding.v ~loc "anchored at the sum" ]
                 | None -> [])
           in
           let rep = run ~rules:[ r ] [ entry_a () ] in
-          equal shape_t [ ("elsewhere-span", a_source, 13, 19) ] (shape rep);
+          equal shape_t [ ("enclosing", a_source, 13, 19) ] (shape rep);
           equal int 0 (Report.dropped rep));
+      test "a typed finding stands on what its callback was given" (fun () ->
+          (* [double]'s span is a node of the parse, but of no node the
+             [41] dispatch reaches: the location alone does not say which
+             node a finding was taken from, so (d) drops it. *)
+          let r =
+            on_41 "unrelated" (fun u _ ->
+                let src = Litany.Unit.source u in
+                match Source.location src (Span.v ~start:24 ~stop:30) with
+                | Some loc -> [ Finding.v ~loc "anchored at another binding" ]
+                | None -> [])
+          in
+          let rep = run ~rules:[ r ] [ entry_a () ] in
+          equal shape_t [] (shape rep);
+          equal int 1 (Report.dropped rep));
       test "ownership is by basename: same-basename foreign dirs are owned"
         (fun () ->
           (* Documented limit of (b): recorded names may not be filesystem

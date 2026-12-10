@@ -792,23 +792,6 @@ type unit_result = {
   unit_failures : (string * string) list;  (** (rule, message), sorted. *)
 }
 
-(* [parse_spans tree] is the set of (start, stop) byte spans of every location
-   recorded in [tree] — the corroboration witness for typed findings: a span
-   present here existed in the pre-PPX source. *)
-let parse_spans tree =
-  let tbl = Hashtbl.create 512 in
-  let default = Ast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Ast_iterator.location =
-        (fun _ (l : Location.t) ->
-          Hashtbl.replace tbl (l.loc_start.pos_cnum, l.loc_end.pos_cnum) ());
-    }
-  in
-  iterator.structure iterator tree;
-  tbl
-
 (* {1 Fix proof}
 
    A piece fix becomes text here, while the callback's context still
@@ -956,12 +939,18 @@ let analyze ~kinds ~suppress u =
   in
   (* Recursive rather than [List.iter] so per node no closure is built, and
      the empty [failed] table — every healthy unit — short-circuits before
-     hashing any rule name. *)
+     hashing any rule name. A callback that returns findings has each one
+     carry its [anchor] ([Head]): the node and the frame it was dispatched
+     at, so the emit contract can learn the head of the node the finding
+     stands on. Built only then, so a node without a finding pays nothing. *)
   let rec dispatch_all :
       'a.
-      lane:lane -> (Rule.t * (Ctx.t -> 'a -> Finding.t list)) list -> 'a -> unit
-      =
-   fun ~lane rules node ->
+      lane:lane ->
+      anchor:'a Head.anchor ->
+      (Rule.t * (Ctx.t -> 'a -> Finding.t list)) list ->
+      'a ->
+      unit =
+   fun ~lane ~anchor rules node ->
     match rules with
     | [] -> ()
     | (rule, cb) :: rest ->
@@ -972,13 +961,18 @@ let analyze ~kinds ~suppress u =
            match cb ctx node with
            | [] -> ()
            | fs ->
+               let frame = Ctx.frame ctx in
+               let head ~start ~stop = anchor node frame ~start ~stop in
                List.iter
                  (fun f ->
-                   emissions := (rule, lane, proven rule ~lane f) :: !emissions)
+                   emissions :=
+                     (rule, lane, head, proven rule ~lane f) :: !emissions)
                  fs
            | exception e -> fail rule (Printexc.to_string e));
-        dispatch_all ~lane rest node
+        dispatch_all ~lane ~anchor rest node
   in
+  (* The parse and text lanes have no typed node to anchor at. *)
+  let untyped _ _ ~start:_ ~stop:_ = None in
   (* One [Tast_iterator] traversal for every typed kind; skipped entirely
      when no typed rule is selected. The declaration-side kinds
      ([type_decl]/[let_group]/[module_binding]) ride this same pass behind
@@ -1035,17 +1029,21 @@ let analyze ~kinds ~suppress u =
         default with
         Tast_iterator.expr =
           (fun sub e ->
-            dispatch_all ~lane:Typed kinds.by_head.(First.index e) e;
+            dispatch_all ~lane:Typed ~anchor:Head.expression
+              kinds.by_head.(First.index e)
+              e;
             (if kinds.let_groups <> [] then
                match e.exp_desc with
                | Typedtree.Texp_let (rf, vbs, _) ->
-                   dispatch_all ~lane:Typed kinds.let_groups (e.exp_loc, rf, vbs)
+                   dispatch_all ~lane:Typed ~anchor:Head.let_expression
+                     kinds.let_groups (e.exp_loc, rf, vbs)
                | _ -> ());
             (if kinds.module_bindings <> [] then
                match e.exp_desc with
                | Typedtree.Texp_struct_item
                    ({ str_desc = Typedtree.Tstr_module mb; _ }, _) ->
-                   dispatch_all ~lane:Typed kinds.module_bindings
+                   dispatch_all ~lane:Typed ~anchor:Head.module_binding
+                     kinds.module_bindings
                      (Rule.Module_binding.v ~id:mb.Typedtree.mb_id
                         ~name_loc:mb.Typedtree.mb_name.Location.loc
                         ~loc:e.exp_loc ~position:Rule.Module_binding.Local)
@@ -1056,7 +1054,8 @@ let analyze ~kinds ~suppress u =
                match e.exp_desc with
                | Typedtree.Texp_struct_item
                    ({ str_desc = Typedtree.Tstr_type (_, ds); _ }, _) ->
-                   dispatch_all ~lane:Typed kinds.type_decls ds
+                   dispatch_all ~lane:Typed ~anchor:Head.type_declarations
+                     kinds.type_decls ds
                | _ -> ());
             let f = up () in
             back (Ctx.Expression (e, f));
@@ -1065,7 +1064,8 @@ let analyze ~kinds ~suppress u =
         pat =
           (fun (type k) sub (p : k Typedtree.general_pattern) ->
             (match Typedtree.classify_pattern p with
-            | Typedtree.Value -> dispatch_all ~lane:Typed kinds.patterns p
+            | Typedtree.Value ->
+                dispatch_all ~lane:Typed ~anchor:Head.pattern kinds.patterns p
             | Typedtree.Computation -> ());
             let f = up () in
             back (Ctx.Pattern (p, f));
@@ -1085,7 +1085,8 @@ let analyze ~kinds ~suppress u =
               when Option.is_none item && structure_level f' ->
                 Ctx.set_item ctx (Some vb)
             | _ -> ());
-            dispatch_all ~lane:Typed kinds.bindings vb;
+            dispatch_all ~lane:Typed ~anchor:Head.value_binding kinds.bindings
+              vb;
             back (Ctx.Value_binding (vb, f));
             default.value_binding sub vb;
             back f;
@@ -1104,16 +1105,18 @@ let analyze ~kinds ~suppress u =
                  (fun (item : Typedtree.structure_item) ->
                    match item.str_desc with
                    | Typedtree.Tstr_type (_, ds) when kinds.type_decls <> [] ->
-                       dispatch_all ~lane:Typed kinds.type_decls ds
+                       dispatch_all ~lane:Typed ~anchor:Head.type_declarations
+                         kinds.type_decls ds
                    | Typedtree.Tstr_value (rf, vbs) when kinds.let_groups <> []
                      ->
-                       dispatch_all ~lane:Typed kinds.let_groups
-                         (item.str_loc, rf, vbs)
+                       dispatch_all ~lane:Typed ~anchor:Head.let_item
+                         kinds.let_groups (item.str_loc, rf, vbs)
                    | Typedtree.Tstr_module mb when kinds.module_bindings <> []
                      ->
                        (* [Tstr_recmodule] is deliberately not dispatched:
                           self- and cross-references are its point. *)
-                       dispatch_all ~lane:Typed kinds.module_bindings
+                       dispatch_all ~lane:Typed ~anchor:Head.module_binding
+                         kinds.module_bindings
                          (Rule.Module_binding.v ~id:mb.Typedtree.mb_id
                             ~name_loc:mb.Typedtree.mb_name.Location.loc
                             ~loc:mb.Typedtree.mb_loc
@@ -1165,7 +1168,7 @@ let analyze ~kinds ~suppress u =
      typed rule. *)
   if kinds.exports <> [] then
     List.iter
-      (fun x -> dispatch_all ~lane:Typed kinds.exports x)
+      (fun x -> dispatch_all ~lane:Typed ~anchor:Head.export kinds.exports x)
       (Unit.exports u);
   (* The parse substrate is demand-gated: touched only when an attribute
      rule is selected, or a typed finding needs corroborating. A demand
@@ -1205,26 +1208,26 @@ let analyze ~kinds ~suppress u =
             default with
             Ast_iterator.attribute =
               (fun sub a ->
-                dispatch_all ~lane:Untyped kinds.attributes a;
+                dispatch_all ~lane:Untyped ~anchor:untyped kinds.attributes a;
                 default.attribute sub a);
           }
         in
         iterator.structure iterator tree
     end;
-  dispatch_all ~lane:Untyped kinds.sources (Unit.source u);
+  dispatch_all ~lane:Untyped ~anchor:untyped kinds.sources (Unit.source u);
   (* The interface text lane: source rules run
      over the unit's paired interface source too, so a companion [.mli] is
      text-linted exactly as an interface-only unit's would be. Findings
      anchor in the interface file; nothing else — the parse, the typedtree,
      attribute suppression — derives from it. *)
   (match Unit.interface_source u with
-  | Some isrc -> dispatch_all ~lane:Intf kinds.sources isrc
+  | Some isrc -> dispatch_all ~lane:Intf ~anchor:untyped kinds.sources isrc
   | None -> ());
   let emissions = List.rev !emissions in
   (* Promise pass first: a violation anywhere fails the rule on the whole
      unit, discarding its other findings here too. *)
   List.iter
-    (fun (rule, _, f) ->
+    (fun (rule, _, _, f) ->
       if (not (Hashtbl.mem failed (Rule.name rule))) && breaks_promise rule f
       then fail rule "returned a fix but its meta promises Never")
     emissions;
@@ -1257,22 +1260,30 @@ let analyze ~kinds ~suppress u =
       loc_end = rewrite_pos l.loc_end;
     }
   in
-  let spans =
+  let heads =
     lazy
       (match demand_parse () with
       | None -> None
-      | Some tree -> Some (parse_spans tree))
+      | Some tree -> Some (Head.table tree))
   in
   (* Corroboration (d) gates typed findings only: parse and text substrates
-     are pre-PPX by construction, so nothing there can be PPX-fabricated.
-     Offset-inconsistent findings skip it — their offsets are exactly what
-     cannot be trusted — and are kept line-anchored per (c). *)
-  let corroborated ~typed cons (l : Location.t) =
+     are pre-PPX by construction, so nothing there can be PPX-fabricated. A
+     typed finding stands on a node the user wrote when the parse has, at its
+     span, a node whose head types to that node's ([Head]); a finding whose
+     span is no node of what its callback was given, or of what encloses it,
+     stands on nothing. Offset-inconsistent findings skip it — their offsets
+     are exactly what cannot be trusted — and are kept line-anchored per
+     (c). *)
+  let corroborated ~typed cons head (l : Location.t) =
     (not typed) || (not cons)
     ||
-    match Lazy.force spans with
+    match Lazy.force heads with
     | None -> true (* waived: the unit is marked degraded *)
-    | Some tbl -> Hashtbl.mem tbl (l.loc_start.pos_cnum, l.loc_end.pos_cnum)
+    | Some tbl -> (
+        let start = l.loc_start.pos_cnum and stop = l.loc_end.pos_cnum in
+        match head ~start ~stop with
+        | None -> false
+        | Some h -> Head.corresponds tbl ~start ~stop h)
   in
   (* The interface lane's own checks: ownership is the interface source's
      exact path — the rule built the location from [Source.location]
@@ -1315,7 +1326,7 @@ let analyze ~kinds ~suppress u =
   let kept = ref [] in
   let dropped = ref 0 in
   List.iter
-    (fun (rule, lane, f) ->
+    (fun (rule, lane, head, f) ->
       if not (Hashtbl.mem failed (Rule.name rule)) then begin
         let typed = lane = Typed in
         let loc = Finding.loc f in
@@ -1331,7 +1342,7 @@ let analyze ~kinds ~suppress u =
            on any position.) *)
         if
           loc.Location.loc_ghost || (not owned_here)
-          || (not (corroborated ~typed cons loc))
+          || (not (corroborated ~typed cons head loc))
           || inline_generated ~lane cons loc
         then incr dropped
         else begin
@@ -1346,7 +1357,7 @@ let analyze ~kinds ~suppress u =
                    interface lane skips the preprocessed downgrade: the
                    interface source is read directly, never through a
                    preprocessor, so its offsets are its own bytes. *)
-                if (not cons) || (typed && Option.is_none (Lazy.force spans))
+                if (not cons) || (typed && Option.is_none (Lazy.force heads))
                 then None
                 else if
                   lane <> Intf && Unit.preprocessed u
