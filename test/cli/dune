@@ -146,3 +146,10 @@
 (cram
  (applies_to voucher)
  (deps %{bin:litany}))
+
+; Accepting a finding: the one attribute, its audit, the retired root, and
+; the per-path reason (a real nested dune project).
+
+(cram
+ (applies_to allow)
+ (deps %{bin:litany}))
