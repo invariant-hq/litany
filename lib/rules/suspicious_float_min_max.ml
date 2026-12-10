@@ -20,8 +20,8 @@ silently ignores the one value that says something went wrong.
     (* bad *)  Array.fold_left max 0. errors     (* [|1.; nan; 2.|] gives 2. *)
     (* good *) Array.fold_left Float.max 0. errors
 
-Fires on an identifier resolving to `Stdlib.min` or `Stdlib.max` — or,
-from OCaml 5.4, `Repr.min` or `Repr.max` to its `Stdlib.Repr` one — passed
+Fires on an identifier resolving to `Stdlib.min` or `Stdlib.max` — or
+`Repr.min` or `Repr.max` to its `Stdlib.Repr` one — passed
 as an argument of an application whose arguments are all unlabeled, when
 its type at that use takes `float` (the instantiated type, not the
 declared `'a`). Direct calls (the literal-first clamp `max 0. x`

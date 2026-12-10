@@ -21,7 +21,7 @@ its only non-raising use is an identity test that `==` states directly.
                mutable cell and compare the cells with `==`
 
 Fires when `=`, `<>`, `<`, `>`, `<=`, `>=`, `compare`, `min`, or `max`
-resolves to its `Stdlib` declaration — or, from OCaml 5.4, `Repr.equal`,
+resolves to its `Stdlib` declaration — or `Repr.equal`,
 `Repr.compare`, `Repr.min`, or `Repr.max` to its `Stdlib.Repr` one — is
 applied to exactly two unlabeled arguments, and an operand's type is a
 function arrow. Shadowed or rebound comparisons, physical equality,

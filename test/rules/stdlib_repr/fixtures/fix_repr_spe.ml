@@ -1,4 +1,4 @@
-(* Fixture for suspicious-physical-equality over Stdlib.Repr (OCaml 5.4+). *)
+(* Fixture for suspicious-physical-equality over Stdlib.Repr. *)
 
 let s = "litany"
 let p1 x = Repr.phys_equal (x, s) (x, s) (* FIRE *)

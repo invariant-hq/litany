@@ -1,5 +1,4 @@
-(* Fixture for suspicious-polymorphic-compare-on-opaque over Stdlib.Repr
-   (OCaml 5.4+). *)
+(* Fixture for suspicious-polymorphic-compare-on-opaque over Stdlib.Repr. *)
 
 let h1 : (string, int) Hashtbl.t = Hashtbl.create 3
 let h2 : (string, int) Hashtbl.t = Hashtbl.create 3

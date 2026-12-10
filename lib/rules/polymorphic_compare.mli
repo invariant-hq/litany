@@ -28,8 +28,8 @@ val find :
 (** [find u e head] is the first [head] answer over the types a polymorphic
     comparison at [e] walks, and [None] when [e] is none. [e] is one when
     [=], [<>], [<], [>], [<=], [>=], [compare], [min], or [max] resolves to
-    its [Stdlib] declaration (or, from OCaml 5.4, [Repr.equal],
-    [Repr.compare], [Repr.min], [Repr.max] to its [Stdlib.Repr] one) applied
+    its [Stdlib] declaration (or [Repr.equal], [Repr.compare], [Repr.min],
+    [Repr.max] to its [Stdlib.Repr] one) applied
     to two arguments, or [List.mem], [List.assoc], [List.assoc_opt], or
     [List.mem_assoc] to its key and list; the operands are both arguments, or
     the key. When an operand is built only of literals, constructors, tuples

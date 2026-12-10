@@ -1,4 +1,4 @@
-(* Fixture for invalid-function-comparison over Stdlib.Repr (OCaml 5.4+):
+(* Fixture for invalid-function-comparison over Stdlib.Repr:
    Repr declares its own comparisons, distinct identities from Stdlib's. *)
 
 let f x = x + 1

@@ -19,8 +19,8 @@ the contents.
     (* bad *)  (r, m) != (r', m') && overlaps r m r' m'
     (* good *) (r, m) <> (r', m') && overlaps r m r' m'
 
-Fires when `==` or `!=` resolves to its `Stdlib` declaration — or, from
-OCaml 5.4, `Repr.phys_equal` to its `Stdlib.Repr` one — is applied to
+Fires when `==` or `!=` resolves to its `Stdlib` declaration — or
+`Repr.phys_equal` to its `Stdlib.Repr` one — is applied to
 two arguments and either operand is, as written, a `fun`/`function`, a
 `Stdlib.(^)` application, or a tuple, record (`{ r with … }` included),
 constructor application, or polymorphic variant with at least one

@@ -1,4 +1,4 @@
-(* Fixture for invalid-nan-comparison over Stdlib.Repr (OCaml 5.4+). *)
+(* Fixture for invalid-nan-comparison over Stdlib.Repr. *)
 
 let x = 0.0
 let p1 = Repr.equal x nan (* FIRE *)

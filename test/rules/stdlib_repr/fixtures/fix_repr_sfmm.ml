@@ -1,4 +1,4 @@
-(* Fixture for suspicious-float-min-max over Stdlib.Repr (OCaml 5.4+):
+(* Fixture for suspicious-float-min-max over Stdlib.Repr:
    Repr declares its own min and max, distinct identities from Stdlib's. *)
 
 let errors = [| 1.; nan; 2. |]

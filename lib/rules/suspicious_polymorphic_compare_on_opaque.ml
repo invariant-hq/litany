@@ -24,7 +24,7 @@ length, which structural equality reads too. A `Seq.t` is a closure:
     (* good *) if IntSet.equal s1 s2 then …
 
 Fires when `=`, `<>`, `<`, `>`, `<=`, `>=`, `compare`, `min`, or `max`
-resolves to its `Stdlib` declaration — or, from OCaml 5.4, `Repr.equal`,
+resolves to its `Stdlib` declaration — or `Repr.equal`,
 `Repr.compare`, `Repr.min`, or `Repr.max` to its `Stdlib.Repr` one —
 with an operand, or `List.mem`, `List.assoc`, `List.assoc_opt`, or
 `List.mem_assoc` with its compared key, whose type proves an opaque

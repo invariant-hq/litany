@@ -1,11 +1,9 @@
-; The comparison rules over Stdlib.Repr's own declarations (OCaml 5.4+),
-; one fixture per rule; version-gated with the fixtures.
+; The comparison rules over Stdlib.Repr's own declarations, one fixture per
+; rule.
 
 (test
  (name test_stdlib_repr)
  (modules test_stdlib_repr)
- (enabled_if
-  (>= %{ocaml_version} 5.4.0))
  (libraries windtrap rules_test_support litany litany_rules)
  (deps
   (glob_files fixtures/.fix_repr.objs/byte/*.cmi)
