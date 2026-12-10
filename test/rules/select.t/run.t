@@ -98,7 +98,7 @@ run, so absence proves nothing).
   Warning 0 [unused-allow]: allow "needless-list-length" matched no finding
     fix (unsafe): delete the unused allow
   
-  28 rules selected · 2 of 2 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 facts-only · 1 accepted
+  28 rules selected · 2 of 2 units judged · 2 findings (1 fixable — run `litany check --fix`; 1 more with `litany check --fix --unsafe`) · 1 facts-only · 1 accepted
   [1]
 
   $ litany check --built --ignore needless-list-length

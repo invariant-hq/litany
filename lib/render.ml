@@ -352,11 +352,21 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
   let s = Engine.Summary.of_report rep in
   if s.findings > 0 || causes <> [] then Buffer.add_char buf '\n';
   let word n w = if n = 1 then w else w ^ "s" in
+  (* The fixable count is what [--fix] applies; unsafe fixes are counted
+     apart, as what [--unsafe] would apply besides. *)
   let fixable =
-    if s.fixable = 0 then ""
-    else if fix_hint then
-      Printf.sprintf " (%d fixable — run `litany check --fix`)" s.fixable
-    else Printf.sprintf " (%d fixable)" s.fixable
+    let safe = s.fixable and unsafe = s.fixable_unsafe in
+    let run = if fix_hint then " — run `litany check --fix`" else "" in
+    let with_unsafe =
+      if fix_hint then "`litany check --fix --unsafe`" else "--unsafe"
+    in
+    if unsafe = 0 then
+      if safe = 0 then "" else Printf.sprintf " (%d fixable%s)" safe run
+    else if safe = 0 then
+      Printf.sprintf " (%d fixable with %s)" unsafe with_unsafe
+    else
+      Printf.sprintf " (%d fixable%s; %d more with %s)" safe run unsafe
+        with_unsafe
   in
   let count n w = if n = 0 then "" else Printf.sprintf " · %d %s" n w in
   let not_judged =
@@ -621,8 +631,9 @@ let json ppf rep =
      included. *)
   let s = Engine.Summary.of_report rep in
   raw
-    "{\"summary\":{\"schema\":1,\"rules_selected\":%d,\"findings\":%d,\"fixable\":%d,\"units\":%d,\"linted\":%d,\"facts_only\":%d,\"suppressed\":%d,\"not_judged\":%d,\"ignored\":%d,\"rules_withheld\":%d,\"build_failed\":%b,\"vouched\":%b,\"skipped\":["
-    s.rules_selected s.findings s.fixable s.units s.linted s.facts_only
+    "{\"summary\":{\"schema\":1,\"rules_selected\":%d,\"findings\":%d,\"fixable\":%d,\"fixable_unsafe\":%d,\"units\":%d,\"linted\":%d,\"facts_only\":%d,\"suppressed\":%d,\"not_judged\":%d,\"ignored\":%d,\"rules_withheld\":%d,\"build_failed\":%b,\"vouched\":%b,\"skipped\":["
+    s.rules_selected s.findings s.fixable s.fixable_unsafe s.units s.linted
+    s.facts_only
     s.suppressed s.not_judged s.ignored s.rules_withheld s.build_failed
     s.vouched;
   (* Every skipped unit with its reason; [ignored] marks the ones under a

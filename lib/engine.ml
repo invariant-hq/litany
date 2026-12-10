@@ -355,6 +355,7 @@ module Summary = struct
     units : int;
     findings : int;
     fixable : int;
+    fixable_unsafe : int;
     suppressed : int;
     not_judged : int;
     not_judged_by_reason : (string * int) list;
@@ -387,10 +388,13 @@ module Summary = struct
         Hashtbl.replace skips key
           (1 + Option.value (Hashtbl.find_opt skips key) ~default:0))
       not_judged;
-    let findings = ref 0 and fixable = ref 0 in
+    let findings = ref 0 and fixable = ref 0 and fixable_unsafe = ref 0 in
     Report.iter_findings rep (fun ~rule:_ f ->
         incr findings;
-        if Finding.fix f <> None then incr fixable);
+        match Option.map Fix.applicability (Finding.fix f) with
+        | Some Fix.Safe -> incr fixable
+        | Some Fix.Unsafe -> incr fixable_unsafe
+        | None -> ());
     {
       rules_selected = Report.rules_selected rep;
       linted = !linted;
@@ -398,6 +402,7 @@ module Summary = struct
       units = !linted + !facts_only;
       findings = !findings;
       fixable = !fixable;
+      fixable_unsafe = !fixable_unsafe;
       suppressed = List.length (Report.suppressed rep);
       not_judged = List.length not_judged;
       not_judged_by_reason =

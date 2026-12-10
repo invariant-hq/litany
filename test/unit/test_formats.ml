@@ -95,7 +95,7 @@ let json_tests =
             ("{\"rule\":\"fix-int\",\"severity\":\"warning\",\"file\":\"fixtures/engine/plain/emit_a.ml\",\"line\":1,\"col\":13,\"end_line\":1,\"end_col\":15,\"message\":\"int \
               constant\",\"fix\":{\"title\":\"use \
               42\",\"replacement\":\"42\",\"applicability\":\"safe\",\"edits\":[{\"start\":13,\"stop\":15,\"text\":\"42\"}]}}\n"
-           ^ "{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":1,\"fixable\":1,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":0,\"ignored\":0,\"rules_withheld\":0,\"build_failed\":false,\"vouched\":true,\"skipped\":[],\"failures\":[],\"degraded\":[],\"notes\":[],\"accepted\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":1}}\n"
+           ^ "{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":1,\"fixable\":1,\"fixable_unsafe\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":0,\"ignored\":0,\"rules_withheld\":0,\"build_failed\":false,\"vouched\":true,\"skipped\":[],\"failures\":[],\"degraded\":[],\"notes\":[],\"accepted\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":1}}\n"
             )
             (json (report ~rules:[ fixer ] [ entry_a () ])));
       test "a hint follows the message" (fun () ->
@@ -158,12 +158,12 @@ let json_tests =
              probe 0));
       test "a clean report is the trailer alone" (fun () ->
           equal string
-            "{\"summary\":{\"schema\":1,\"rules_selected\":0,\"findings\":0,\"fixable\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":0,\"ignored\":0,\"rules_withheld\":0,\"build_failed\":false,\"vouched\":true,\"skipped\":[],\"failures\":[],\"degraded\":[],\"notes\":[],\"accepted\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":0}}\n"
+            "{\"summary\":{\"schema\":1,\"rules_selected\":0,\"findings\":0,\"fixable\":0,\"fixable_unsafe\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":0,\"ignored\":0,\"rules_withheld\":0,\"build_failed\":false,\"vouched\":true,\"skipped\":[],\"failures\":[],\"degraded\":[],\"notes\":[],\"accepted\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":0}}\n"
             (json (report ~rules:[] [ entry_a () ])));
       test "skips land in the trailer with their reason slug; not clean"
         (fun () ->
           equal string
-            "{\"summary\":{\"schema\":1,\"rules_selected\":0,\"findings\":0,\"fixable\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":1,\"ignored\":0,\"rules_withheld\":0,\"build_failed\":false,\"vouched\":true,\"skipped\":[{\"path\":\"missing.ml\",\"reason\":\"missing-artifact\"}],\"failures\":[],\"degraded\":[],\"notes\":[],\"accepted\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":1}}\n"
+            "{\"summary\":{\"schema\":1,\"rules_selected\":0,\"findings\":0,\"fixable\":0,\"fixable_unsafe\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":1,\"ignored\":0,\"rules_withheld\":0,\"build_failed\":false,\"vouched\":true,\"skipped\":[{\"path\":\"missing.ml\",\"reason\":\"missing-artifact\"}],\"failures\":[],\"degraded\":[],\"notes\":[],\"accepted\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":1}}\n"
             (json (report ~rules:[] [ entry_a (); entry_missing () ])));
       test "rule failures land in the trailer as records, exit 1" (fun () ->
           (* A rule that raised did not judge its unit: a consumer that
@@ -171,7 +171,7 @@ let json_tests =
              and the trailer's exit says the run is not clean. *)
           let boom = Rule.expr (meta "boom") (fun _ _ -> failwith "kaboom") in
           equal string
-            ("{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":0,\"fixable\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":0,\"ignored\":0,\"rules_withheld\":0,\"build_failed\":false,\"vouched\":true,\"skipped\":[],"
+            ("{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":0,\"fixable\":0,\"fixable_unsafe\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":0,\"ignored\":0,\"rules_withheld\":0,\"build_failed\":false,\"vouched\":true,\"skipped\":[],"
            ^ "\"failures\":[{\"rule\":\"boom\",\"path\":\"fixtures/engine/plain/emit_a.ml\",\"message\":\"Failure(\\\"kaboom\\\")\"}],"
            ^ "\"degraded\":[],\"notes\":[],\"accepted\":[],\"dropped\":0,\"roster\":[],\"withheld\":[],\"exit\":1}}\n"
             )
@@ -191,7 +191,7 @@ let json_tests =
                  ~kind_gated:true ()) (fun _ _ -> [])
           in
           equal string
-            ("{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":0,\"fixable\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":0,\"ignored\":0,\"rules_withheld\":1,\"build_failed\":false,\"vouched\":true,\"skipped\":[],"
+            ("{\"summary\":{\"schema\":1,\"rules_selected\":1,\"findings\":0,\"fixable\":0,\"fixable_unsafe\":0,\"units\":1,\"linted\":1,\"facts_only\":0,\"suppressed\":0,\"not_judged\":0,\"ignored\":0,\"rules_withheld\":1,\"build_failed\":false,\"vouched\":true,\"skipped\":[],"
            ^ "\"failures\":[],\"degraded\":[],\"notes\":[],\"accepted\":[],\"dropped\":0,\"roster\":[],"
            ^ "\"withheld\":[{\"rule\":\"gated\",\"reason\":\"kind-gated; no \
               unit in this lane carries a stanza kind\"}],\"exit\":1}}\n")

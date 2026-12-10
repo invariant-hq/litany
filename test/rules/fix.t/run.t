@@ -92,7 +92,7 @@ regressed must not erase its acceptances).
   Warning 0 [unused-allow]: allow "needless-list-length" matched no finding
     fix (unsafe): delete the unused allow
   
-  28 rules selected · 2 of 2 units judged · 2 findings (2 fixable) · 1 fix applied · 1 facts-only · 1 accepted
+  28 rules selected · 2 of 2 units judged · 2 findings (1 fixable; 1 more with --unsafe) · 1 fix applied · 1 facts-only · 1 accepted
   [1]
   $ cat allowed.ml
   let is_empty xs = (List.length xs = 0) [@litany.allow "needless-list-length: benchmark helper"]

@@ -348,7 +348,12 @@ module Summary : sig
     facts_only : int;
     units : int;  (** [linted + facts_only]: the units judged. *)
     findings : int;
-    fixable : int;  (** The subset of [findings] carrying a fix. *)
+    fixable : int;
+        (** The subset of [findings] carrying a safe fix: what [--fix]
+            applies. *)
+    fixable_unsafe : int;
+        (** The subset of [findings] carrying an unsafe fix: what
+            [--fix --unsafe] applies besides. *)
     suppressed : int;
     not_judged : int;  (** The units {!Report.not_judged} names. *)
     not_judged_by_reason : (string * int) list;

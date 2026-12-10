@@ -53,7 +53,8 @@ val text :
     Then one summary line — the selected-rule count first
     ([Engine.Report.rules_selected]: the denominator that keeps [0 findings]
     honest about how many rules looked), units, findings with the fixable count
-    and the run's fix posture ([fixes]: [`Hint], the default, adds "run
+    (the safe fixes [--fix] applies, then how many more [--fix --unsafe] would
+    apply) and the run's fix posture ([fixes]: [`Hint], the default, adds "run
     [litany check --fix]" as the fixable count's remedy; the driver passes
     [`Applied n] under [--fix], where the hint would advise what is already
     running — the fixable count still prints, followed by the applied-fix count,
@@ -101,17 +102,19 @@ val text :
 val json : Format.formatter -> Engine.Report.t -> unit
 (** [json ppf rep] formats [rep] as JSON Lines: one finding object per line in
     report order, then one trailer object
-    [{"summary": {schema, rules_selected, findings, fixable, units, linted,
-     facts_only, suppressed, not_judged, ignored, rules_withheld, build_failed,
-     vouched, skipped: [{path, reason}], failures: [{rule, path, message}],
-     degraded: [{path, note}], notes: [{path, note}], accepted: [{rule,
-     file, line, col, end_line, end_col, message, reason}], dropped, roster,
-     exit}}] —
+    [{"summary": {schema, rules_selected, findings, fixable, fixable_unsafe,
+     units, linted, facts_only, suppressed, not_judged, ignored,
+     rules_withheld, build_failed, vouched, skipped: [{path, reason}],
+     failures: [{rule, path, message}], degraded: [{path, note}], notes:
+     [{path, note}], accepted: [{rule, file, line, col, end_line, end_col,
+     message, reason}], dropped, roster, exit}}] —
     [schema] is the machine channel's version, [1] (additive keys do not bump
     it; a change to an existing key's meaning does). The scalar counts are
     [Engine.Summary], serialized field-for-field — the same aggregation the text
     page prints, so the machine channel carries the whole truth set:
-    [rules_selected] the selection denominator, [units] the linted and
+    [rules_selected] the selection denominator, [fixable] the findings whose
+    fix [--fix] applies and [fixable_unsafe] those only [--fix --unsafe]
+    applies, [units] the linted and
     facts-only units with the [linted]/[facts_only] split beside it,
     [suppressed] the directive-hidden count ([accepted] lists those findings,
     each with its [allow]'s reason), [vouched] whether anything vouches

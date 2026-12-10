@@ -49,7 +49,7 @@ retired root are findings at the attribute.
                      ^^^^^^^^^^^^^^^^^^^^^^
   Warning 0 [unused-allow]: litany.root is retired — write [@@litany.allow "dead-code: reason"] on the declaration
   
-  28 rules selected · 2 of 2 units judged · 4 findings (2 fixable — run `litany check --fix`) · 1 facts-only · 2 accepted
+  28 rules selected · 2 of 2 units judged · 4 findings (2 fixable with `litany check --fix --unsafe`) · 1 facts-only · 2 accepted
   exit=1
 
 The JSON trailer lists each accepted finding with its reason.
@@ -86,7 +86,7 @@ not selected, nothing is said of the stale allow.
   Warning 0 [unused-allow]: allow "needless-list-length" matched no finding
     fix (unsafe): delete the unused allow
   
-  28 rules selected · 2 of 2 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
+  28 rules selected · 2 of 2 units judged · 1 finding (1 fixable with `litany check --fix --unsafe`) · 1 facts-only
   exit=1
   $ env -u INSIDE_DUNE litany check --built --ignore needless-list-length; echo "exit=$?"
   27 rules selected · 2 of 2 units judged · 0 findings · 1 facts-only
