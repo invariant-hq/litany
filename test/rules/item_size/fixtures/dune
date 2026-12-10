@@ -1,0 +1,18 @@
+(library
+ (name fix_lf)
+ (modules fix_lf))
+
+(library
+ (name fix_dn)
+ (modules fix_dn))
+
+; The preprocessed fixture: dune hands the compiler a binary .pp.ml, so the
+; compiler's input holds no comment (cmt_comments is empty) and the counts
+; come from the editable source. Its inline tests expand to ghost code.
+
+(library
+ (name fix_size_pp)
+ (modules fix_size_pp)
+ (libraries windtrap ppx_windtrap.runtime ppx_windtrap.config)
+ (preprocess
+  (pps ppx_windtrap)))

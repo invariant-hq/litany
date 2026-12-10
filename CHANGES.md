@@ -268,6 +268,12 @@
 
 ### New rules (nursery)
 
+- `long-function` and `deep-nesting` (style), inert until a
+  `(rule long-function (limit N))` or `(rule deep-nesting (limit N))` form
+  sets their limit; a form without `limit` is a configuration error. The
+  first counts the lines of an item that hold code, the second its nested
+  branching. There is no default limit: `doc/manual/rules.md`, "Size
+  limits", describes how a workspace picks one.
 - `manual-list-take` (perf), with a fix.
 - `suspicious-iteration-mutation`, `guarded-partial-access` (style), and
   the restriction rule `unsafe-obj-repr`.

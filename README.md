@@ -163,13 +163,14 @@ default state, summary:
 ```
 $ litany rules
 dead-code                                   suspicious   nursery  never      off  value declaration no root reaches
+deep-nesting                                style        nursery  never      off  function nesting branches deeper than the configured limit
 disable-all-warnings                        suspicious   stable   never      on   a warning attribute disables every warning
 eta-reducible-forwarding                    style        nursery  never      off  binding that only forwards its arguments
 ...
 suspicious-lost-backtrace                   suspicious   stable   never      on   work between catching and re-raising can overwrite the backtrace
 suspicious-physical-equality                correctness  stable   never      on   physical comparison with a value built in place
 ...
-87 rules · 28 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 17 restriction (cherry-picked; outside all) · 16 nursery
+89 rules · 28 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 17 restriction (cherry-picked; outside all) · 18 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it

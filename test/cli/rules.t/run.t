@@ -30,13 +30,13 @@ names the two shelves outside all (pedantic, and the cherry-picked
 restriction tier):
 
   $ litany rules | tail -1
-  87 rules · 28 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 17 restriction (cherry-picked; outside all) · 16 nursery
+  89 rules · 28 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 17 restriction (cherry-picked; outside all) · 18 nursery
 
 One line per rule plus the summary — the table and the count cannot
 disagree:
 
   $ litany rules | wc -l | tr -d ' '
-  88
+  90
   $ litany rules > /dev/null 2> rules.err; echo "exit=$?"; wc -c < rules.err | tr -d ' '
   exit=0
   0
@@ -50,7 +50,7 @@ on by default, and the summary:
   $ litany rules --format json | $JSON name group stability fix options on_by_default summary > rules.json; echo "exit=$?"
   exit=0
   $ wc -l < rules.json | tr -d ' '
-  87
+  89
   $ grep -E '^"(needless-list-length|used-underscore-binding|restricted-dependency|restricted-export-name)" ' rules.json
   "needless-list-length" "perf" "stable" "sometimes" [] true "List.length compared with 0 or 1 to test emptiness"
   "restricted-dependency" "restriction" "stable" "never" ["forbid"] false "reference to a dependency forbidden by workspace policy"

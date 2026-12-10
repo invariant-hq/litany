@@ -102,7 +102,8 @@ errors off), and a given --ignore replaces the file's ignore.
 
 A typo is an error with a position and a suggestion, never a silent
 fallback — unknown key, unknown rule, an audit name (engine hygiene, not
-selection vocabulary), and a malformed rule option all refuse with exit 2.
+selection vocabulary), a malformed rule option, and a form missing an
+option its rule requires all refuse with exit 2.
 
   $ printf '(lint (selct default))\n' > litany
   $ env -u INSIDE_DUNE litany check
@@ -123,6 +124,10 @@ selection vocabulary), and a malformed rule option all refuse with exit 2.
   $ printf '(rule needless-list-length (max 3))\n' > litany
   $ env -u INSIDE_DUNE litany check
   litany: litany:1:28: rule "needless-list-length" takes no options
+  [2]
+  $ printf '(rule long-function)\n' > litany
+  $ env -u INSIDE_DUNE litany check
+  litany: litany:1:7: rule "long-function" needs the option (limit <n>); it has no default
   [2]
 
 Restriction rules are house policies over legitimate code, meant to be
@@ -151,10 +156,12 @@ configured policy the audit runs with no (rule ...) form:
   exit=1
   $ cat warn
   litany: restriction rules are independent house policies, and some contradict each other — adopt each by exact name; the group token enables 15 of 17 restriction rules (group tokens cover stable rules only; nursery members need "nursery" or their exact name)
+  litany: rule "deep-nesting" is selected but not configured; it reports nothing without a (rule deep-nesting ...) form
+  litany: rule "long-function" is selected but not configured; it reports nothing without a (rule long-function ...) form
   litany: rule "restricted-dependency" is selected but not configured; it reports nothing without a (rule restricted-dependency ...) form
   litany: rule "restricted-export-name" is selected but not configured; it reports nothing without a (rule restricted-export-name ...) form
   $ grep -oE "[0-9]+ rules selected" page
-  87 rules selected
+  89 rules selected
 
 A retired rule's name is an unknown name like any other: the config
 refuses with the usual error, and the entry should be deleted.

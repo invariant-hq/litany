@@ -1,0 +1,31 @@
+; The suites of long-function and deep-nesting, which share what an item is
+; (lib/rules/item_size.ml) and the preprocessed fixture. That fixture's load
+; path names the install directories of ppx_windtrap's runtime libraries; the
+; interfaces it imports from them are listed so the sandbox holds them.
+
+(tests
+ (names test_long_function test_deep_nesting)
+ (modules test_long_function test_deep_nesting)
+ (libraries windtrap rules_test_support compiler-libs.common litany litany_rules)
+ (deps
+  (glob_files fixtures/.fix_lf.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_dn.objs/byte/*.cmi)
+  (glob_files fixtures/.fix_size_pp.objs/byte/*.cmi)
+  fixtures/fix_lf.ml
+  fixtures/.fix_lf.objs/byte/fix_lf.cmt
+  fixtures/fix_dn.ml
+  fixtures/.fix_dn.objs/byte/fix_dn.cmt
+  fixtures/fix_size_pp.ml
+  fixtures/fix_size_pp.pp.ml
+  fixtures/.fix_size_pp.objs/byte/fix_size_pp.cmt
+  %{lib:ppx_windtrap.config:expect_test_config.cmi}
+  %{lib:ppx_windtrap.runtime:ppx_windtrap_runtime.cmi}
+  %{lib:ppx_windtrap.runtime:ppx_windtrap_runtime__Ppx_runtime.cmi}
+  %{lib:windtrap:windtrap.cmi}
+  %{lib:windtrap:windtrap__.cmi}
+  %{lib:windtrap:windtrap__Choice.cmi}
+  %{lib:windtrap:windtrap__Gen.cmi}
+  %{lib:windtrap:windtrap__Loc.cmi}
+  %{lib:windtrap:windtrap__Seed.cmi}
+  %{lib:windtrap:windtrap__Test_tree.cmi}
+  %{lib:windtrap:windtrap__Testable.cmi}))

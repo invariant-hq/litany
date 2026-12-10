@@ -165,14 +165,17 @@ with no `(rule …)` form, runs and reports nothing —
 litany: rule "restricted-dependency" is selected but not configured; it reports nothing without a (rule restricted-dependency ...) form
 ```
 
-Each rule's options are documented on its `litany explain` page. Two
+Each rule's options are documented on its `litany explain` page. Four
 rules take options:
 
 - `restricted-dependency (forbid <path> (use "<replacement>")) ...` — the
   configured deny-list; each ban names its replacement, and the remedy
   appears verbatim in the finding;
 - `restricted-export-name (forbid-suffix <s>) (max-underscores <n>)` —
-  the export naming policy.
+  the export naming policy;
+- `long-function (limit <n>)` and `deep-nesting (limit <n>)` — the size
+  limits ([rules.md](rules.md#size-limits)). `limit` is required: a form
+  without it is refused, naming the option.
 
 ## Per-path report selection: `(per-path ...)`
 

@@ -4,6 +4,7 @@
   ---------------------------------------------------------------------------*)
 
 module Dead_code = Dead_code
+module Deep_nesting = Deep_nesting
 module Disable_all_warnings = Disable_all_warnings
 module Eta_reducible_forwarding = Eta_reducible_forwarding
 module Guarded_partial_access = Guarded_partial_access
@@ -11,6 +12,7 @@ module Ignored_result = Ignored_result
 module Invalid_function_comparison = Invalid_function_comparison
 module Invalid_hashtable_key = Invalid_hashtable_key
 module Invalid_nan_comparison = Invalid_nan_comparison
+module Long_function = Long_function
 module Manual_boolean_operator = Manual_boolean_operator
 module Manual_eta_lambda = Manual_eta_lambda
 module Manual_input_all = Manual_input_all
@@ -102,6 +104,7 @@ module Used_underscore_binding = Used_underscore_binding
 let all =
   [
     Dead_code.rule;
+    Deep_nesting.rule;
     Disable_all_warnings.rule;
     Eta_reducible_forwarding.rule;
     Guarded_partial_access.rule;
@@ -109,6 +112,7 @@ let all =
     Invalid_function_comparison.rule;
     Invalid_hashtable_key.rule;
     Invalid_nan_comparison.rule;
+    Long_function.rule;
     Manual_boolean_operator.rule;
     Manual_eta_lambda.rule;
     Manual_input_all.rule;

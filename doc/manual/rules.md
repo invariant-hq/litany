@@ -6,13 +6,14 @@ stability, fix promise, default state, summary:
 ```
 $ litany rules
 dead-code                                   suspicious   nursery  never      off  value declaration no root reaches
+deep-nesting                                style        nursery  never      off  function nesting branches deeper than the configured limit
 disable-all-warnings                        suspicious   stable   never      on   a warning attribute disables every warning
 eta-reducible-forwarding                    style        nursery  never      off  binding that only forwards its arguments
 ignored-result                              restriction  stable   never      off  result or option value is discarded by a wildcard binding
 invalid-function-comparison                 correctness  stable   never      on   structural comparison with a function operand
 invalid-hashtable-key                       suspicious   stable   never      on   polymorphic Hashtbl lookup on a key proved functional
 ...
-87 rules · 28 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 17 restriction (cherry-picked; outside all) · 16 nursery
+89 rules · 28 on by default (stable correctness, suspicious, perf) · 4 pedantic (outside all) · 17 restriction (cherry-picked; outside all) · 18 nursery
 ```
 
 The table derives from the same declarations the engine runs, so it cannot
@@ -89,7 +90,7 @@ The default set is exactly the stable `correctness`, `suspicious`, and
 
 ```
 $ litany check --select all,pedantic,restriction,nursery 2>&1 | tail -1
-87 rules selected · 1 of 1 unit judged · 5 findings (1 fixable — run `litany check --fix`)
+89 rules selected · 1 of 1 unit judged · 5 findings (1 fixable — run `litany check --fix`)
 ```
 
 ## Fix promise
@@ -288,12 +289,75 @@ The evidence for each is in the
 ## Per-rule options
 
 A rule may declare options, set in the config file's `(rule <name> ...)`
-form and documented on its `explain` page. Two rules take options:
+form and documented on its `explain` page. Four rules take options:
 
 - `restricted-dependency (forbid <path> (use "<replacement>")) ...` — the
   configured deny-list; each ban names its replacement, and the remedy
   appears verbatim in the finding;
 - `restricted-export-name (forbid-suffix <s>) (max-underscores <n>)` —
-  the export naming policy.
+  the export naming policy;
+- `long-function (limit <n>)` and `deep-nesting (limit <n>)` — the size
+  limits ([below](#size-limits)); `limit` is required.
 
 See [configuration.md](configuration.md).
+
+## Size limits
+
+Two `style` rules measure each item — a structure-level `let` binding,
+reached through modules, functors, `include` and constraints, each member
+of a `let rec … and …` apart — and report the items over a limit:
+
+```
+(rule long-function (limit <n>))
+(rule deep-nesting (limit <n>))
+```
+
+`long-function` counts the lines of the item that hold code: neither blank
+nor inside a comment, read from the source you edit. An item with no
+parameter, no function literal and no `if`, `match`, `try` or loop is data
+and is not measured. `deep-nesting` counts nested branching: one level for
+each branch of an `if` (an `else if` chain is flat), for each case of a
+`match`, `function` or `try` with two or more cases, and for the body of a
+loop; function literals, `let`, sequences, `&&` and `||` add nothing.
+Neither is a complexity score. `litany explain` gives each rule's full
+definition.
+
+Both are in the nursery, so they run only when `nursery` or their name
+selects them, and are inert until a form sets `limit`. There is no
+default: a form without `limit` is a configuration error. The limit is the
+workspace's to choose, from its own code. One way, after Alves, Ypma and Visser
+("Deriving metric thresholds from benchmark data", ICSM 2010): weigh each
+item by its lines of code, and read the limit off the weighted
+distribution — the value below which 70%, 80% or 90% of the code lies. A
+limit at the 90% point reports the items that hold the last tenth of the
+code, wherever it sits in the item count.
+
+To measure, set the limit to 0 and select the rule; each measured item
+then reports its count (`deep-nesting` reports every item at depth 1 or
+more):
+
+```
+(rule long-function (limit 0))
+(rule deep-nesting (limit 0))
+```
+
+```
+$ litany check --select long-function,deep-nesting
+```
+
+As an example, the measured items of two snapshots of one 1,200-unit
+workspace (295 and 541 units judged; data items excluded):
+
+| | snapshot A | snapshot B |
+|---|---|---|
+| measured items | 2,852 | 11,079 |
+| `long-function`: p50, p90, p99, max | 5, 23, 75, 695 | 5, 25, 87, 695 |
+| items over 70 lines, and the code they hold | 1.23%, 23.7% | 1.53%, 19.5% |
+| `long-function` at 70%, 80%, 90% of the code | 51, 94, 695 | 46, 68, 156 |
+| `deep-nesting`: p50, p90, p99, max | 1, 2, 3, 5 | 1, 2, 4, 7 |
+| `deep-nesting` at 70%, 80%, 90% of the code | 1, 2, 2 | 2, 3, 3 |
+
+Snapshot A's 90% point is five lookup functions of 695 one-line cases
+each: a few long items move the weighted points, so read more than one,
+and let such a table carry an `allow` with its reason rather than set the
+limit.
