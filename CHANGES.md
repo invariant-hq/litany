@@ -259,6 +259,21 @@
   the package's `>= 5.5.0 & < 5.6.0` bound already stated; the sources
   for 5.3 and 5.4 are gone.
 
+### Libraries
+
+- The `litany` package installs three libraries: `litany` (the rule
+  SDK and the driver machinery), `litany.rules` (the built-in catalog,
+  `Litany_rules`) and `litany.cli` (the command line). Only the SDK —
+  `Span`, `Fix`, `Finding`, `Source`, `Unit`, `Pat`, `Rule`, `Ctx` and
+  the compiler modules `Litany` re-exports — carries a compatibility
+  promise.
+- `Litany_cli.main : ?name:string -> Litany.Rule.t list -> unit` runs the
+  whole command line over the catalog it is given, so a binary with rules
+  of its own is `let () = Litany_cli.main (Litany_rules.all @ My_rules.all)`
+  and needs no fork (`doc/manual/adding-rules.md`). A catalog in which two
+  rules claim one name, former names included, is refused before any
+  command runs (exit 2), naming both.
+
 ### New rules (stable)
 
 - `suspicious-write-only-ref` and `manual-input-all` (suspicious, on by
