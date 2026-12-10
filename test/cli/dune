@@ -169,3 +169,10 @@
 (cram
  (applies_to deadcode)
  (deps %{bin:litany}))
+
+; Path arguments: the findings shown, counted, and fixed are the paths'
+; (a real nested dune project).
+
+(cram
+ (applies_to paths)
+ (deps %{bin:litany}))
