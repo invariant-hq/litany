@@ -147,7 +147,7 @@ type t = {
   callback : callback;
   (* The option schema, when the rule declares one ([with_options]);
      consumed by [configure] at driver wiring time. *)
-  options : (Sexp.t list -> (t, Options.error) result) option;
+  options : (string list * (Sexp.t list -> (t, Options.error) result)) option;
 }
 
 let expr ?first m f =
@@ -190,7 +190,8 @@ let project m ~collect ~report =
 
 let callback r = r.callback
 let name r = r.meta.name
-let with_options schema r = { r with options = Some schema }
+let with_options ~keys schema r = { r with options = Some (keys, schema) }
+let options r = match r.options with Some (keys, _) -> keys | None -> []
 
 let configure r payload =
   match (payload, r.options) with
@@ -199,7 +200,7 @@ let configure r payload =
       Error
         (Options.v ~at:first
            (Printf.sprintf "rule %S takes no options" r.meta.name))
-  | _, Some schema -> (
+  | _, Some (_, schema) -> (
       match schema payload with
       | Error _ as e -> e
       | Ok r' ->

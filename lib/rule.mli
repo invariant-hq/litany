@@ -504,8 +504,10 @@ module Options : sig
   (** [pp ppf e] formats {!to_string} with the default [file]. *)
 end
 
-val with_options : (Sexp.t list -> (t, Options.error) result) -> t -> t
-(** [with_options schema r] is [r] declaring [schema] as its option schema.
+val with_options :
+  keys:string list -> (Sexp.t list -> (t, Options.error) result) -> t -> t
+(** [with_options ~keys schema r] is [r] declaring [schema] as its option
+    schema, and [keys] as the option keys it accepts ({!options}).
     [schema payload] consumes one config form's payload — every s-expression
     after the rule name, verbatim and in order — and returns the reconfigured
     rule (typically by re-running [r]'s own constructor with the parsed values,
@@ -513,6 +515,10 @@ val with_options : (Sexp.t list -> (t, Options.error) result) -> t -> t
     first positioned error. A schema must be total over payloads: an unknown
     key, duplicate key, or malformed value is an [Error] with a suggestion where
     one is near, never an exception. *)
+
+val options : t -> string list
+(** [options r] is the option keys [r] accepts — [keys] of {!with_options},
+    [[]] for a rule that takes none. [litany rules --format json] lists them. *)
 
 val configure : t -> Sexp.t list -> (t, Options.error) result
 (** [configure r payload] applies [r]'s option schema to [payload]. An empty

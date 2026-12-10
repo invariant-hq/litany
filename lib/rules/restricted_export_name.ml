@@ -110,14 +110,15 @@ let check restrictions _ctx x =
 (* The option schema: zero or more of the two closed forms, tried in
    configured order. The reconfigured rule re-attaches the schema, so
    configuring twice works. *)
+let keys = [ "forbid-suffix"; "max-underscores" ]
+
 let rec with_restrictions restrictions =
-  Rule.with_options schema (Rule.export meta (check restrictions))
+  Rule.with_options ~keys schema (Rule.export meta (check restrictions))
 
 and schema payload =
   let err at fmt =
     Printf.ksprintf (fun m -> Error (Rule.Options.v ~at m)) fmt
   in
-  let keys = [ "forbid-suffix"; "max-underscores" ] in
   let shape = "(forbid-suffix <suffix>) or (max-underscores <count>)" in
   let parse_form acc form =
     match form.Rule.Sexp.desc with
