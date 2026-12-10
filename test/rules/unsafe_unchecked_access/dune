@@ -1,0 +1,8 @@
+(test
+ (name test_unsafe_unchecked_access)
+ (modules test_unsafe_unchecked_access)
+ (libraries windtrap rules_test_support litany litany_rules)
+ (deps
+  (glob_files fixtures/.fix_uua.objs/byte/*.cmi)
+  fixtures/fix_uua.ml
+  fixtures/.fix_uua.objs/byte/fix_uua.cmt))

@@ -108,6 +108,7 @@ module Unsafe_identity_external = Unsafe_identity_external
 module Unsafe_obj_magic = Unsafe_obj_magic
 module Unsafe_obj_repr = Unsafe_obj_repr
 module Unsafe_partial_stdlib = Unsafe_partial_stdlib
+module Unsafe_unchecked_access = Unsafe_unchecked_access
 module Unsafe_unmarshal = Unsafe_unmarshal
 module Unused_export = Unused_export
 module Used_underscore_binding = Used_underscore_binding

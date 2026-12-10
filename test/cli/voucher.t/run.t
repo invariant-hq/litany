@@ -37,7 +37,7 @@ preprocessed units are judged, the project rules among the selection run,
 and a run with nothing open is clean.
 
   $ env -u INSIDE_DUNE litany check --select all,nursery; echo "exit=$?"
-  68 rules selected · 4 of 4 units judged · 0 findings · 1 facts-only
+  69 rules selected · 4 of 4 units judged · 0 findings · 1 facts-only
   exit=0
 
 A unit file names artifacts and says nothing of the build. Read alone, it
@@ -66,7 +66,7 @@ project rules are withheld.
   Warning 0 [not-judged]: nothing vouches for the build that made these artifacts — preprocessed units and project rules need it, and the run cannot be clean without it [unvouched]
     Hint: let litany check build, or pass --built after a build that succeeded
   
-  68 rules selected · 2 of 4 units judged · not vouched · 0 findings · 2 not judged (unvouched 2) · 2 rules withheld · 1 facts-only
+  69 rules selected · 2 of 4 units judged · not vouched · 0 findings · 2 not judged (unvouched 2) · 2 rules withheld · 1 facts-only
   roster: not vouched (project rules unavailable)
   note _build/default/vlib.ml-gen: generated (path ends in .ml-gen) — facts-only
   withheld: project rules unavailable — the roster is not project-capable: the run is not vouched — nothing says the build succeeded
@@ -84,7 +84,7 @@ preprocessed units judged, the project rules run, exit 0.
   roster: complete
   exit=0
   $ env -u INSIDE_DUNE litany check --units vlib.units --built --select all,nursery --explain-withheld; echo "exit=$?"
-  68 rules selected · 4 of 4 units judged · 0 findings · 1 facts-only
+  69 rules selected · 4 of 4 units judged · 0 findings · 1 facts-only
   note _build/default/vlib.ml-gen: generated (path ends in .ml-gen) — facts-only
   withheld: nothing — dead-code, unused-export ran over the complete universe
   exit=0
