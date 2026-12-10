@@ -556,14 +556,13 @@ let filtered_intra (cmt : Cmt_format.cmt_infos) =
   let pairs =
     List.filter_map
       (fun (kind, def, decl) ->
-        if not (Dep_kind.is_definition_to_declaration kind) then None
-        else
-          match ((def : Shape.Uid.t), (decl : Shape.Uid.t)) with
-          | ( Item { comp_unit = def_unit; from = Unit_info.Impl; _ },
-              Item { from = Unit_info.Intf; _ } )
-            when String.equal def_unit unit_name ->
-              Some (decl, def)
-          | _ -> None)
+        match (kind, (def : Shape.Uid.t), (decl : Shape.Uid.t)) with
+        | ( Shape.Uid.Deps.Definition_to_declaration,
+            Item { comp_unit = def_unit; from = Unit_info.Impl; _ },
+            Item { from = Unit_info.Intf; _ } )
+          when String.equal def_unit unit_name ->
+            Some (decl, def)
+        | _ -> None)
       cmt.cmt_declaration_dependencies
   in
   fun uid ->
@@ -578,8 +577,9 @@ let unfiltered_intra (cmt : Cmt_format.cmt_infos) =
   let pairs =
     List.filter_map
       (fun (kind, def, decl) ->
-        if Dep_kind.is_definition_to_declaration kind then Some (decl, def)
-        else None)
+        match kind with
+        | Shape.Uid.Deps.Definition_to_declaration -> Some (decl, def)
+        | Shape.Uid.Deps.Declaration_to_declaration -> None)
       cmt.cmt_declaration_dependencies
   in
   fun uid ->
