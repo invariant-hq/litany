@@ -112,6 +112,9 @@
 - The result cache records the interfaces each unit read and re-checks them
   before replaying; preprocessed units are cached (keyed on their `.pp.ml`
   too). Existing cache entries are invalidated.
+- Litany now builds only with OCaml 5.5 and reads only 5.5 artifacts, as
+  the package's `>= 5.5.0 & < 5.6.0` bound already stated; the sources
+  for 5.3 and 5.4 are gone.
 
 ### New rules (stable)
 
