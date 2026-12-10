@@ -1,21 +1,19 @@
 # Suppression
 
-Two attributes, both with a mandatory reason, in the payload form
+One attribute, with a mandatory reason, in the payload form
 `"rule-name: reason"`:
 
-- `[@litany.allow "rule: reason"]` — hides matching findings in its scope.
-- `[@litany.expect "rule: reason"]` — hides them *and requires at least
-  one*; it fails, as a finding, when the expected finding disappears. For
-  tests and fixtures.
+- `[@litany.allow "rule: reason"]` — accepts the matching findings in its
+  scope.
 
-Attach either to any expression or item. The floating form scopes to the
+Attach it to any expression or item. The floating form scopes to the
 rest of the file:
 
 ```ocaml
 [@@@litany.allow "suspicious-catch-all-handler: best-effort cleanup, every failure ignored"]
 ```
 
-A suppressed finding still counts, and the summary says so:
+An accepted finding still counts, and the summary says so:
 
 ```ocaml
 let check t =
@@ -25,13 +23,18 @@ let check t =
 
 ```
 $ litany check
-27 rules selected · 1 of 1 unit judged · 0 findings · 1 suppressed
+27 rules selected · 1 of 1 unit judged · 0 findings · 1 accepted
 ```
 
-## The audits
+`--format json` lists each accepted finding, with its reason, in the
+trailer's `accepted` array.
 
-A directive that hides nothing is itself a finding, so suppressions cannot
-rot. An unmatched `allow` yields `unused-allow`, with a safe deletion fix:
+## The audit
+
+An `allow` that accepts nothing is itself a finding, `unused-allow`, so
+acceptances cannot rot. Its deletion is offered as an *unsafe* fix: a rule
+that regresses and stops reporting must not have its acceptances erased by
+`--fix` alone. `litany check --fix --unsafe` deletes it.
 
 ```
 $ litany check
@@ -39,31 +42,34 @@ File "lib/inventory.ml", line 7, characters 2-70:
 7 |   [@litany.allow "needless-list-length: benchmarking the walk itself"]
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 0 [unused-allow]: allow "needless-list-length" matched no finding
-  fix (safe): delete the unused allow
+  fix (unsafe): delete the unused allow
 ```
 
-An unmatched `expect` yields `unfulfilled-expect`. It wants the finding
-back, not the attribute gone, so it ships no fix:
+The audit is gated on the named rule having *judged* that unit —
+selected, run, not failed, and the unit judged — because the absence of a
+finding is only evidence when the rule looked. A directive naming a known
+rule that did not run this invocation, or sitting in a unit that was not
+judged, is inert, not audited. Syntactic facts are audited
+unconditionally: an unknown rule name (with a did-you-mean hint), an
+engine-owned audit name, a text rule (attributes never cover those; see
+below), a malformed payload (a missing `:` or an empty reason — the reason
+is not optional), and the retired `[@@litany.root]`, in an implementation
+or an interface.
 
+The auditor answers to no directive: nothing suppresses `unused-allow`,
+and no rule may take its name.
+
+## Dead code
+
+On a declaration, an `allow` for `dead-code` makes the declaration a root
+of the dead-code collector: it and everything it uses stay alive (an
+output filter could not keep the callees alive). Write it where the
+export is declared — the interface, when the unit has one:
+
+```ocaml
+val migrate : (string * int) list -> (string * int) list
+[@@litany.allow "dead-code: run by the ops console"]
 ```
-$ litany check
-File "lib/inventory.ml", line 7, characters 2-71:
-7 |   [@litany.expect "needless-list-length: the fixture must keep firing"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 0 [unfulfilled-expect]: expect "needless-list-length" matched no finding
-```
-
-Both audits are gated on the named rule actually having *run* on that
-unit — selected, joined, not failed — because the absence of a finding is
-only evidence when the rule looked. A directive naming a known rule that
-did not run this invocation is inert, not audited. Syntactic facts are
-audited unconditionally: an unknown rule name (with a did-you-mean hint),
-an engine-owned audit name, a text rule (attributes never cover those; see
-below), and a malformed payload (for example a missing `:` — the reason is
-not optional).
-
-The auditors answer to no directive: nothing suppresses `unused-allow` or
-`unfulfilled-expect`, and no rule may take their names.
 
 ## Semantics
 
@@ -87,19 +93,27 @@ The auditors answer to no directive: nothing suppresses `unused-allow` or
   suppression is unavailable; typed rules still run and the summary notes
   the degradation.
 
+## Retired and deprecated attributes
+
+- `[@litany.expect "rule: reason"]` is deprecated: it reads exactly as
+  `allow` — same matching, same audit (`unused-allow`, with the same
+  unsafe deletion). Rename it to `allow`.
+- `[@@litany.root "reason"]` is retired: it is an `unused-allow` finding at
+  the attribute, naming its replacement, `[@@litany.allow "dead-code:
+  reason"]`.
+
 ## Interaction with `--fix`
 
-Findings hidden by `allow` or required by `expect` are excluded from fix
-application everywhere — `--fix` at the shell and inside the build alike.
-If you do not want a safe fix, you do not want the finding: write the
-`allow` and the edit disappears with it. The one exception is litany's own rule test
-suites, where an `expect`ed finding's fix produces the `.fixed` golden.
+Findings hidden by `allow` are excluded from fix application everywhere —
+`--fix` at the shell and inside the build alike. If you do not want a
+safe fix, you do not want the finding: write the `allow` and the edit
+disappears with it. The one exception is litany's own rule test suites,
+where an accepted finding's fix produces the `.fixed` golden.
 
 ## Suppression vs. selection
 
 | Instrument | Granularity | Audited | Rule still runs |
 | --- | --- | --- | --- |
 | `--ignore` / config `ignore` | rule, whole run | no | no |
-| config `per-path` | rules × paths | no | yes (reports dropped) |
+| config `per-path` (reason mandatory) | rules × paths | no | yes (reports dropped) |
 | `[@litany.allow]` | one construct | yes (`unused-allow`) | yes |
-| `[@litany.expect]` | one construct, finding required | yes (`unfulfilled-expect`) | yes |

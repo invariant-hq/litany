@@ -42,8 +42,9 @@ the run says to re-run; it never loops silently.
 
 Conflicting fixes on overlapping spans are resolved deterministically,
 first by span, then by rule name; the loser is deferred to the next pass.
-Findings hidden by `[@litany.allow]` or required by `[@litany.expect]` are
-never fixed ([suppression.md](suppression.md)).
+Findings hidden by `[@litany.allow]` are never fixed
+([suppression.md](suppression.md)); the deletion of an unused `allow` is
+an unsafe fix.
 
 ### `--unsafe`
 

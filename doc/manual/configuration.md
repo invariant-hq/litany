@@ -76,8 +76,8 @@ independently: a given `--select` replaces the file's `select` and
 absent flag leaves the file's list in force. The file still validates
 first — a flag does not turn config errors off.
 
-The audit rules `unused-allow` and `unfulfilled-expect` are engine-owned
-hygiene, not selection vocabulary:
+The audit rule `unused-allow` is engine-owned hygiene, not selection
+vocabulary:
 
 ```
 litany: litany:1:15: "unused-allow" is engine-owned hygiene, not a selectable rule
@@ -180,8 +180,14 @@ rules take options:
 `per-path` drops reports by path. It selects *reports*, never analysis:
 matching units still build, join, and run every selected rule — only their
 findings are not reported. Unit counts do not move, and nothing is counted
-dropped. It is not audited and needs no per-site reason; `(reason ...)`
-documents intent.
+dropped. It is not audited and needs no per-site reason, but the form
+states one: `(reason ...)` is mandatory, since an `(ignore all)` over
+every path would otherwise read exactly as a clean run. Without it the
+file does not parse:
+
+```
+litany: litany:1:2: (per-path ...) requires (reason ...)
+```
 
 - `(paths <glob>...)` — at least one glob (grammar below).
 - `(ignore <token>...)` — the selection vocabulary, plus one widening:

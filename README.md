@@ -229,14 +229,13 @@ let check t =
 
 ```
 $ litany check
-28 rules selected · 1 of 1 unit judged · 0 findings · 1 suppressed
+28 rules selected · 1 of 1 unit judged · 0 findings · 1 accepted
 ```
 
 An `allow` that no longer hides anything is itself a finding
-(`unused-allow`, with a safe deletion fix), so suppressions cannot rot.
-`[@litany.expect "rule: reason"]` also requires at least one matching
-finding — for tests and fixtures. See
-[doc/manual/suppression.md](doc/manual/suppression.md).
+(`unused-allow`, with an unsafe deletion fix), so acceptances cannot rot.
+On a declaration, an `allow` for `dead-code` keeps it and what it uses
+alive. See [doc/manual/suppression.md](doc/manual/suppression.md).
 
 ## Build integration
 

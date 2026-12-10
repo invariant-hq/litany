@@ -336,16 +336,19 @@ checked per finding.
 
 ## Suppression
 
-Two attribute forms, reasons mandatory: `[@litany.allow "rule: reason"]`
-and `[@litany.expect "rule: reason"]`; the floating `[@@@...]` form scopes
-to the rest of the file. Matching is byte-span containment against the
-pre-PPX parse; the innermost directive wins; config is the outer ring.
-Hygiene is engine-owned: `unused-allow` (with a safe deletion fix) and
-`unfulfilled-expect`, both gated on the named rule having run on that unit.
-Syntactic defects (unknown name, audit name, text rule, malformed payload)
-audit unconditionally. Config `per-path.ignore` is selection of reports,
+One attribute, reason mandatory: `[@litany.allow "rule: reason"]`
+(`[@litany.expect …]`, deprecated, reads exactly as it); the floating
+`[@@@...]` form scopes to the rest of the file. Matching is byte-span
+containment against the pre-PPX parse; the innermost directive wins;
+config is the outer ring. Hygiene is engine-owned: `unused-allow`, with an
+unsafe deletion fix, gated on the named rule having judged that unit.
+Syntactic defects (unknown name, audit name, text rule, malformed payload,
+the retired `[@@litany.root]`, in the interface too) audit
+unconditionally. On a declaration, an allow for `dead-code` is a root of
+the dead-code collector. Config `per-path.ignore` is selection of reports,
 never of analysis: units still join and still run `collect`; it is not
-audited. Text rules are suppressed only that way.
+audited, and its `(reason ...)` is mandatory. Text rules are suppressed
+only that way.
 
 ## Fixes
 
@@ -579,7 +582,7 @@ the namespace:
 | `pat` | `('m,'k,'r) Pat.t` | CPS typed-pattern combinators; `ident` by resolved UID is the one semantic primitive. |
 | `ctx` | `Ctx.t`, `Node.t` | Where a dispatched node sits: the unit, its enclosing nodes, its structure-level binding. |
 | `rule` | `Rule.t`, `meta` | One declaration per rule; kind-fixing constructors; `Group`/`Stability`/`Severity` policy; selection. |
-| `suppress` | `Directive.t` | Compiled `[@litany.allow]`/`[@litany.expect]` policy for one unit: harvest, scope, match, audit inputs. |
+| `suppress` | `Directive.t` | Compiled `[@litany.allow]` policy for one unit: harvest, scope, match, audit inputs. |
 | `rules` | (catalog) | The built-in catalog: one module per rule plus `Litany_rules.all`. |
 | `engine` | `Report.t` | The pure core: one traversal per substrate, kind-indexed dispatch, emit contract, total order, exit codes. |
 | `render` | (formatters) | Three derived views of one report: `text` (the page humans and dune both read), `json`, `github`. |
@@ -686,7 +689,7 @@ fallback, sweep on run end), as are process workers (`-j`/`--jobs`), with
 pages byte-identical across worker counts and cache states. Project
 analysis is live: both project rules (`unused-export`, `dead-code`) are
 registered and run under ordinary selection, the withhold gate and
-`--explain-withheld` are wired, `[@litany.root]` and the config's
+`--explain-withheld` are wired, dead-code allows (as roots) and the config's
 `closed-world` key are consumed, and facts-only units keep the fact
 universe complete. A store of foreign artifacts is not escalated: each
 foreign magic is one not-judged cause naming both versions, exit 1,

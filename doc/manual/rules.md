@@ -172,11 +172,12 @@ A root is never a candidate. The roots are:
   default; see
   [configuration.md](configuration.md);
 - the top level of executables and tests;
-- declarations annotated with a reason:
+- declarations carrying an `allow` for `dead-code`, with its reason (what
+  they use stays alive too; see [suppression.md](suppression.md#dead-code)):
 
 ```ocaml
 val migrate : (string * int) list -> (string * int) list
-[@@litany.root "run by the ops console"]
+[@@litany.allow "dead-code: run by the ops console"]
 ```
 
 ### The withhold gate
