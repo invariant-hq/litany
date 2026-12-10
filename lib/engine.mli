@@ -338,6 +338,14 @@ module Report : sig
       exactly those findings, no outcome or disposition touched: the
       revalidation loop covers the [.mli] with the same call. A [path] with
       neither unit nor findings is a no-op. *)
+
+  val restrict : (string -> bool) -> t -> t
+  (** [restrict within rep] is [rep] showing only the findings, accepted
+      findings included, whose file satisfies [within] — the paths given to
+      [litany check PATH…]. Every count, the exit code, and {!demote} follow.
+      What was judged is untouched, and what was not judged is never
+      restricted: {!not_judged}, {!failures}, {!project_rules},
+      {!withheld_rules}, the voucher and the build stay the whole run's. *)
 end
 
 (** One summary, one derivation. *)

@@ -78,6 +78,9 @@ module Report = struct
     scope : string option;  (** [Roster.scope] at the run. *)
     selected : string -> bool;
         (** Whether a rule name is one of the run's selected rules. *)
+    within : string -> bool;
+        (** Whether a finding's file is one the caller asked to see
+            ([restrict]); everything unless restricted. *)
     view : view Lazy.t;
   }
 
@@ -156,10 +159,11 @@ module Report = struct
 
   (* {2 The derived views} *)
 
-  let make_view ~rows ~capable ~project_findings ~keep ~selected =
+  let make_view ~rows ~capable ~project_findings ~keep ~selected ~within =
     lazy
       (let keep_finding name f =
-         keep ~path:(Finding.loc f).Location.loc_start.pos_fname ~rule:name
+         let path = (Finding.loc f).Location.loc_start.pos_fname in
+         within path && keep ~path ~rule:name
        in
        let unit_rows =
          (* [keep] selects by the file a finding is in: the unit's own path
@@ -199,7 +203,13 @@ module Report = struct
            (List.stable_sort compare_suppressed
               (List.concat_map
                  (fun (_, row) ->
-                   match row with Skip _ -> [] | Unit c -> c.suppressed)
+                   match row with
+                   | Skip _ -> []
+                   | Unit c ->
+                       List.filter
+                         (fun (_, _, f) ->
+                           within (Finding.loc f).Location.loc_start.pos_fname)
+                         c.suppressed)
                  rows))
        in
        { v_findings; v_suppressed })
@@ -286,15 +296,19 @@ module Report = struct
     in
     if clean then 0 else 1
 
-  let remake rep ~rows ~project_findings =
+  let remake rep ~rows ~project_findings ~within =
     {
       rep with
       rows;
       project_findings;
+      within;
       view =
         make_view ~rows ~capable:rep.capable ~project_findings ~keep:rep.keep
-          ~selected:rep.selected;
+          ~selected:rep.selected ~within;
     }
+
+  let restrict within rep =
+    remake rep ~rows:rep.rows ~project_findings:rep.project_findings ~within
 
   (* End-of-run revalidation, pointwise on the ledger: demoting an admitted unit removes its whole contribution —
      findings, suppressed findings, notes, degradations — and, because every
@@ -313,6 +327,7 @@ module Report = struct
           rep.rows
       in
       remake rep ~rows ~project_findings:rep.project_findings
+        ~within:rep.within
     else
       (* A path that is no unit's own but anchors findings — an interface
          source of the text lane: exactly those findings go, project
@@ -342,6 +357,7 @@ module Report = struct
       remake rep ~rows
         ~project_findings:
           (List.filter (fun (_, f) -> elsewhere f) rep.project_findings)
+        ~within:rep.within
 end
 
 (* One summary, derived once: the text page prints it and the json trailer
@@ -1874,5 +1890,8 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
     vouched = Roster.vouched roster;
     scope = Roster.scope roster;
     selected;
-    view = Report.make_view ~rows ~capable ~project_findings ~keep ~selected;
+    within = (fun _ -> true);
+    view =
+      Report.make_view ~rows ~capable ~project_findings ~keep ~selected
+        ~within:(fun _ -> true);
   }

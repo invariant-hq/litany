@@ -237,8 +237,37 @@ let roster_of_flags ~progress ~in_action_ctx ~root ~units ~built =
           | Error e ->
               Error (Cli_common.refuse "%a" Litany.Adapter.Dune.pp_error e)))
 
+(* The paths a check shows findings in, read from the directory the run
+   reads (the workspace root once entered): each must name a file or
+   directory there, so a typo cannot read as a clean run. Spelled as the
+   findings spell their files — no [.] segments, no trailing slash; [""]
+   is the whole tree. *)
+let paths_of_args args =
+  let rec go acc = function
+    | [] -> Ok (List.rev acc)
+    | arg :: rest ->
+        let segs =
+          List.filter
+            (fun s -> s <> "" && s <> ".")
+            (String.split_on_char '/' arg)
+        in
+        if
+          (not (Filename.is_relative arg))
+          || List.mem ".." segs
+          || not (Sys.file_exists arg)
+        then
+          Error
+            (Cli_common.refuse
+               "%s names no file or directory under the workspace root \
+                (give paths relative to it)"
+               arg)
+        else go (String.concat "/" segs :: acc) rest
+  in
+  go [] args
+
 let check root units built list_units select ignore fix unsafe format_flag
-    jobs_flag cache_dir no_cache cache_stats explain_withheld no_progress =
+    jobs_flag cache_dir no_cache cache_stats explain_withheld no_progress paths
+    =
   if match jobs_flag with Some n -> n < 1 | None -> false then
     Cli_common.refuse "--jobs must be at least 1"
   else
@@ -365,10 +394,10 @@ let check root units built list_units select ignore fix unsafe format_flag
                        (if fix then "--fix"
                         else if list_units then "--list-units"
                         else "--explain-withheld"))
-              | f -> Ok f
+              | f -> Result.map (fun paths -> (f, paths)) (paths_of_args paths)
             with
             | Error code -> code
-            | Ok format -> (
+            | Ok (format, paths) -> (
                 match Cli_config.load ~root with
                 | Error code -> code
                 | Ok cfg -> (
@@ -494,7 +523,7 @@ let check root units built list_units select ignore fix unsafe format_flag
                                   let code =
                                     Litany.Driver.run_check ~progress ~rebuild
                                       ~format ~jobs:jobs_flag ~cache roster
-                                      ~build_failed ~rules ~catalog ~keep
+                                      ~build_failed ~rules ~catalog ~keep ~paths
                                       ~fix:
                                         (if fix then
                                            Some
@@ -728,6 +757,16 @@ let no_progress_arg =
   in
   Arg.(value & flag & info [ "no-progress" ] ~doc)
 
+let paths_arg =
+  let doc =
+    "Show only the findings in $(docv): a file or a directory, relative to the \
+     workspace root. The page, the summary's counts, the exit code, and \
+     $(b,--fix) cover the findings in these paths alone; every unit is still \
+     judged, and what was not judged is reported wherever it is. An agent \
+     checks what it touched this way in a workspace with old findings."
+  in
+  Arg.(value & pos_all string [] & info [] ~docv:"PATH" ~doc)
+
 let cmd =
   let info =
     Cmd.info "check" ~doc:"Run the rules over every admitted unit." ~man
@@ -738,4 +777,4 @@ let cmd =
       const check $ Cli_common.root $ units_arg $ built_arg $ list_units
       $ select_arg $ ignore_arg $ fix_arg $ unsafe_arg $ format_arg $ jobs_arg
       $ cache_dir_arg $ no_cache_arg $ cache_stats_arg $ explain_withheld_arg
-      $ no_progress_arg)
+      $ no_progress_arg $ paths_arg)

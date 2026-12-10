@@ -297,20 +297,26 @@ val run_check :
   rules:Rule.t list ->
   catalog:Rule.t list ->
   keep:(path:string -> rule:string -> bool) option ->
+  paths:string list ->
   fix:fix option ->
   explain_withheld:bool ->
   int
 (** [run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_failed
-     ~rules ~catalog ~keep ~fix ~explain_withheld] is the run, and its exit code
-    under {!exit_of}. The run-spanning invariant: each pass is a complete run
-    over a current roster, and a re-run continues converging — nothing carries
-    between invocations but the tree itself.
+     ~rules ~catalog ~keep ~paths ~fix ~explain_withheld] is the run, and its
+    exit code under {!exit_of}. The run-spanning invariant: each pass is a
+    complete run over a current roster, and a re-run continues converging —
+    nothing carries between invocations but the tree itself.
 
     [build_failed] says the build that produced [roster] failed
     ({!Adapter.Dune.Failed}): the run judges every unit that passes admission,
     marks its report ({!Engine.Report.with_build_failure}) so the page says the
     build failed and the exit is {!exit_unclean} at best, and does not rebuild —
     a [--fix] run then applies one pass, like a lane without a build.
+
+    [paths], when not empty, restricts the findings printed, counted, and fixed
+    to those whose file is one of [paths] or under one of them
+    ({!Engine.Report.restrict}); [""] is the whole tree. Every unit is judged as
+    without them, and what was not judged is never restricted.
 
     [progress] is the run's meter ({!Litany.Progress}): the driver counts each
     pass over the roster into it — a [--fix] pass is labelled by its number, a

@@ -18,7 +18,10 @@
     lists), its per-path blocks become the engine's report filter, and its rule
     blocks configure rules' declared option schemas — every config mistake is a
     positioned refusal, exit 2. [--list-units] prints the admission listing
-    instead of running rules.
+    instead of running rules. [PATH…] arguments, relative to the root, restrict
+    the findings printed, counted, and fixed to those paths; every unit is
+    still judged, what was not judged is reported wherever it is, and a path
+    that names nothing is a refusal.
 
     [--fix] applies the findings' safe fixes ([--unsafe] adds the unsafe ones;
     suppressed and expected findings are never fixed; a fix whose result does

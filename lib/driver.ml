@@ -1334,8 +1334,17 @@ let explain_withheld_page report ~roster =
    note always names the field. *)
 type fix = { unsafe : bool; corrections : string option }
 
+(* A finding's file is within the paths when it is one of them or under
+   one of them; [""] is the whole tree. *)
+let within paths file =
+  List.exists
+    (fun p ->
+      String.equal p "" || String.equal file p
+      || String.starts_with ~prefix:(p ^ "/") file)
+    paths
+
 let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_failed
-    ~rules ~catalog ~keep ~fix ~explain_withheld =
+    ~rules ~catalog ~keep ~paths ~fix ~explain_withheld =
   let jobs =
     match (fix, jobs) with
     | Some _, given ->
@@ -1415,6 +1424,12 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_failed
       run_engine ~progress
         ~label:(if n = 1 then "" else Printf.sprintf "pass %d" n)
         ~jobs ~cache roster ~rules ~catalog ~keep
+    in
+    (* Every unit is judged as without paths; only the findings shown,
+       counted, and fixed are the paths'. *)
+    let report =
+      if paths = [] then report
+      else Engine.Report.restrict (within paths) report
     in
     match fix with
     | None -> finish report snapshots ~written:[] totals
