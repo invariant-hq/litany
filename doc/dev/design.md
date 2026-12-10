@@ -291,8 +291,8 @@ off *and outside `all`* — legitimate code restricted by house policy,
 cherry-picked by exact name (a bare whole-group `restriction` in
 select/extend warns; the full-catalog audit spells
 `all,pedantic,restriction,nursery`). The groups' definitions live in
-`lib/rule.mli`. Severity is the group's, applied at render
-time. Stability is orthogonal: `Nursery` rules are off regardless of group
+`lib/rule.mli`. There is no severity: every finding prints as
+`Warning 0 [<rule>]:`. Stability is orthogonal: `Nursery` rules are off regardless of group
 and graduate on corpus evidence without changing name or group — a
 `Restriction` rule graduates on precision, desirability being the adopting
 workspace's call.
@@ -471,8 +471,8 @@ line and the roster lines, which dune's parser folds into the last
 finding's message — golden-tested against the vendored parser; humans
 and dune read the same bytes, so there is no separate compiler format),
 `json` (JSON Lines plus a summary trailer; non-UTF-8 path bytes get a
-reversible hex twin), `github` (annotations, auto-selected under
-`GITHUB_ACTIONS`).
+reversible hex twin), `github` (annotations). The format is `text` unless
+`--format` says otherwise; no environment variable selects one.
 
 ### Failures and refusals
 
@@ -595,7 +595,7 @@ the namespace:
 | `unit` | `Unit.t`, `Witness.t`, `Skip.t` | The admitted join of source and artifact; the loader; the skip taxonomy; demand-gated substrates. |
 | `pat` | `('m,'k,'r) Pat.t` | CPS typed-pattern combinators; `ident` by resolved UID is the one semantic primitive. |
 | `ctx` | `Ctx.t`, `Node.t` | Where a dispatched node sits: the unit, its enclosing nodes, its structure-level binding. |
-| `rule` | `Rule.t`, `meta` | One declaration per rule; kind-fixing constructors; `Group`/`Stability`/`Severity` policy; selection. |
+| `rule` | `Rule.t`, `meta` | One declaration per rule; kind-fixing constructors; `Group`/`Stability` policy; declared option keys; selection. |
 | `suppress` | `Directive.t` | Compiled `[@litany.allow]` policy for one unit: harvest, scope, match, audit inputs. |
 | `rules` | (catalog) | The built-in catalog: one module per rule plus `Litany_rules.all`. |
 | `engine` | `Report.t` | The pure core: one traversal per substrate, kind-indexed dispatch, emit contract, total order, exit codes. |

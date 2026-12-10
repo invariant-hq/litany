@@ -95,8 +95,9 @@ and roster lines included; its parser attaches whatever follows the last
 block to that finding's message, so the last diagnostic an editor shows
 carries the summary with it. A run that is not clean — findings, or
 anything not judged — exits 1 and the rule fails: that is the design — the
-alias is a gate. An explicit `--format json` or
-`--format github` still wins.
+alias is a gate. The page is `text` unless the action passes `--format`:
+no environment variable selects another, so a CI machine that sets
+`GITHUB_ACTIONS` still gets the page dune parses.
 
 The workspace `litany` config file is read as usual, from the workspace
 root the context mirrors, so the rule means what your checkout's config
@@ -399,13 +400,42 @@ Warning 0 [not-judged]: unreadable artifact — worker lost (killed by SIGKILL) 
 build-spanning convergence are serial by design — and says so when given
 a larger `-j`.
 
+## In an agent's loop
+
+A coding agent's harness runs litany after each edit. The hook is one
+line:
+
+```sh
+litany check >&2 || exit 2
+```
+
+The page goes to standard error, where the harness shows it to the
+agent, and any exit but 0 blocks it: 1 is a finding or something not
+judged, 2 is litany unable to run. A workspace that already has findings
+would make every edit block on findings the agent did not cause, so give
+the paths the agent touched, relative to the workspace root:
+
+```
+$ litany check lib/inventory.ml lib/store.ml
+```
+
+The findings printed and counted — the page, the summary, the exit code,
+the `json` trailer — are those whose file is one of the paths or under
+one of them (a path may be a directory), and `--fix` applies only the
+fixes in them. Every unit is still judged as without paths, so the result
+cache is shared between the two invocations. What was not judged is never
+restricted: a unit not judged anywhere — a file elsewhere that does not
+compile, a stale artifact — is reported and still makes the run exit 1. A
+path that names no file or directory is refused (exit 2), so a typo never
+reads as clean. `litany explain` says what any bracketed name on the page
+means and what to do.
+
 ## CI
 
 `litany check` exits 1 when the run is not clean — an open finding, or
-anything not judged — so it works directly as a CI gate. On
-GitHub Actions the `github` format is auto-selected (when `GITHUB_ACTIONS`
-is set and no `--format` is given), so findings land as workflow
-annotations:
+anything not judged — so it works directly as a CI gate. On GitHub
+Actions, `--format github` turns findings into workflow annotations (the
+format is never chosen from the environment):
 
 ```
 ::warning file=lib/inventory.ml,line=5,col=18,endColumn=41,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): t.stock = []
@@ -423,16 +453,18 @@ changes consume the `json` format, which carries each finding's fix.
 | --- | --- | --- |
 | `text` (default) | stdout | the report page: per finding a compiler-shaped block — `File "…", line L, characters A-B:`, the quoted line with carets, `Warning 0 [rule]: message`, the fix line — then one summary line; the exact grammar dune's diagnostic parser accepts, so it is also the in-build format |
 | `json` | stdout | JSON Lines: one finding object per line, then one summary trailer object |
-| `github` | stdout | workflow annotations; auto-selected under `GITHUB_ACTIONS` |
+| `github` | stdout | workflow annotations |
 
 ```
 $ litany check --format json
 {"rule":"needless-list-length","severity":"warning","file":"lib/inventory.ml","line":5,"col":17,"end_line":5,"end_col":40,"message":"comparison through List.length is a needless emptiness test","fix":{"title":"compare with []","replacement":"t.stock = []","applicability":"safe","edits":[{"start":78,"stop":101,"text":"t.stock = []"}]}}
-{"summary":{"schema":1,"rules_selected":27,"findings":1,"fixable":1,"units":1,"linted":1,"facts_only":0,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"skipped":[],"failures":[],"degraded":[],"notes":[],"accepted":[],"dropped":0,"roster":[],"withheld":[],"exit":1}}
+{"summary":{"schema":1,"rules_selected":27,"findings":1,"fixable":1,"fixable_unsafe":0,"units":1,"linted":1,"facts_only":0,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"vouched":true,"skipped":[],"failures":[],"degraded":[],"notes":[],"accepted":[],"dropped":0,"roster":[],"withheld":[],"exit":1}}
 ```
 
-The trailer's `withheld` array names each selected rule that could not run
-in this lane, with the reason (today: kind-gated rules, when no unit of
+The trailer's `fixable` counts the findings whose fix `--fix` applies,
+and `fixable_unsafe` those whose fix only `--fix --unsafe` applies. Every
+finding's `severity` is `warning`. The trailer's `withheld` array names
+each selected rule that could not run in this lane, with the reason (today: kind-gated rules, when no unit of
 the lane carries a stanza kind, declared or named by a dune object
 directory) — the `roster:`
 withheld rows of the text page. A rule listed there reported nothing because it did not run.
@@ -441,10 +473,6 @@ Positions: `text` and `json` use the compiler's own convention (0-based,
 end-exclusive byte columns); `github` uses 1-based columns. `json` edits
 are byte offsets into the source. Paths whose bytes are not valid UTF-8
 get a reversible `path_bytes` hex twin beside the lossy `file`.
-
-The `GITHUB_ACTIONS` auto-selection is a default, not a mandate: `--fix`,
-`--list-units`, and `--explain-withheld` keep the text surface under it,
-and an explicit `--format` always wins.
 
 The two machine formats render the report page only: they refuse `--fix`
 and `--list-units`, and anything else the run prints (a failed build's
@@ -484,7 +512,8 @@ let () =
           Litany.Driver.run_check ~progress ~rebuild:(Some rebuild)
             ~format:Litany.Driver.Text ~jobs:None ~cache roster
             ~build_failed:(build = Litany.Adapter.Dune.Failed)
-            ~rules ~catalog:rules ~keep:None ~fix:None ~explain_withheld:false
+            ~rules ~catalog:rules ~keep:None ~paths:[] ~fix:None
+            ~explain_withheld:false
         in
         Option.iter
           (fun c -> Litany.Driver.Result_cache.finish c ~stats:false)

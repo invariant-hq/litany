@@ -135,9 +135,8 @@ assertion-shaped with a `per-path` ring:
  (reason "partiality is assertion-shaped in tests"))
 ```
 
-Restriction findings render as warnings like every non-correctness
-group's; there is no severity-escalation surface yet
-([rules.md](rules.md)).
+Restriction findings print in the one form every finding prints in,
+`Warning 0 [RULE]:` ([rules.md](rules.md)).
 
 ## Per-rule options: `(rule <name> ...)`
 

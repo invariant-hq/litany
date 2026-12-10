@@ -73,7 +73,7 @@ Warning 0 [needless-list-length]: comparison through List.length is a needless e
 File "lib/inventory.ml", line 7, characters 48-69:
 7 | let mem t name count = List.exists (fun item -> item == (name, count)) t.stock
                                                     ^^^^^^^^^^^^^^^^^^^^^
-Error: physical comparison with a value built in place is always false; compare with = [suspicious-physical-equality]
+Warning 0 [suspicious-physical-equality]: physical comparison with a value built in place is always false; compare with =
 
 28 rules selected · 1 of 1 unit judged · 2 findings (1 fixable — run `litany check --fix`)
 ```
@@ -113,7 +113,7 @@ pass 2 (rebuild + re-lint): findings remain
 File "lib/inventory.ml", line 7, characters 48-69:
 7 | let mem t name count = List.exists (fun item -> item == (name, count)) t.stock
                                                     ^^^^^^^^^^^^^^^^^^^^^
-Error: physical comparison with a value built in place is always false; compare with = [suspicious-physical-equality]
+Warning 0 [suspicious-physical-equality]: physical comparison with a value built in place is always false; compare with =
 
 28 rules selected · 1 of 1 unit judged · 1 finding · 1 fix applied
 ```
@@ -127,6 +127,33 @@ golden must compile. Fixes that may change behavior apply only under
 guarded: the source digest is re-checked at the instant of write, writes
 are atomic, and the result must reparse. See
 [doc/manual/fixing.md](doc/manual/fixing.md).
+
+The fixable count is what `--fix` applies; unsafe fixes are counted
+apart in the same parenthesis, as how many more `--fix --unsafe` would
+apply.
+
+## In an agent's loop
+
+A coding agent's harness runs litany after each edit with one line:
+
+```sh
+litany check >&2 || exit 2
+```
+
+The page goes to the agent, and any exit but 0 blocks it: 1 is a finding
+or something not judged, 2 is litany unable to run. In a workspace that
+already has findings, give the paths the agent touched:
+
+```
+$ litany check lib/inventory.ml lib/store.ml
+```
+
+The page, the summary's counts, the exit code, and `--fix` then cover
+the findings in those files alone (a path may be a directory, relative to
+the workspace root). Every unit is still judged, and what was not judged
+is reported wherever it is: a unit that does not compile anywhere still
+makes the run exit 1. A path that names nothing is refused, so a typo
+never reads as clean.
 
 ## The rule catalog
 
@@ -146,17 +173,20 @@ suspicious-physical-equality                correctness  stable   never      on 
 ```
 
 The table derives from the same declarations the engine runs, so it
-cannot drift from behavior. The group is the semantic category of what a
-rule detects, and policy follows from it:
+cannot drift from behavior; `litany rules --format json` prints the same
+catalog as JSON Lines, with the option keys each rule accepts. The group
+is the semantic category of what a rule detects, and the default set
+follows from it. Every finding prints in one form, `Warning 0 [RULE]:`,
+whatever its group:
 
-| Group | Detects | Severity | Default |
-| --- | --- | --- | --- |
-| `correctness` | code that is wrong as written | error | on |
-| `suspicious` | code that is probably not what you meant | warning | on |
-| `perf` | needless work | warning | on |
-| `style` | a simpler exact spelling, with a fix | warning | off |
-| `pedantic` | true, but rarely acted on, or an opinion | warning | off — and outside `all` |
-| `restriction` | legitimate code, restricted by house policy | warning | off — and outside `all` |
+| Group | Detects | Default |
+| --- | --- | --- |
+| `correctness` | code that is wrong as written | on |
+| `suspicious` | code that is probably not what you meant | on |
+| `perf` | needless work | on |
+| `style` | a simpler exact spelling, with a fix | off |
+| `pedantic` | true, but rarely acted on, or an opinion | off — and outside `all` |
+| `restriction` | legitimate code, restricted by house policy | off — and outside `all` |
 
 New rules start in the `nursery` tier and graduate to `stable` on
 reviewed corpus evidence; a nursery rule is off under every selection
@@ -175,7 +205,7 @@ contract, and each named negative has a fixture in the rule's tests:
 ```
 $ litany explain needless-list-length
 needless-list-length — List.length compared with 0 or 1 to test emptiness
-perf · warning · stable · since 1.0 · fix: sometimes · on by default
+perf · stable · since 1.0 · fix: sometimes · on by default
 
 Comparing `List.length` with a constant zero or one to ask "is this
 list empty?" walks the whole list to answer a constant-time question.
@@ -184,6 +214,11 @@ list empty?" walks the whole list to answer a constant-time question.
     (* good *) if xs = [] then …
 ...
 ```
+
+`litany explain` answers for every other name the page prints in
+brackets too — `not-judged` and each of its causes (`stale`,
+`build-failed`, `unvouched`, …), `withheld`, `unused-allow` — with what
+it means and what to do.
 
 Two cross-module project rules, `unused-export` and `dead-code`, run
 over the whole workspace at once and withhold rather than guess when any
@@ -273,9 +308,11 @@ warm or cold, at any worker count. `--no-cache` runs uncached;
 | --- | --- | --- |
 | `text` (default) | stdout | the report page: compiler-shaped `File`/`Warning` blocks with excerpts, carets, and fix lines, then one summary line — the grammar dune's diagnostic parser accepts, so the same page humans read is the one editors receive from a dune rule |
 | `json` | stdout | JSON Lines: one finding object per line, one summary trailer |
-| `github` | stdout | workflow annotations; auto-selected under `GITHUB_ACTIONS` |
+| `github` | stdout | workflow annotations |
 
-`litany check` exits 1 on findings, so it works directly as a CI gate.
+The format is `text` unless `--format` says otherwise; the environment
+never selects one. `litany check` exits 1 on findings, so it works
+directly as a CI gate.
 CI never applies fixes: applying requires typing an applying command,
 and CI types none.
 

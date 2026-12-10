@@ -78,6 +78,10 @@ and exits 1. A build that succeeds prints nothing.
 `litany check --list-units` prints the admission listing — which units
 joined, which skipped and why — without running rules.
 
+`litany explain` answers for every name the page prints in brackets:
+`litany explain stale` says what a stale unit is and what to do, as
+`litany explain needless-list-length` documents a rule.
+
 In a terminal, a single line at the bottom of the screen says what the run
 is doing while it does it — the build, the describe, then the units as they
 are analyzed:
@@ -111,13 +115,11 @@ terminal lands in your editor when litany runs as a dune rule
   line, and the construct's byte columns in the compiler's convention
   (0-based, end-exclusive); editors jump straight to it.
 - `5 | …` and the carets — the quoted line and the span under it.
-- `Warning` — the severity, derived from the rule's group: `correctness`
-  findings print `Error:`, everything else warns. See
-  [rules.md](rules.md).
+- `Warning 0` — every finding prints in this one form, whatever the
+  rule's group: it is the form whose rule name dune keeps.
 - `[needless-list-length]` — the rule name, in the compiler's warning-code
-  slot (an error carries it at the end of its message instead). `litany
-  explain needless-list-length` prints its full documentation; `litany
-  rules` lists the catalog.
+  slot. `litany explain needless-list-length` prints its full
+  documentation; `litany rules` lists the catalog.
 - `fix (safe): t.stock = []` — the finding carries a fix, this is what it
   writes, and applying it preserves behavior.
 
@@ -146,9 +148,45 @@ $ echo $?
 ```
 
 Fixes marked unsafe may change behavior — each rule's documentation says
-how — and apply only under `--fix --unsafe`. The full model, including
-what litany verifies before writing a byte and why `--fix` refuses to run
-inside dune, is in [fixing.md](fixing.md).
+how — and apply only under `--fix --unsafe`. The summary's fixable count
+is what `--fix` applies; unsafe fixes are counted apart, in the same
+parenthesis:
+
+```
+1 finding (1 fixable with `litany check --fix --unsafe`)
+2 findings (1 fixable — run `litany check --fix`; 1 more with `litany check --fix --unsafe`)
+```
+
+The full model, including what litany verifies before writing a byte and
+why `--fix` refuses to run inside dune, is in [fixing.md](fixing.md).
+
+## Checking what you touched
+
+To check only some files — what you, or a coding agent, just edited in a
+workspace that already has findings — give their paths, relative to the
+workspace root (a directory covers what is under it):
+
+```
+$ litany check lib/inventory.ml lib/store.ml
+```
+
+The page, the summary's counts, the exit code, and `--fix` then cover the
+findings in those paths alone. Every unit is still judged, as without
+paths, and what was not judged is reported wherever it is: a file
+elsewhere that does not compile still makes the run exit 1. A path that
+names no file or directory is refused (exit 2), so a typo never reads as
+a clean run.
+
+An agent's harness runs this after each edit; the hook is one line:
+
+```sh
+litany check >&2 || exit 2
+```
+
+The page goes to standard error, where the harness shows it to the agent,
+and any exit but 0 blocks: 1 is a finding or something not judged, 2 is
+litany unable to run. Give the touched paths to that same line when the
+workspace has old findings the agent should not chase.
 
 ## Silencing a finding
 
@@ -163,7 +201,8 @@ let check t =
 ```
 
 An `allow` that no longer hides anything is itself a finding
-(`unused-allow`, with a safe deletion fix), so suppressions cannot rot.
+(`unused-allow`, with an unsafe deletion fix), so suppressions cannot
+rot.
 See [suppression.md](suppression.md).
 
 ## Next

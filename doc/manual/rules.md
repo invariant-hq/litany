@@ -16,21 +16,30 @@ invalid-hashtable-key                       suspicious   stable   never      on 
 ```
 
 The table derives from the same declarations the engine runs, so it cannot
-drift from behavior.
+drift from behavior. `--format json` prints the same catalog as JSON
+Lines, one object per rule, for tools and agents:
+
+```
+$ litany rules --format json | grep restricted-dependency
+{"name":"restricted-dependency","group":"restriction","stability":"stable","fix":"never","options":["forbid"],"on_by_default":false,"summary":"reference to a dependency forbidden by workspace policy"}
+```
+
+`options` lists the option keys a rule accepts in its config form
+([Per-rule options](#per-rule-options)), empty for a rule that takes none.
 
 ## Groups are policy
 
-The group is the semantic category of what a rule detects, and policy
-follows from it:
+The group is the semantic category of what a rule detects, and the
+default set follows from it:
 
-| Group | Detects | Severity | Default |
-| --- | --- | --- | --- |
-| `correctness` | code that is wrong as written | error | on |
-| `suspicious` | code that is probably not what you meant | warning | on |
-| `perf` | needless work | warning | on |
-| `style` | a simpler exact spelling, with a fix | warning | off |
-| `pedantic` | true, but rarely acted on, or an opinion | warning | off — and outside `all` |
-| `restriction` | legitimate code, restricted by house policy | warning | off — and outside `all` |
+| Group | Detects | Default |
+| --- | --- | --- |
+| `correctness` | code that is wrong as written | on |
+| `suspicious` | code that is probably not what you meant | on |
+| `perf` | needless work | on |
+| `style` | a simpler exact spelling, with a fix | off |
+| `pedantic` | true, but rarely acted on, or an opinion | off — and outside `all` |
+| `restriction` | legitimate code, restricted by house policy | off — and outside `all` |
 
 Each group has one definition, the test a reviewer applies when a rule
 is added or regrouped (the same text is in `lib/rule.mli`):
@@ -52,8 +61,9 @@ is added or regrouped (the same text is in `lib/rule.mli`):
   an opinion. Selected by `pedantic` or by name only.
 - `restriction` — legitimate code, restricted by house policy.
 
-Severity is never per-finding data; it is the group's, applied at render
-time. No severity escalation surface exists yet.
+There is no severity: every finding, whatever its group, prints in the
+one form `Warning 0 [RULE]: MESSAGE`, the form whose rule name dune keeps,
+and any finding makes the run exit 1.
 
 `restriction` is different in kind from the tiers above it: a pedantic
 finding is true of the code but seldom worth the change, while a
@@ -96,7 +106,7 @@ One rule's documentation — header, policy line, then the full rule doc:
 ```
 $ litany explain needless-list-length
 needless-list-length — List.length compared with 0 or 1 to test emptiness
-perf · warning · stable · since 1.0 · fix: sometimes · on by default
+perf · stable · since 1.0 · fix: sometimes · on by default
 
 Comparing `List.length` with a constant zero or one to ask "is this
 list empty?" walks the whole list to answer a constant-time question.
@@ -113,12 +123,41 @@ Every rule page states what it fires on and what it deliberately does not
 fire on. Both halves are contract: each named negative has a fixture line
 in the rule's test suite.
 
+`litany explain` answers for every other name the page prints in
+brackets: `not-judged`, each cause of something not judged (`stale`,
+`stale-import`, `missing-import`, `wrong-magic`, `missing-source`,
+`missing-artifact`, `unvouched`, `unreadable`, `partial-or-packed`,
+`modified-during-run`, `build-failed`, `rule-raised`), `withheld` from
+the `roster:` lines, and the engine-owned `unused-allow`:
+
+```
+$ litany explain stale
+stale — a unit whose source changed since the compiler read it
+
+The artifact describes other bytes than the file holds now, so nothing
+in it can be checked against the file.
+
+What to do: build, then check again.
+```
+
 Unknown names get a suggestion, never a guess:
 
 ```
 $ litany explain needless-list-lenght
-litany: unknown rule "needless-list-lenght" (did you mean "needless-list-length"?)
+litany: unknown name "needless-list-lenght" (did you mean "needless-list-length"?)
 ```
+
+## Judging what you touched
+
+`litany check PATH…` shows only the findings in the paths given — files
+or directories, relative to the workspace root. The page, the summary's
+counts, the exit code, and `--fix` cover those findings alone; every
+unit is still judged, and what was not judged is reported wherever it
+is, so the run is clean only when the paths hold no finding and nothing
+anywhere went unjudged. A coding agent's hook is one line,
+`litany check >&2 || exit 2`, given the paths the agent touched when the
+workspace has old findings. See [getting-started.md](getting-started.md)
+and [build-integration.md](build-integration.md).
 
 ## Identity, not spelling
 
