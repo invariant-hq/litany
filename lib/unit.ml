@@ -198,22 +198,26 @@ let args_have flag args = Array.exists (String.equal flag) args
 let join_witness ~build_current ~recorded ~recorded_source ~path ~contents
     ~pp_arg entry =
   match (Roster.Entry.preprocessed_source entry, pp_arg) with
-  | None, false -> (
-      match Digest0.admit ~recorded contents with
-      | Some source_digest ->
-          Ok { Witness.kind = Witness.Direct; anchor = path; source_digest }
-      | None ->
-          let derived_unnamed =
-            match recorded_source with
-            | None -> false
-            | Some recorded_source ->
-                not
-                  (String.equal
-                     (Filename.basename recorded_source)
-                     (Filename.basename path))
-          in
-          if derived_unnamed then Error Skip.Missing_artifact
-          else Error Skip.Stale)
+  | None, false ->
+      if Digest0.matches ~recorded contents then
+        Ok
+          {
+            Witness.kind = Witness.Direct;
+            anchor = path;
+            source_digest = recorded;
+          }
+      else
+        let derived_unnamed =
+          match recorded_source with
+          | None -> false
+          | Some recorded_source ->
+              not
+                (String.equal
+                   (Filename.basename recorded_source)
+                   (Filename.basename path))
+        in
+        if derived_unnamed then Error Skip.Missing_artifact
+        else Error Skip.Stale
   | None, true -> Error Skip.Missing_artifact
   | Some pp_path, _ -> (
       match read_file pp_path with
@@ -226,7 +230,7 @@ let join_witness ~build_current ~recorded ~recorded_source ~path ~contents
               {
                 Witness.kind = Witness.Derived;
                 anchor = pp_path;
-                source_digest = Digest0.md5 contents;
+                source_digest = Digest0.digest contents;
               })
 
 (* {1 Exported declarations} *)

@@ -133,7 +133,7 @@ let with_file contents k =
     (fun () -> k ~dir ~path)
 
 let read path = In_channel.with_open_bin path In_channel.input_all
-let md5 = Digest.MD5.string
+let digest = Digest.BLAKE128.string
 
 (* [target.ml]'s bytes: replacing [0 = 0] with [true] keeps it parsing;
    replacing it with [(] does not. *)
@@ -206,7 +206,8 @@ let applying =
       test "applies, writes the exact bytes, and leaves no temp file" (fun () ->
           with_file source (fun ~dir ~path ->
               let _, o =
-                Apply.file ~path ~baseline:(md5 source) [ replacement "true" ]
+                Apply.file ~path ~baseline:(digest source)
+                  [ replacement "true" ]
               in
               equal string "applied" (outcome_name o);
               equal string "let a = true\n" (read path);
@@ -214,19 +215,10 @@ let applying =
                  rename either happened completely or not at all. *)
               equal (list string) [ "target.ml" ]
                 (List.sort String.compare (Array.to_list (Sys.readdir dir)))));
-      test "accepts a BLAKE128 baseline — either digest algorithm matches"
-        (fun () ->
-          with_file source (fun ~dir:_ ~path ->
-              let _, o =
-                Apply.file ~path
-                  ~baseline:(Digest.BLAKE128.string source)
-                  [ replacement "true" ]
-              in
-              equal string "applied" (outcome_name o)));
       test "refuses to write when the digest baseline mismatches" (fun () ->
           with_file source (fun ~dir:_ ~path ->
               let _, o =
-                Apply.file ~path ~baseline:(md5 "other bytes")
+                Apply.file ~path ~baseline:(digest "other bytes")
                   [ replacement "true" ]
               in
               equal string "stale" (outcome_name o);
@@ -236,7 +228,7 @@ let applying =
          written" (fun () ->
           with_file source (fun ~dir ~path ->
               let _, o =
-                Apply.file ~path ~baseline:(md5 source) [ replacement "(" ]
+                Apply.file ~path ~baseline:(digest source) [ replacement "(" ]
               in
               equal string "fixer-bug" (outcome_name o);
               equal string source (read path);
@@ -249,7 +241,7 @@ let applying =
                 cand ~applicability:Fix.Safe ~title:"t"
                   [ edit ~text:"x" 100 200 ]
               in
-              let _, o = Apply.file ~path ~baseline:(md5 source) [ far ] in
+              let _, o = Apply.file ~path ~baseline:(digest source) [ far ] in
               equal string "fixer-bug" (outcome_name o);
               equal string source (read path)));
       test "refuses to write into a source that does not parse" (fun () ->
@@ -260,7 +252,7 @@ let applying =
                 cand ~applicability:Fix.Safe ~title:"t"
                   [ edit ~text:"true" start (start + 5) ]
               in
-              let _, o = Apply.file ~path ~baseline:(md5 broken) [ c ] in
+              let _, o = Apply.file ~path ~baseline:(digest broken) [ c ] in
               equal string "unverifiable" (outcome_name o);
               equal string broken (read path)));
       test "an unparsable original is refused even when the patch parses"
@@ -275,7 +267,7 @@ let applying =
                 cand ~applicability:Fix.Safe ~title:"t"
                   [ edit ~text:"true" 8 15 ]
               in
-              let _, o = Apply.file ~path ~baseline:(md5 broken) [ c ] in
+              let _, o = Apply.file ~path ~baseline:(digest broken) [ c ] in
               equal string "unverifiable" (outcome_name o);
               equal string broken (read path)));
       test "a symlinked path is written through, not replaced" (fun () ->
@@ -286,7 +278,7 @@ let applying =
               let link = Filename.concat dir "link.ml" in
               Unix.symlink "target.ml" link;
               let _, o =
-                Apply.file ~path:link ~baseline:(md5 source)
+                Apply.file ~path:link ~baseline:(digest source)
                   [ replacement "true" ]
               in
               equal string "applied" (outcome_name o);
@@ -299,7 +291,7 @@ let applying =
                 cand ~applicability:Fix.Unsafe ~title:"t" [ edit 0 1 ]
               in
               let plan, o =
-                Apply.file ~path ~baseline:(md5 source) [ unsafe ]
+                Apply.file ~path ~baseline:(digest source) [ unsafe ]
               in
               equal string "nothing-to-apply" (outcome_name o);
               equal int 1 (List.length (Apply.excluded plan));
@@ -311,12 +303,14 @@ let applying =
                 cand ~applicability:Fix.Safe ~title:"t"
                   [ edit ~text:"0 = 0" start stop ]
               in
-              let _, o = Apply.file ~path ~baseline:(md5 source) [ identity ] in
+              let _, o =
+                Apply.file ~path ~baseline:(digest source) [ identity ]
+              in
               equal string "fixer-bug" (outcome_name o);
               equal string source (read path)));
       test "a missing file is an IO error" (fun () ->
           let _, o =
-            Apply.file ~path:"nonexistent-dir/nope.ml" ~baseline:(md5 "")
+            Apply.file ~path:"nonexistent-dir/nope.ml" ~baseline:(digest "")
               [ replacement "true" ]
           in
           equal string "io-error" (outcome_name o));
@@ -332,7 +326,7 @@ let applying =
                   [ edit ~text:"false" start stop ]
               in
               let plan, o =
-                Apply.file ~path ~baseline:(md5 source) [ loser; winner ]
+                Apply.file ~path ~baseline:(digest source) [ loser; winner ]
               in
               equal string "applied" (outcome_name o);
               equal (list string) [ "w" ] (titles (Apply.selected plan));

@@ -211,7 +211,7 @@ let file ?unsafe ~path ~baseline cands =
         | exception Sys_error msg -> Io_error msg
         | bytes -> (
             if
-              (* Either-digest admission, one home: the write baseline
+              (* Admission's digest, one home: the write baseline
                accepts exactly what the loader's witness accepted. *)
               not (Digest0.matches ~recorded:baseline bytes)
             then Stale

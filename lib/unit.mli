@@ -63,8 +63,7 @@ module Witness : sig
       captured at join time — for [Derived] units too, where the anchor digest
       is the pp file's. It is the write baseline for fixes: an edit is
       discarded, not written, if the file's digest no longer equals it at write
-      time. The write-time comparison accepts a match under either digest
-      algorithm (MD5 or BLAKE128), exactly as admission does. *)
+      time. The write-time comparison is admission's ([Digest0]). *)
 
   val pp : Format.formatter -> t -> unit
   (** [pp ppf w] formats [w] for debugging. The output is not stable. *)
@@ -201,10 +200,8 @@ val load :
     ([preprocessed_source] named, or [-pp] in [cmt_args] — the latter without a
     [preprocessed_source] path is [Skip.Missing_artifact], naming the missing pp
     file): the pp file's digest must match ([Skip.Stale] otherwise) {e and}
-    [build_current] must hold ([Skip.Derived_needs_build]). The digest algorithm
-    is compiler-version-dependent with no in-record discriminator — MD5 before
-    the 5.5.0 release, BLAKE128 from it — so the comparison accepts a match
-    under either; an accidental 16-byte collision is negligible. Recorded paths
+    [build_current] must hold ([Skip.Derived_needs_build]). The digest is the
+    compiler's, BLAKE128. Recorded paths
     ([cmt_builddir], [cmt_sourcefile]) are never resolved as filesystem paths:
     build-path prefix mapping makes them fictitious in real artifacts, and the
     adapter-supplied paths are the only anchors.

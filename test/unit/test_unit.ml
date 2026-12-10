@@ -71,18 +71,18 @@ let crafted bytes () =
 let digest_tests =
   group "Digest0"
     [
-      test "accepts an MD5 recorded digest" (fun () ->
-          is_true
-            (Digest0.matches ~recorded:(Digest.MD5.string "bytes") "bytes"));
       test "accepts a BLAKE128 recorded digest" (fun () ->
           is_true
             (Digest0.matches ~recorded:(Digest.BLAKE128.string "bytes") "bytes"));
+      test "rejects an MD5 recorded digest" (fun () ->
+          is_false
+            (Digest0.matches ~recorded:(Digest.MD5.string "bytes") "bytes"));
       test "rejects a digest of other bytes" (fun () ->
           is_false
-            (Digest0.matches ~recorded:(Digest.MD5.string "other") "bytes");
+            (Digest0.matches ~recorded:(Digest.BLAKE128.string "other") "bytes");
           is_false (Digest0.matches ~recorded:(String.make 16 '\000') "bytes"));
-      test "md5 is the raw MD5" (fun () ->
-          equal string (Digest.MD5.string "bytes") (Digest0.md5 "bytes"));
+      test "digest is the raw BLAKE128" (fun () ->
+          equal string (Digest.BLAKE128.string "bytes") (Digest0.digest "bytes"));
     ]
 
 let direct_tests =
@@ -102,7 +102,7 @@ let direct_tests =
           is_true (Unit.Witness.kind w = Unit.Witness.Direct);
           equal string direct_source (Unit.Witness.anchor w);
           equal string
-            (Digest.MD5.string (read_file direct_source))
+            (Digest.BLAKE128.string (read_file direct_source))
             (Unit.Witness.source_digest w);
           equal string (read_file direct_source)
             (Litany.Source.contents (Unit.source u)));
@@ -258,7 +258,7 @@ let derived_tests =
       test "fixture shape: the cmt digests the built pp file" (fun () ->
           is_true
             (Digest0.matches
-               ~recorded:(Digest.MD5.string (read_file pp_built))
+               ~recorded:(Digest.BLAKE128.string (read_file pp_built))
                (read_file pp_built));
           is_false (String.equal (read_file pp_built) (read_file pp_source)));
       test "joins Derived when the pp digest matches and the build is current"
@@ -268,7 +268,7 @@ let derived_tests =
           is_true (Unit.Witness.kind w = Unit.Witness.Derived);
           equal string pp_built (Unit.Witness.anchor w);
           equal string
-            (Digest.MD5.string (read_file pp_source))
+            (Digest.BLAKE128.string (read_file pp_source))
             (Unit.Witness.source_digest w);
           is_true (Unit.preprocessed u));
       test "skips derived-needs-build without build currency" (fun () ->

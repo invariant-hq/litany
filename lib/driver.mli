@@ -129,8 +129,7 @@ module Result_cache : sig
       stored rows' reads are re-checked. On a hit the driver's [load] never
       runs, so the adapter fills the driver's per-unit tables itself from the
       bytes it read to derive the key: the render/revalidation snapshot and the
-      fix-baseline digest (BLAKE128 — [Apply.file] accepts either digest
-      algorithm). Key derivation is memoized per pass, so [store] never
+      fix-baseline digest (BLAKE128, the loader's). Key derivation is memoized per pass, so [store] never
       re-digests what [load] digested.
       Stored bytes that do not decode, or whose recorded interface reads no
       longer hold, count as a miss, never a hit — they cannot replay, and the

@@ -143,14 +143,13 @@ val file :
 (** [file ~path ~baseline cands] plans [cands] (as {!plan}, under [unsafe]) and
     applies the selected fixes to [path]: read the bytes, check them against
     [baseline] — the 16-byte digest of the editable source captured at admission
-    ([Unit.Witness.source_digest]), matched under either digest algorithm
-    exactly as admission matches — patch, verify the result parses, then write
-    atomically: the patched bytes go to a temp file beside [path]'s resolved
-    target (keeping its permissions), flushed to disk, and renamed over it, so a
-    crash leaves either the old file or the new one, never a mix. A symlinked
-    [path] is written through — the link stays a link and its target gets the
-    bytes. The digest check runs on the freshly read bytes; the microseconds
-    between that read and the rename are the residual race no digest can close
-    (only a file lock could), which is why [--fix]'s ownership story is the
-    single-writer model, not this guard. The returned plan is the partition
-    every outcome refers to. *)
+    ([Unit.Witness.source_digest]), matched exactly as admission matches —
+    patch, verify the result parses, then write atomically: the patched bytes go
+    to a temp file beside [path]'s resolved target (keeping its permissions),
+    flushed to disk, and renamed over it, so a crash leaves either the old file
+    or the new one, never a mix. A symlinked [path] is written through — the
+    link stays a link and its target gets the bytes. The digest check runs on
+    the freshly read bytes; the microseconds between that read and the rename
+    are the residual race no digest can close (only a file lock could), which is
+    why [--fix]'s ownership story is the single-writer model, not this guard.
+    The returned plan is the partition every outcome refers to. *)
