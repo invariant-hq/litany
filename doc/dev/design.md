@@ -43,9 +43,9 @@ Each law is a demand plus the failure it prevents.
    false-match family that name-string comparison breeds — aliases,
    `open`, shadowing (camelot's `==` check is the recorded precedent).
 3. **Report only owned bytes.** Findings anchor at non-ghost,
-   offset-consistent locations in the unit's editable source, corroborated
-   by the pre-PPX parse, outside committed PPX output, or are dropped and
-   counted. Prevents: diagnostics inside PPX output; carets and fixes at wrong offsets under textual
+   offset-consistent locations in the unit's editable source, on a node the
+   pre-PPX parse has with a corresponding head, outside committed PPX
+   output, or are dropped and counted. Prevents: diagnostics inside PPX output; carets and fixes at wrong offsets under textual
    preprocessors.
 4. **Pure core.** `findings = f(units, roster, config)`; all IO in the
    driver. Prevents: the global-mutable-state architecture of prior OCaml
@@ -319,10 +319,16 @@ expression rule everywhere; the report must not change.
 The emit contract (Law 3) is four gates: the location is non-ghost, inside
 the unit's editable source, offset-consistent (locations skewed by `#` line
 directives degrade to line-anchored findings, which lose their fixes), and
-corroborated by a node span in the pre-PPX parse — which stops PPXes that
-copy user locations onto generated code. That is the entire PPX story: the
-cmt stores the post-expansion tree, so typed rules see real expanded code,
-and generated nodes cannot produce diagnostics. Generated code committed
+for a typed finding, on a node the user wrote: the node the finding stands
+on (the engine finds it in what the callback was given, or among the nodes
+enclosing it) has, at its span in the pre-PPX parse, a node whose head the
+type checker types to its own (`Pexp_apply` to `Texp_apply`, `Pexp_let` to
+`Texp_let` or `Texp_match`, …; one table per compiler minor, in
+`lib/head.ml`), and an extension node types to nothing but the compiler's
+two built-ins — which stops PPXes that give generated code a user's
+location without ghosting it. That is the entire PPX story: the cmt stores
+the post-expansion tree, so typed rules see real expanded code, and
+generated nodes cannot produce diagnostics. Generated code committed
 to the source — the region from a `[@@deriving_inline ...]` attribute to
 its `[@@@end]` marker — is real source text, so the four gates admit it; a
 fifth drops findings that start there, located by a byte scan of the file

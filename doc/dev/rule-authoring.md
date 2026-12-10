@@ -449,13 +449,20 @@ golden proves the semantics, not only the parse.
 
 ### PPX-copied locations
 
-The emit contract's fourth gate — corroboration by a pre-PPX node span —
-exists because PPXes copy user locations onto generated code. Without it,
-generated nodes report diagnostics at plausible-looking user spans —
-zanuda's `[@@deriving]` false findings are the cautionary tale that
-shaped this gate. Litany needs no per-rule guard,
-and dropped findings are counted, so a fixture that expects a finding
-inside PPX output fails loudly rather than silently passing.
+The emit contract's fourth gate — the finding stands on a node the user
+wrote — exists because PPXes copy user locations onto generated code.
+Without it, generated nodes report diagnostics at plausible-looking user
+spans — zanuda's `[@@deriving]` false findings are the cautionary tale
+that shaped this gate. The engine takes the node a finding stands on from
+its location, looked up in the value the callback was given and then among
+the nodes enclosing it, and keeps the finding only if the pre-PPX parse has,
+at that span, a node whose head types to that node's: a `Texp_apply` that
+a rewriter wrote at a `[%ext]` node or at a type declaration's span is not
+the user's, ghost or not. So anchor a finding at a node you were given, a
+node below it, or one of `Ctx.ancestors` — never at a location you
+assembled. Litany needs no per-rule guard, and dropped findings are
+counted, so a fixture that expects a finding inside PPX output fails
+loudly rather than silently passing.
 
 ### Identity corner cases: predef constructors and re-exported aliases
 
