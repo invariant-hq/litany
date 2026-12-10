@@ -21,20 +21,6 @@ module Group = struct
   let pp ppf g = Format.pp_print_string ppf (to_string g)
 end
 
-module Severity = struct
-  type t = Error | Warning
-
-  let of_group = function
-    | Group.Correctness -> Error
-    | Group.Suspicious | Group.Perf | Group.Style | Group.Pedantic
-    | Group.Restriction ->
-        Warning
-
-  let pp ppf s =
-    Format.pp_print_string ppf
-      (match s with Error -> "error" | Warning -> "warning")
-end
-
 module Stability = struct
   type t = Stable | Nursery
 

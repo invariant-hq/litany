@@ -39,9 +39,8 @@ val text :
     0-based [pos_cnum - pos_bol], end-exclusive — emitted verbatim), then the
     excerpt — the quoted source line as [L | <line>] with the carets under the
     span on the next line, ocamlc's own shape, which is where the lexer skips an
-    excerpt — then [Warning 0 [<rule-name>]: <msg>] for warnings or
-    [Error: <msg> [<rule-name>]] for errors (the error form repeats the rule
-    name in the message because dune discards the structured code there), the
+    excerpt — then [Warning 0 [<rule-name>]: <msg>], the one form for every
+    finding (the form whose rule name dune keeps as a structured field), the
     message's further lines indented, a fix line when a fix exists
     ([  fix (<applicability>): <what>], [<what>] the text the fix writes when it
     is one edit of one line and its title otherwise), and a hint line when a
@@ -131,7 +130,7 @@ val json : Format.formatter -> Engine.Report.t -> unit
     the trailer. Each line is one complete JSON value; nothing else is emitted —
     a clean report is the trailer line alone.
 
-    A finding object carries [rule], [severity] ([error]/[warning]), [file],
+    A finding object carries [rule], [severity] (always [warning]), [file],
     [line]/[col]/[end_line]/[end_col] (the compiler's own convention: 1-based
     lines, 0-based end-exclusive byte columns, verbatim), [message], and when
     present [hint] and [fix] —
@@ -148,8 +147,8 @@ val json : Format.formatter -> Engine.Report.t -> unit
 
 val github : Format.formatter -> Engine.Report.t -> unit
 (** [github ppf rep] formats [rep] as GitHub workflow commands — one
-    [::error file=…,line=…,col=…,endColumn=…,title=<rule>::<message>] line per
-    finding ([::warning] for warning severity), values escaped per the
+    [::warning file=…,line=…,col=…,endColumn=…,title=<rule>::<message>] line
+    per finding, values escaped per the
     workflow-command rules (properties escape [% CR LF : ,]; the message escapes
     [% CR LF]). Columns are 1-based on this surface; a multi-line span carries
     [endLine] and no columns (GitHub rejects columns across lines). A finding's

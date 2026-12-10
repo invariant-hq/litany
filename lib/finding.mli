@@ -8,7 +8,7 @@
     A finding pairs a location in a unit's editable source with a message,
     optionally a {!Fix.t}. Rules construct findings with {!v} and return them
     from their callbacks; everything else about a finding's life — the emitting
-    rule's name, its severity, whether it survives the emit contract — is
+    rule's name, whether it survives the emit contract — is
     decided by the engine, not encoded here.
 
     {b The emit contract} (enforced by the engine, stated here because it is the
@@ -29,10 +29,8 @@
     else failing the contract is dropped and counted, never rendered.
     Findings are deduplicated by (rule, location, message) — the rule name
     paired by the engine at the report seam ([Engine.Report]), never a field
-    here.
-
-    Severity is not a field either: it derives from the emitting rule's group at
-    render time (see [Rule.Severity]). *)
+    here. There is no severity: every finding prints in the one form
+    [Warning 0 [rule]:]. *)
 
 (** {1:findings Findings} *)
 

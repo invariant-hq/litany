@@ -111,13 +111,13 @@ let json_tests =
             && (String.equal (String.sub out i n) needle || at (i + 1))
           in
           is_true ~msg:"hint field" (at 0));
-      test "error severity from the correctness group" (fun () ->
+      test "a correctness rule's finding is a warning" (fun () ->
           let flag =
             on_41 ~group:Rule.Correctness "err-int" (fun loc ->
                 Finding.v ~loc "int constant")
           in
           let out = json (report ~rules:[ flag ] [ entry_a () ]) in
-          let prefix = "{\"rule\":\"err-int\",\"severity\":\"error\"," in
+          let prefix = "{\"rule\":\"err-int\",\"severity\":\"warning\"," in
           is_true
             (String.length out >= String.length prefix
             && String.sub out 0 (String.length prefix) = prefix));
@@ -229,13 +229,13 @@ let github_tests =
              file=fixtures/engine/plain/emit_a.ml,line=1,col=14,endColumn=16,title=hint-int::int \
              constant hint: spell it 42\n"
             (github (report ~rules:[ hinted ] [ entry_a () ])));
-      test "error annotation from the correctness group" (fun () ->
+      test "a correctness rule's annotation is a warning" (fun () ->
           let flag =
             on_41 ~group:Rule.Correctness "err-int" (fun loc ->
                 Finding.v ~loc "int constant")
           in
           equal string
-            "::error \
+            "::warning \
              file=fixtures/engine/plain/emit_a.ml,line=1,col=14,endColumn=16,title=err-int::int \
              constant\n"
             (github (report ~rules:[ flag ] [ entry_a () ])));

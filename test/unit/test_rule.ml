@@ -158,23 +158,6 @@ let policy_tests =
               "restriction";
             ]
             (List.map Rule.Group.to_string Rule.Group.all));
-      test "severity derives from the group" (fun () ->
-          is_true (Rule.Severity.of_group Rule.Correctness = Rule.Severity.Error);
-          List.iter
-            (fun g ->
-              is_true (Rule.Severity.of_group g = Rule.Severity.Warning))
-            [
-              Rule.Suspicious;
-              Rule.Perf;
-              Rule.Style;
-              Rule.Pedantic;
-              Rule.Restriction;
-            ]);
-      test "severity prints lowercase" (fun () ->
-          equal string "error"
-            (Format.asprintf "%a" Rule.Severity.pp Rule.Severity.Error);
-          equal string "warning"
-            (Format.asprintf "%a" Rule.Severity.pp Rule.Severity.Warning));
       test "stability names are the selection vocabulary" (fun () ->
           equal string "stable" (Rule.Stability.to_string Rule.Stability.Stable);
           equal string "nursery"

@@ -62,8 +62,7 @@ let man =
        The table derives from the same declarations the engine runs, so it \
        cannot drift.";
     `P
-      "Group is policy: correctness findings render as errors, everything else \
-       as warnings; stable correctness, suspicious, and perf rules are the \
+      "Group is policy: stable correctness, suspicious, and perf rules are the \
        default set. Nursery rules are off under every group and set until \
        graduated — select them with $(b,--select nursery) or by exact name. \
        Pedantic rules are true but rarely acted on, or encode an opinion — \

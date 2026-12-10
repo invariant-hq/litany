@@ -123,19 +123,13 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
         Buffer.add_char buf '\n')
       fmt
   in
-  let sev_color = function
-    | Rule.Severity.Error -> "31"
-    | Rule.Severity.Warning -> "33"
-  in
   (* Styling touches the severity word and the carets only. The [File]
      header stays plain even on a terminal: the lexer's header rule
      admits nothing but blanks before the [File "…"] literal, so a styled
      header is a lost finding — dune strips ANSI before parsing, but the
      contract is pinned against the vendored lexer, not against dune's
      leniency. *)
-  let paint code s =
-    if color then Printf.sprintf "\027[%sm%s\027[0m" code s else s
-  in
+  let paint s = if color then "\027[33m" ^ s ^ "\027[0m" else s in
   (* No excerpt at all in an offsets-degraded unit: corroboration was waived
      there, so a typed finding's offsets may count preprocessed bytes, and
      [consistent] against the editable bytes is only a coincidence test —
@@ -160,7 +154,7 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
     List.iter (fun l -> add "  %s" (defuse_header_forgery l)) lines
   in
   let first_finding = ref true in
-  Engine.Report.iter_findings rep (fun ~rule ~severity f ->
+  Engine.Report.iter_findings rep (fun ~rule f ->
       (* One visually blank line between finding blocks, so a reader can
          see where one diagnostic ends and the next begins. The lexer has
          no terminator but the next header, so the separator folds into
@@ -213,29 +207,18 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
                 let count = max 1 (stop - p.pos_cnum) in
                 add "%s%s"
                   (String.make (String.length gutter + lead) ' ')
-                  (paint (sev_color severity) (String.make count '^'))));
-      (* Warnings keep structured rule identity in the bracketed code;
-         errors repeat it in the message text because dune's
-         [Compound_user_error] discards the structured code on the error
-         form before editors see it. The first message line rides the
-         severity line after the colon, where it cannot be line-initial,
-         so it is not defused. *)
-      let message =
-        match severity with
-        | Rule.Severity.Warning -> Finding.message f
-        | Rule.Severity.Error -> Finding.message f ^ " [" ^ rule ^ "]"
-      in
+                  (paint (String.make count '^'))));
+      (* One form for every finding: [Warning 0 [<rule>]:], the form whose
+         rule name dune keeps as a structured field. The first message line
+         rides the severity line after the colon, where it cannot be
+         line-initial, so it is not defused. *)
       let first, rest =
-        match String.split_on_char '\n' message with
+        match String.split_on_char '\n' (Finding.message f) with
         | [] -> ("", [])
         | first :: rest -> (first, rest)
       in
       let first = if first = "" then "" else " " ^ first in
-      (match severity with
-      | Rule.Severity.Warning ->
-          add "%s 0 [%s]:%s" (paint (sev_color severity) "Warning") rule first
-      | Rule.Severity.Error ->
-          add "%s:%s" (paint (sev_color severity) "Error") first);
+      add "%s 0 [%s]:%s" (paint "Warning") rule first;
       add_continuation rest;
       (* The fix promise is one more continuation line — [fix
          (<applicability>): <what it writes>]: a safe fix's line says what
@@ -360,9 +343,7 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
     (fun (at, message, more) ->
       if !first_finding then first_finding := false else add "  ";
       Option.iter (fun path -> add "File \"%s\", line 1:" path) at;
-      add "%s 0 [not-judged]: %s"
-        (paint (sev_color Rule.Severity.Warning) "Warning")
-        message;
+      add "%s 0 [not-judged]: %s" (paint "Warning") message;
       add_continuation (List.concat_map (String.split_on_char '\n') more))
     causes;
   (* The one aggregation: the counts printed here are the same [Summary] the
@@ -559,10 +540,6 @@ let add_json_string buf s =
     s;
   Buffer.add_char buf '"'
 
-let severity_word = function
-  | Rule.Severity.Error -> "error"
-  | Rule.Severity.Warning -> "warning"
-
 let json ppf rep =
   let buf = Buffer.create 1024 in
   let str s = add_json_string buf (utf8_lossy s) in
@@ -586,11 +563,13 @@ let json ppf rep =
     raw "\"line\":%d,\"col\":%d,\"end_line\":%d,\"end_col\":%d" p.pos_lnum
       (p.pos_cnum - p.pos_bol) q.pos_lnum (q.pos_cnum - q.pos_bol)
   in
-  Engine.Report.iter_findings rep (fun ~rule ~severity f ->
+  Engine.Report.iter_findings rep (fun ~rule f ->
       let loc = Finding.loc f in
       Buffer.add_string buf "{\"rule\":";
       str rule;
-      raw ",\"severity\":\"%s\"," (severity_word severity);
+      (* Every finding is a warning: the key stays for consumers that read
+         it. *)
+      raw ",\"severity\":\"warning\",";
       bytes_field "file" loc.Location.loc_start.pos_fname;
       Buffer.add_char buf ',';
       loc_fields loc;
@@ -792,7 +771,7 @@ let github_data s =
 
 let github ppf rep =
   let buf = Buffer.create 1024 in
-  Engine.Report.iter_findings rep (fun ~rule ~severity f ->
+  Engine.Report.iter_findings rep (fun ~rule f ->
       let loc = Finding.loc f in
       let p = loc.Location.loc_start and q = loc.Location.loc_end in
       let message =
@@ -813,13 +792,14 @@ let github ppf rep =
          GitHub rejects column properties when the lines differ. *)
       if p.pos_lnum = q.pos_lnum then
         Printf.bprintf buf
-          "::%s file=%s,line=%d,col=%d,endColumn=%d,title=%s::%s\n"
-          (severity_word severity) (github_prop p.pos_fname) p.pos_lnum
+          "::warning file=%s,line=%d,col=%d,endColumn=%d,title=%s::%s\n"
+          (github_prop p.pos_fname) p.pos_lnum
           (p.pos_cnum - p.pos_bol + 1)
           (q.pos_cnum - q.pos_bol + 1)
           (github_prop rule) (github_data message)
       else
-        Printf.bprintf buf "::%s file=%s,line=%d,endLine=%d,title=%s::%s\n"
-          (severity_word severity) (github_prop p.pos_fname) p.pos_lnum
-          q.pos_lnum (github_prop rule) (github_data message));
+        Printf.bprintf buf
+          "::warning file=%s,line=%d,endLine=%d,title=%s::%s\n"
+          (github_prop p.pos_fname) p.pos_lnum q.pos_lnum (github_prop rule)
+          (github_data message));
   Format.pp_print_string ppf (Buffer.contents buf)

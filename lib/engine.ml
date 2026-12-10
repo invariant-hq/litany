@@ -48,7 +48,7 @@ module Report = struct
   (* The memoized flattened views: the substrate is [rows]; these exist so
      [iter_findings] stays allocation-free per call. Demoting rebuilds them. *)
   type view = {
-    v_findings : (string * Rule.Severity.t * Finding.t) list;
+    v_findings : (string * Finding.t) list;
     v_suppressed : (string * string * Finding.t) list;
   }
 
@@ -58,8 +58,8 @@ module Report = struct
         (** The selected project rules, selection order. *)
     capable : bool;  (** [Roster.project_capable] at the run. *)
     project_findings : (string * Finding.t) list;
-        (** (rule name, finding) as the report phase emitted them — raw: [keep],
-            severity, and the block gate apply in the view. *)
+        (** (rule name, finding) as the report phase emitted them — raw: [keep]
+            and the block gate apply in the view. *)
     project_dropped : int;
     withheld_rules : (string * string) list;
         (** Kind-gated local rules structurally silent in this run — (rule,
@@ -76,7 +76,8 @@ module Report = struct
         (** [Roster.vouched] at the run: the build that made the artifacts is
             known to have succeeded. *)
     scope : string option;  (** [Roster.scope] at the run. *)
-    severity_of : string -> Rule.Severity.t option;
+    selected : string -> bool;
+        (** Whether a rule name is one of the run's selected rules. *)
     view : view Lazy.t;
   }
 
@@ -96,7 +97,7 @@ module Report = struct
         let c = String.compare r1 r2 in
         if c <> 0 then c else Finding.compare f1 f2
 
-  let compare_reported (r1, _, f1) (r2, _, f2) = compare_keyed r1 f1 r2 f2
+  let compare_reported (r1, f1) (r2, f2) = compare_keyed r1 f1 r2 f2
 
   let compare_suppressed (r1, why1, f1) (r2, why2, f2) =
     let c = compare_keyed r1 f1 r2 f2 in
@@ -155,7 +156,7 @@ module Report = struct
 
   (* {2 The derived views} *)
 
-  let make_view ~rows ~capable ~project_findings ~keep ~severity_of =
+  let make_view ~rows ~capable ~project_findings ~keep ~selected =
     lazy
       (let keep_finding name f =
          keep ~path:(Finding.loc f).Location.loc_start.pos_fname ~rule:name
@@ -163,42 +164,30 @@ module Report = struct
        let unit_rows =
          (* [keep] selects by the file a finding is in: the unit's own path
             for every lane but the interface text lane, whose findings carry
-            the interface source's path. Audit findings are engine-owned
-            warnings: no [Rule.t] backs them, so there is no group to
-            derive severity from — warnings by definition. A row naming a
-            rule outside the selected set cannot arise under the payload
-            channels' contracts; dropped defensively rather than crash on a
-            corrupt byte. *)
+            the interface source's path. Audit findings are engine-owned:
+            no [Rule.t] backs them. A row naming a rule outside the
+            selected set cannot arise under the payload channels'
+            contracts; dropped defensively rather than crash on a corrupt
+            byte. *)
          List.concat_map
            (fun (_, row) ->
              match row with
              | Skip _ -> []
              | Unit c ->
-                 List.filter_map
-                   (fun (name, f) ->
-                     match severity_of name with
-                     | Some sev when keep_finding name f -> Some (name, sev, f)
-                     | Some _ | None -> None)
+                 List.filter
+                   (fun (name, f) -> selected name && keep_finding name f)
                    c.kept
-                 @ List.filter_map
-                     (fun (name, f) ->
-                       if keep_finding name f then
-                         Some (name, Rule.Severity.Warning, f)
-                       else None)
-                     c.audits)
+                 @ List.filter (fun (name, f) -> keep_finding name f) c.audits)
            rows
        in
        let project_rows =
          (* A project rule's findings stand only while nothing blocks it —
             demoting a unit blocks every project rule, so universal claims
             never outlive the universe they quantified over. *)
-         List.filter_map
+         List.filter
            (fun (name, f) ->
-             if block_of ~capable ~rows name = None && keep_finding name f then
-               match severity_of name with
-               | Some sev -> Some (name, sev, f)
-               | None -> None
-             else None)
+             block_of ~capable ~rows name = None
+             && selected name && keep_finding name f)
            project_findings
        in
        let v_findings =
@@ -215,13 +204,10 @@ module Report = struct
        in
        { v_findings; v_suppressed })
 
-  let findings rep =
-    List.map (fun (rule, _, f) -> (rule, f)) (Lazy.force rep.view).v_findings
+  let findings rep = (Lazy.force rep.view).v_findings
 
   let iter_findings rep fn =
-    List.iter
-      (fun (rule, severity, f) -> fn ~rule ~severity f)
-      (Lazy.force rep.view).v_findings
+    List.iter (fun (rule, f) -> fn ~rule f) (Lazy.force rep.view).v_findings
 
   let suppressed rep =
     List.map
@@ -307,7 +293,7 @@ module Report = struct
       project_findings;
       view =
         make_view ~rows ~capable:rep.capable ~project_findings ~keep:rep.keep
-          ~severity_of:rep.severity_of;
+          ~selected:rep.selected;
     }
 
   (* End-of-run revalidation, pointwise on the ledger: demoting an admitted unit removes its whole contribution —
@@ -402,7 +388,7 @@ module Summary = struct
           (1 + Option.value (Hashtbl.find_opt skips key) ~default:0))
       not_judged;
     let findings = ref 0 and fixable = ref 0 in
-    Report.iter_findings rep (fun ~rule:_ ~severity:_ f ->
+    Report.iter_findings rep (fun ~rule:_ f ->
         incr findings;
         if Finding.fix f <> None then incr fixable);
     {
@@ -1627,20 +1613,11 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
   in
   let kinds = index_kinds ~first_sets rules in
   let suppress = suppress_ctx ~catalog ~rules in
-  (* The one severity channel: render-time severity derives from the
-     emitting rule's group, nothing per-finding. Names are unique in
-     [rules] (refused above), so the severity a replayed row derives is the
-     severity the direct path derived; a name outside the selected set
-     answers [None] and its findings are dropped defensively in the view. *)
-  let severity_tbl : (string, Rule.Severity.t) Hashtbl.t = Hashtbl.create 16 in
-  List.iter
-    (fun r ->
-      Hashtbl.replace severity_tbl (Rule.name r)
-        (Rule.Severity.of_group (Rule.group r)))
-    rules;
-  let severity_of name = Hashtbl.find_opt severity_tbl name in
   let rule_by_name = Hashtbl.create 16 in
   List.iter (fun r -> Hashtbl.replace rule_by_name (Rule.name r) r) rules;
+  (* A row naming a rule outside the selected set has its findings dropped
+     defensively in the view. *)
+  let selected name = Hashtbl.mem rule_by_name name in
   (* The project rules of the selected set, in [rules] order: (name, the two
      phases). [collect] runs per admitted unit in the roster loop below;
      [report] runs once at assembly, gated per rule by [Report.block_of]. *)
@@ -1891,6 +1868,6 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
     build_failed = false;
     vouched = Roster.vouched roster;
     scope = Roster.scope roster;
-    severity_of;
-    view = Report.make_view ~rows ~capable ~project_findings ~keep ~severity_of;
+    selected;
+    view = Report.make_view ~rows ~capable ~project_findings ~keep ~selected;
   }

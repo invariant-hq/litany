@@ -26,7 +26,7 @@ caret excerpt, then the summary line. Exit 1 — findings, no failures.
   File "funcmp.ml", line 3, characters 13-24:
   3 | let broken = compare f g
                    ^^^^^^^^^^^
-  Error: structural comparison has a function operand [invalid-function-comparison]
+  Warning 0 [invalid-function-comparison]: structural comparison has a function operand
     
   File "length.ml", line 1, characters 18-36:
   1 | let is_empty xs = List.length xs = 0

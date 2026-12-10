@@ -203,12 +203,10 @@ module Report : sig
       message) — the order is the report's; [Finding.compare] supplies the
       non-rule keys. *)
 
-  val iter_findings :
-    t -> (rule:string -> severity:Rule.Severity.t -> Finding.t -> unit) -> unit
+  val iter_findings : t -> (rule:string -> Finding.t -> unit) -> unit
   (** [iter_findings rep f] calls [f] on each finding in {!findings} order with
-      its emitting rule's name and its render-time severity, derived from the
-      emitting rule's group ([Rule.Severity.of_group]). The allocation-free path
-      renderers use: the flattened view is memoized once per report value. *)
+      its emitting rule's name. The allocation-free path renderers use: the
+      flattened view is memoized once per report value. *)
 
   val units : t -> (string * outcome) list
   (** [units rep] is the outcome of every roster entry, keyed by source path, in

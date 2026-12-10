@@ -1,11 +1,11 @@
 litany explain prints one rule's full story from its declaration: the
-header line, the policy line (group, derived severity, stability,
-introducing release, fix promise, default state), then the complete
-markdown doc — the same source odoc renders on the docs site.
+header line, the policy line (group, stability, introducing release, fix
+promise, default state), then the complete markdown doc — the same source
+odoc renders on the docs site.
 
   $ litany explain needless-list-length
   needless-list-length — List.length compared with 0 or 1 to test emptiness
-  perf · warning · stable · since 1.0 · fix: sometimes · on by default
+  perf · stable · since 1.0 · fix: sometimes · on by default
   
   Comparing `List.length` with a constant zero or one to ask "is this
   list empty?" walks the whole list to answer a constant-time question.

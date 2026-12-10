@@ -20,45 +20,45 @@
     returns a fix is a rule failure, and every [Always] rule's fixture must
     exercise a compiled [.fixed] golden.
 
-    Group is policy: the {!Group} names the semantic category, and severity plus
-    on-by-default derive from it at render time; nothing per-finding. A
+    Group is policy: the {!Group} names the semantic category, and
+    on-by-default derives from it; nothing per-finding. A
     [Stability.Nursery] rule is off regardless of group and graduates by corpus
     evidence without changing name or group.
 
     Rule failures are isolated: a callback that raises fails that rule on that
     unit, the run continues, and the exit code becomes 3. *)
 
-(** {1:policy Groups, stability, severity} *)
+(** {1:policy Groups and stability} *)
 
 (** Semantic categories. *)
 module Group : sig
   (** The type for rule groups — the semantic category of what a rule detects.
-      Selection by group name ([select = ["style"]]) and severity both derive
-      from it. Each definition is the test a reviewer applies when a rule is
-      added or regrouped; [doc/manual/rules.md] mirrors this list. *)
+      Selection by group name ([select = ["style"]]) and the default set
+      derive from it. Each definition is the test a reviewer applies when a
+      rule is added or regrouped; [doc/manual/rules.md] mirrors this list. *)
   type t =
     | Correctness
         (** Code that is wrong as written: it raises, answers a constant, or
             computes something other than what it spells, whatever the
-            program around it intends. Error, on by default. *)
+            program around it intends. On by default. *)
     | Suspicious
         (** Code that is probably not what was meant: legal, sometimes
             intended, but misleading enough that a maintainer reading the
-            finding usually changes it. Warning, on by default. *)
+            finding usually changes it. On by default. *)
     | Perf
         (** Needless work: an equivalent spelling allocates, traverses, or
-            copies less. Warning, on by default. *)
+            copies less. On by default. *)
     | Style
         (** A simpler exact spelling exists: the rewrite is exact (shipped as
             a fix where it can be), and maintainers take it when offered.
-            Warning, off by default; inside [all]. *)
+            Off by default; inside [all]. *)
     | Pedantic
         (** True by contract, but maintainers rarely act on the finding
             (would-act near zero in the record) or the rule encodes an
-            opinion. Warning, off by default, and outside [all]: selected by
+            opinion. Off by default, and outside [all]: selected by
             [pedantic] or by name. *)
     | Restriction
-        (** Legitimate code, restricted by house policy. Warning, off — and
+        (** Legitimate code, restricted by house policy. Off — and
             outside [all]; cherry-picked. *)
 
   val all : t list
@@ -72,22 +72,6 @@ module Group : sig
 
   val pp : Format.formatter -> t -> unit
   (** [pp ppf g] formats {!to_string}. *)
-end
-
-(** Render-time severity, derived from the group. *)
-module Severity : sig
-  (** The type for severities. Severity is never per-finding data: it is the
-      emitting rule's group's policy at render time. *)
-  type t = Error | Warning  (** *)
-
-  val of_group : Group.t -> t
-  (** [of_group g] is the severity of [g]'s findings: [Error] for
-      [Group.Correctness], [Warning] otherwise. This is the one severity
-      channel: the engine derives every finding's render-time severity as
-      [of_group (group r)] of its emitting rule. *)
-
-  val pp : Format.formatter -> t -> unit
-  (** [pp ppf s] formats [s] in lowercase — ["error"] or ["warning"]. *)
 end
 
 (** Stability tiers. *)

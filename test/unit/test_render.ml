@@ -287,18 +287,17 @@ let golden_tests =
                failed \xc2\xb7 2 findings\n"
             out;
           equal int 1 (Engine.Report.exit_code rep));
-      test "an error-severity rule renders Error with the rule in the message"
-        (fun () ->
+      test "a correctness rule prints the one form" (fun () ->
           equal string
             "File \"fixtures/engine/plain/emit_a.ml\", line 1, characters 13-15:\n\
              1 | let answer = 41 + 1\n\
             \                 ^^\n\
-             Error: int constant [flag-int]\n\
+             Warning 0 [flag-int]: int constant\n\
              \032\032\n\
              File \"fixtures/engine/plain/emit_a.ml\", line 1, characters 18-19:\n\
              1 | let answer = 41 + 1\n\
             \                      ^\n\
-             Error: int constant [flag-int]\n\n\
+             Warning 0 [flag-int]: int constant\n\n\
              1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 2 findings\n"
             (render
                (report
@@ -454,12 +453,6 @@ let color_tests =
               "File \"fixtures/engine/plain/emit_a.ml\", line 1, characters \
                13-15:\n"
             out);
-      test "errors paint red" (fun () ->
-          contains ~sub:"\027[31mError\027[0m: int constant [flag-int]\n"
-            (render ~color:true
-               (report
-                  ~rules:[ flag_int ~group:Rule.Correctness () ]
-                  [ entry_a () ])));
       test "no color by default" (fun () ->
           not_contains ~sub:"\027["
             (render (report ~rules:[ flag_int () ] [ entry_a () ])));
@@ -517,24 +510,6 @@ let grammar_tests =
           is_true
             (String.starts_with ~prefix:"int constant\n  fix (safe): 42\n"
                only.message));
-      test "errors parse as errors with the rule in the message" (fun () ->
-          let out =
-            render
-              (report
-                 ~rules:[ flag_int ~group:Rule.Correctness () ]
-                 [ entry_a () ])
-          in
-          let reports = Ocamlc_loc.parse out in
-          equal (list string) [ a_loc "13-15"; a_loc "18-19" ] (locations out);
-          equal (list string) [ "error"; "error" ]
-            (List.map
-               (fun (r : Ocamlc_loc.report) -> show_severity r.severity)
-               reports);
-          is_true
-            (List.for_all
-               (fun (r : Ocamlc_loc.report) ->
-                 String.starts_with ~prefix:"int constant [flag-int]" r.message)
-               reports));
       test "multi-line messages survive the parser's indent normalization"
         (fun () ->
           let out =

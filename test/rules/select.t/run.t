@@ -40,7 +40,7 @@ litany sees the terminal vantage of the nested project.)
   File "funcmp.ml", line 3, characters 13-24:
   3 | let broken = compare f g
                    ^^^^^^^^^^^
-  Error: structural comparison has a function operand [invalid-function-comparison]
+  Warning 0 [invalid-function-comparison]: structural comparison has a function operand
     
   File "warnattr.ml", line 1, characters 0-17:
   1 | [@@@warning "-a"]
@@ -66,7 +66,7 @@ of claiming the name is unknown.
   File "funcmp.ml", line 3, characters 13-24:
   3 | let broken = compare f g
                    ^^^^^^^^^^^
-  Error: structural comparison has a function operand [invalid-function-comparison]
+  Warning 0 [invalid-function-comparison]: structural comparison has a function operand
     
   File "warnattr.ml", line 1, characters 0-17:
   1 | [@@@warning "-a"]

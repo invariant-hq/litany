@@ -36,11 +36,8 @@ let explain name =
   | Error code -> code
   | Ok r ->
       Printf.printf "%s — %s\n" (Litany.Rule.name r) (Litany.Rule.summary r);
-      Printf.printf "%s · %s · %s · since %s · fix: %s · %s\n"
+      Printf.printf "%s · %s · since %s · fix: %s · %s\n"
         (Litany.Rule.Group.to_string (Litany.Rule.group r))
-        (match Litany.Rule.Severity.of_group (Litany.Rule.group r) with
-        | Litany.Rule.Severity.Error -> "error"
-        | Litany.Rule.Severity.Warning -> "warning")
         (Litany.Rule.Stability.to_string (Litany.Rule.stability r))
         (Litany.Rule.since r) (Cli_common.fix_word r)
         (if Litany.Rule.on_by_default r then "on by default"
@@ -62,7 +59,7 @@ let man =
     `S Manpage.s_description;
     `P
       "$(iname) prints one rule's full story: a header line (name and \
-       summary), its policy line (group, derived severity, stability, \
+       summary), its policy line (group, stability, \
        introducing release, fix promise, default state), then the rule's \
        complete Markdown documentation — what fires, why it matters, a \
        bad/good pair, and what deliberately does not fire. The text is the \

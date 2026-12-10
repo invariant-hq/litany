@@ -852,10 +852,6 @@ let suppression_tests =
             ]
             (suppressed_shape rep);
           equal int 1 (Report.exit_code rep));
-      test "audit findings render as warnings" (fun () ->
-          let rep = run ~rules:[ flag_int () ] [ allow_entry alw_source ] in
-          Report.iter_findings rep (fun ~rule:_ ~severity _ ->
-              is_true (severity = Rule.Severity.Warning)));
       test "audits are gated off when the rule is known but unselected"
         (fun () ->
           let rep =
@@ -1171,27 +1167,6 @@ let report_tests =
               ~load ()
           in
           equal int 2 !loads);
-      test "severity derives from the emitting rule's group" (fun () ->
-          let severities rep =
-            let acc = ref [] in
-            Report.iter_findings rep (fun ~rule:_ ~severity _ ->
-                acc := severity :: !acc);
-            List.rev !acc
-          in
-          let sev_t =
-            Testable.make ~pp:Rule.Severity.pp
-              ~equal:(fun (a : Rule.Severity.t) b -> a = b)
-          in
-          let correctness =
-            run ~rules:[ flag_int ~group:Rule.Correctness () ] [ entry_a () ]
-          in
-          equal (list sev_t)
-            [ Rule.Severity.Error; Rule.Severity.Error ]
-            (severities correctness);
-          let suspicious = run ~rules:[ flag_int () ] [ entry_a () ] in
-          equal (list sev_t)
-            [ Rule.Severity.Warning; Rule.Severity.Warning ]
-            (severities suspicious));
       test "project rules: none selected reads an empty disposition list"
         (fun () ->
           let rep = run [ entry_a () ] in
