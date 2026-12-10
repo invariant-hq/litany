@@ -43,6 +43,32 @@
   so a `(test)` stanza's units are executables. The unit file's `source`
   field is optional, `litany units` saves none, and a unit whose artifact
   could not be decoded is named by its artifact path.
+- **Breaking: one suppression attribute, with a reason.**
+  `[@litany.allow "RULE: REASON"]` is the one attribute; an allow without
+  a reason is an `unused-allow` finding at the attribute. Each change and
+  what replaces it:
+  - `[@litany.expect "RULE: REASON"]` is deprecated: it reads exactly as
+    an allow (same matching, same audit). `unfulfilled-expect` is gone: a
+    stale expect is an `unused-allow` finding, and a config or flag naming
+    `unfulfilled-expect` gets the unknown-rule error. Rename `expect` to
+    `allow`.
+  - `[@@litany.root "REASON"]` is retired: it is an `unused-allow` finding
+    at the attribute, in an implementation or an interface. On the
+    declaration, write `[@@litany.allow "dead-code: REASON"]`: it makes
+    the declaration a root of the dead-code collector, so it and what it
+    uses stay alive (and it is no `unused-export` candidate).
+  - The `unused-allow` deletion fix is unsafe: `--fix` alone keeps a
+    stale allow, `--fix --unsafe` deletes it, so a rule that regresses
+    does not silently erase its acceptances.
+  - A `(per-path ...)` form without `(reason ...)` does not parse (exit 2,
+    `(per-path ...) requires (reason ...)` at the form's line), whatever
+    it ignores; add the reason.
+  - The text summary counts accepted findings as `· N accepted` (was
+    `· N suppressed`); the JSON trailer lists each in a new `accepted`
+    array with its rule, location, message and reason (the `suppressed`
+    count keeps its name).
+  - `Litany.Engine.Report.expected` and `Suppress.Directive.kind` are
+    gone; `Config_file.Per_path.reason` is a `string`.
 - The default set is 28 rules, down from 30.
   `suspicious-write-only-ref` and `manual-input-all` graduate into it,
   and `suspicious-physical-equality`, narrowed, joins it as a
