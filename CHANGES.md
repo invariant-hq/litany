@@ -56,7 +56,7 @@
     at the attribute, in an implementation or an interface. On the
     declaration, write `[@@litany.allow "dead-code: REASON"]`: it makes
     the declaration a root of the dead-code collector, so it and what it
-    uses stay alive (and it is no `unused-export` candidate).
+    uses stay alive.
   - The `unused-allow` deletion fix is unsafe: `--fix` alone keeps a
     stale allow, `--fix --unsafe` deletes it, so a rule that regresses
     does not silently erase its acceptances.
@@ -69,6 +69,36 @@
     count keeps its name).
   - `Litany.Engine.Report.expected` and `Suppress.Directive.kind` are
     gone; `Config_file.Per_path.reason` is a `string`.
+- **Breaking: dead code read from the typed tree, by declaration.**
+  `dead-code` and `unused-export` build one graph: a node per value
+  declaration of a unit's own files, an edge per use, read from the typed
+  tree. Each change:
+  - `dead-code` reports every value declaration no root reaches — a
+    module-level definition as well as an export — once, as `NAME is
+    unused` or `NAME is used only by unused code (USER)` (was `NAME is
+    never used in this workspace`). The roots are every module-level
+    effect of every unit, tests included; library exports unless
+    `(closed-world true)`; and declarations carrying an allow for
+    `dead-code`, in the `.ml` or the `.mli`.
+  - `unused-export`, under `(closed-world true)`, reports a live export
+    every user of which is in its own unit. It never fires with
+    `dead-code` on one declaration, and an allow for `dead-code` no
+    longer exempts a declaration from it (the allow names `dead-code`
+    alone). In the open world it reports nothing.
+  - A qualified use (`Alpha.used`) names that declaration, not its whole
+    unit; a use a rewriter wrote counts; a functor instance's members
+    (`SM.add_to_list`, at the standard library's `map.mli`) are never
+    candidates; an inclusion check (an ascription, a functor
+    application, packing a first-class module) uses the definitions it
+    requires.
+  - A unit is its object directory and its name: two executables each
+    with a `main.ml` no longer withhold the project rules.
+    `Engine.Report.Ambiguous`, its roster line and the JSON roster's
+    `ambiguous` state are gone.
+  - `Unit.deps`, `Unit.Dep`, `Unit.unit_refs` and `Unit.implementations`
+    are gone; `Unit.declaration_dependencies`, `Unit.object_dir` and
+    `Unit.import_dir` are new. The compiler's occurrence table is no
+    longer read. The unit payload is v7.
 - The default set is 28 rules, down from 30.
   `suspicious-write-only-ref` and `manual-input-all` graduate into it,
   and `suspicious-physical-equality`, narrowed, joins it as a
