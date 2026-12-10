@@ -53,8 +53,15 @@ These conventions bind every rule:
 `open Litany` is a rule file's single open. The SDK facade re-exports
 litany's modules (`Rule`, `Ctx`, `Pat`, `Unit`, `Source`, `Finding`,
 `Fix`, `Span`) alongside the compiler's own `Typedtree`, `Parsetree`, `Asttypes`,
-`Longident`, `Types`, `Location`, `Path`, `Ident`, `Predef`, and `Shape`.
-Rules see the compiler's real trees, nothing wrapped.
+`Longident`, `Types`, `Location`, `Path`, `Ident`, `Predef`, `Shape`, and
+`Tast_iterator`. Rules see the compiler's real trees, nothing wrapped.
+
+Those modules are the SDK, and the SDK is the whole compatibility promise
+of the `litany` library: the first two sections of `lib/litany.mli`. The
+facade's third section, the driver machinery (`Engine`, `Driver`,
+`Render`, `Adapter`, ...), is in scope under `open Litany` too, but it is
+promised to nobody, and a rule that names it is out of contract.
+`test/rules/namespace_discipline.sh` holds the catalog to that by grep.
 
 `lib/rules/unsafe_obj_magic.ml`, complete apart from the license header:
 
@@ -238,13 +245,13 @@ Three additions, all in `lib/rules/`:
 2. `module My_rule = My_rule` in `litany_rules.ml` and `.mli`;
 3. `My_rule.rule` in `Litany_rules.all`.
 
-Duplicate names abort at startup. Third parties do the same thing out of
-tree: depend on `litany` and build a custom composition root passing
-`Litany_rules.all @ My_rules.all`. Extension is by recompilation; there is
-no dynlink. The complete composition root — some 25 lines against
-`Litany.Driver` and a stock adapter, plus a two-stanza `dune` file — is
-the recipe in [build-integration](../manual/build-integration.md), "A
-custom binary".
+A name or former name claimed by two rules aborts at startup. Third
+parties do the same thing out of tree: a library depending on `litany`,
+and a binary whose whole `main.ml` is
+`let () = Litany_cli.main (Litany_rules.all @ My_rules.all)`, against the
+installed `litany`, `litany.rules` and `litany.cli`. Extension is by
+recompilation; there is no dynlink. The recipe is
+[adding-rules](../manual/adding-rules.md).
 
 ## The fixture and its suite
 

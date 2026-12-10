@@ -331,12 +331,15 @@ The manual, in reading order:
 - [fixing.md](doc/manual/fixing.md) — the fix model
 - [build-integration.md](doc/manual/build-integration.md) — in-build
   integration, non-dune builds, cache, workers, CI
+- [adding-rules.md](doc/manual/adding-rules.md) — your own rules in your
+  own binary, without a fork
 
 For contributors: [doc/dev/design.md](doc/dev/design.md) is the
 project's constitution — the laws, the unit contract, the adapters;
 [doc/dev/rule-authoring.md](doc/dev/rule-authoring.md) is the rule
 SDK guide, and the catalog extends by recompilation — a rule pack is an
-ordinary library and a custom binary is a page of code.
+ordinary library and a custom binary is one line
+([doc/manual/adding-rules.md](doc/manual/adding-rules.md)).
 
 ## Development
 

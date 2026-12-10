@@ -297,10 +297,11 @@ and graduate on corpus evidence without changing name or group — a
 `Restriction` rule graduates on precision, desirability being the adopting
 workspace's call.
 
-Registration is one list (`Litany_rules.all`); duplicate names abort at
-startup. Third parties extend by recompiling — a custom composition root
-passing `Litany_rules.all @ My_rules.all`. No dynlink: there is no ABI
-story, and an unsalted foreign rule set would poison the
+Registration is one list (`Litany_rules.all`); a name or former name
+claimed by two rules aborts at startup (`Litany_cli.main`). Third parties
+extend by recompiling — a binary of their own,
+`Litany_cli.main (Litany_rules.all @ My_rules.all)`. No dynlink: there is
+no ABI story, and an unsalted foreign rule set would poison the
 binary-digest-keyed cache.
 
 Cross-module rules are one constructor: `Rule.project ~collect ~report`,
@@ -575,11 +576,12 @@ the namespace:
 - the facade (`litany.ml`) is the only aggregate, and its SDK section holds
   a module iff a rule author is meant to see it under `open Litany`; the
   driver machinery sits in a second, unpromised section because one wrapped
-  library has no other way to expose it to `bin/` and the suites;
+  library has no other way to expose it to the command line (`cli/`) and
+  the suites;
 - driver modules carry no rule-author compatibility promise, and a rule that
   names one is out of contract — frozen by grep in `test/rules/`, the way
   the `Litany_*` spelling used to be. A helper shared by the driver and
-  `bin/` earns a domain of its own or stays duplicated — "both sides use
+  `cli/` earns a domain of its own or stays duplicated — "both sides use
   it" is not a membership law (`Litany.Driver.under_build` is the watched
   precedent).
 
@@ -613,10 +615,12 @@ the namespace:
 `Litany.Digest0` and `Litany.Dune_describe` are test-reachable internals
 (plain comments, not odoc — no promise).
 
-`bin/` is the composition root — thin composition only: the five public
-commands (`check`, `rules`, `explain`, `unit`, `units`), one
-`Cli_*` module each, cmdliner terms, flag validation, adapter selection.
-The run itself is `Litany.Driver`. Dev workflows (fixtures, corpus triage)
+`cli/` (`litany.cli`) is the command line — thin composition only: the
+five public commands (`check`, `rules`, `explain`, `unit`, `units`), one
+`Cli_*` module each, cmdliner terms, flag validation, adapter selection,
+all behind `Litany_cli.main`, over the catalog it is given. `bin/` is the
+stock binary, `Litany_cli.main Litany_rules.all`. The run itself is
+`Litany.Driver`. Dev workflows (fixtures, corpus triage)
 are never public CLI.
 
 **The progress line.** A check spends its wall clock in three stretches —
@@ -641,8 +645,8 @@ publication), `Litany.Suggest.suggest` (the did-you-mean metric),
 `Litany.Apply.correct` (fix verification: digest re-check, then
 reparse-or-nothing), the catalog's `Normalized_slice` (normalized
 source-slice equality) and `List_recursion` (the manual-list family's
-recursion view), and the catalog listing spelled once at
-`Cli_common.catalog`.
+recursion view), and name-or-alias lookup over the catalog at
+`Cli_common.find_rule`.
 
 ## Dependency DAG
 
@@ -651,8 +655,9 @@ module reference, not a library boundary).
 Arrows point at dependencies; `[C]` marks `compiler-libs.common` edges.
 
 ```
-bin ──> driver, adapter, config_file, engine, render, roster, progress,
-        rules + the facade                                              [C]
+bin ──> cli, rules
+cli ──> driver, adapter, config_file, engine, render, roster, progress,
+        rules (closed-world variants) + the facade                      [C]
 litany (facade) ──> span, fix, finding, source, unit, pat, rule [C]
 rules ──> litany (facade)
 driver ──> engine, render, apply, adapter, cache, roster, rule, unit,
@@ -748,12 +753,15 @@ Standing decisions that shape the tree; each is stated in full here.
   true))` in the `litany` file, no command-line twin. The world assumption
   is a workspace property, not a per-run choice, and it participates in
   the cache key.
-- **Two libraries + bin.** The per-domain library swarm merged into one
+- **Three libraries + bin.** The per-domain library swarm merged into one
   `litany` plus `litany_rules` — flat and `(wrapped false)` at first, then
   wrapped, once dropping the `litany_` file prefix made the wrapper the only
   namespace left; `bin/`'s thick
-  middle became `Litany.Driver`; an earlier plan for a separate
-  `litany_cli` extension library was reversed in favor of the documented
-  thin-bin recipe ([build-integration.md](../manual/build-integration.md),
-  A custom binary). The engine-unreachable invariant weakened to namespace
-  discipline (see Dependency DAG).
+  middle became `Litany.Driver`. A thin-bin recipe against the driver
+  stood in for a cli library until a fork had to copy `bin/` to add two
+  rules; the command line is now `litany.cli` (`Litany_cli.main`), and
+  `litany`, `litany.rules` and `litany.cli` are installed
+  ([adding-rules.md](../manual/adding-rules.md)). The engine stays in
+  `litany`: the facade's SDK section is the promise, and the
+  engine-unreachable invariant is namespace discipline (see Dependency
+  DAG).

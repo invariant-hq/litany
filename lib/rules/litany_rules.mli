@@ -6,14 +6,14 @@
 (** The built-in rule catalog.
 
     One module per rule, each a single {!Litany.Rule.t} value built against the
-    [Litany] facade alone, plus {!all} — the list the stock composition root
-    passes to the engine. Rule identity is the metadata name, never the module:
+    [Litany] facade alone, plus {!all} — the catalog the stock binary passes to
+    [Litany_cli.main]. Rule identity is the metadata name, never the module:
     configuration, suppression, and output all speak [needless-list-length], not
     [Needless_list_length].
 
     Third parties compose their own catalog by recompiling:
-    [Litany_rules.all @ My_rules.all] in a custom [bin/] (see the extension
-    model in [Litany]). *)
+    [Litany_cli.main (Litany_rules.all @ My_rules.all)] in a binary of their own
+    ([doc/manual/adding-rules.md]). *)
 
 (** {1:rules Rules} *)
 
@@ -119,4 +119,5 @@ module Used_underscore_binding = Used_underscore_binding
 
 val all : Litany.Rule.t list
 (** [all] is every built-in rule, in alphabetical order of rule name. Names are
-    unique — the engine refuses duplicate names at startup. *)
+    unique, former names included — [Litany_cli.main] refuses a catalog that
+    claims a name twice. *)

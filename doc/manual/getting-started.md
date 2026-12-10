@@ -215,3 +215,5 @@ See [suppression.md](suppression.md).
 - [build-integration.md](build-integration.md) — findings in your editor
   via one in-build rule, non-dune builds, the result cache, parallel
   workers, CI, output formats.
+- [adding-rules.md](adding-rules.md) — your own rules in your own
+  binary.

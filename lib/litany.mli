@@ -7,9 +7,11 @@
 
     [litany] is one wrapped library: every domain is a module of this one, so
     [Litany.Engine] is the engine and [Litany.Driver] the check driver. The
-    first two sections below are the SDK — what a rule author sees and what
-    carries a compatibility promise; {!section:internals} is the driver
-    machinery, exposed for [bin/] and the test suites and promised to nobody.
+    first two sections below are the SDK — what a rule author sees, and the
+    library's whole compatibility promise: the eight modules of {!section:sdk}
+    and the compiler modules of {!section:compiler}. {!section:internals} is
+    the driver machinery, exposed for the command line ([Litany_cli]) and the
+    test suites and promised to nobody.
 
     [open Litany] is a rule file's single open: it re-exports Litany's own
     modules alongside the compiler's [Typedtree], [Parsetree], [Asttypes],
@@ -27,13 +29,11 @@
     built-in catalog lives beside it in [Litany_rules] — one module per rule
     plus [Litany_rules.all], each rule a client of exactly this facade.
 
-    Third parties extend by recompiling: a custom [bin/] that passes
-    [Litany_rules.all @ My_rules.all] where the stock composition root passes
-    the catalog is the whole extension model — no dynlink, which keeps the
-    cache's binary-digest key honest. The packaged recipe is the documented thin
-    composition root — some 25 lines against [Driver] and a stock adapter, in
-    [doc/manual/build-integration.md] (A custom binary). There is deliberately
-    no cli library: the recipe serves the need. *)
+    Third parties extend by recompiling: their own binary is
+    [Litany_cli.main (Litany_rules.all @ My_rules.all)], against the installed
+    [litany], [litany.rules] and [litany.cli] — the stock binary is
+    [Litany_cli.main Litany_rules.all]. No dynlink, which keeps the cache's
+    binary-digest key honest. The recipe is [doc/manual/adding-rules.md]. *)
 
 (** {1:sdk Litany modules}
 
@@ -68,10 +68,11 @@ module Tast_iterator = Tast_iterator
 (** {1:internals Driver machinery}
 
     Not SDK vocabulary and no rule-author compatibility promise: these are the
-    domains the check driver, [bin/], and the test suites compose. [open Litany]
-    does put them in scope — the price of one wrapped library — but a rule that
-    names one is out of contract, and [test/rules/] freezes that discipline by
-    grep the way it used to freeze the [Litany_*] spelling. *)
+    domains the check driver, [Litany_cli], and the test suites compose.
+    [open Litany] does put them in scope — the price of one wrapped library —
+    but a rule that names one is out of contract, and [test/rules/] freezes
+    that discipline by grep the way it used to freeze the [Litany_*] spelling.
+    *)
 
 module Adapter = Adapter
 module Apply = Apply

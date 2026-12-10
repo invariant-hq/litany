@@ -486,65 +486,8 @@ across runs: sorted by path, byte offset, rule name.
 ## A custom binary: extending the catalog
 
 Litany extends by recompilation — no dynlink, which keeps the result
-cache's binary-digest key honest. A rule pack is an ordinary library
-written against `open Litany` (see
-[rule-authoring](../dev/rule-authoring.md)); a custom binary passes the
-extended catalog where the stock composition root passes the built-in one.
-The whole binary is this file (compiles as written against the `litany` +
-`litany_rules` pair):
-
-```ocaml
-(* main.ml — the whole custom binary: the stock catalog plus your rules. *)
-let () =
-  let root = "." in
-  let rules = Litany_rules.all @ My_rules.all in
-  let progress = Litany.Progress.v ~enabled:true ~jobs:1 in
-  let code =
-    match Litany.Adapter.Dune.roster ~progress ~root () with
-    | Error e -> Litany.Driver.refuse "%a" Litany.Adapter.Dune.pp_error e
-    | Ok (roster, build) ->
-        let cache =
-          Litany.Driver.Result_cache.setup ~cache_dir:None ~no_cache:false
-            ~root ~rules
-        in
-        let rebuild () = Litany.Adapter.Dune.roster ~progress ~root () in
-        let code =
-          Litany.Driver.run_check ~progress ~rebuild:(Some rebuild)
-            ~format:Litany.Driver.Text ~jobs:None ~cache roster
-            ~build_failed:(build = Litany.Adapter.Dune.Failed)
-            ~rules ~catalog:rules ~keep:None ~paths:[] ~fix:None
-            ~explain_withheld:false
-        in
-        Option.iter
-          (fun c -> Litany.Driver.Result_cache.finish c ~stats:false)
-          cache;
-        code
-  in
-  exit code
-```
-
-with the two-stanza build:
-
-```
-(executable
- (name main)
- (libraries litany litany_rules my_rules))
-
-; the rule pack, in its own directory: [litany] is its only dependency
-(library
- (name my_rules)
- (libraries litany))
-```
-
-Flags, selection, the config file, and the other subcommands are the stock
-`bin/`'s value-add; none of them is required. `Litany.Driver.run_check` is
-the whole run — the engine pass, the admission listing's skips, the report
-page, the exit code under the 0/1/2 contract — and each argument shown is
-the stock binary's default. To lint artifacts without dune, swap the
-roster call for a unit file's (`Litany.Adapter.Unit_file.decode`, then
-`Litany.Roster.with_vouched true` if the build that made them succeeded)
-and pass `~rebuild:None ~build_failed:false` — that lane runs one pass
-over existing artifacts. For the
-full CLI instead, copy `bin/` from the litany tree: the catalog is spelled
-at exactly one site (`Cli_common.catalog`), so the copy's whole delta is
-that line.
+cache's binary-digest key honest. A binary with rules of your own is one
+line against the installed libraries,
+`let () = Litany_cli.main (Litany_rules.all @ My_rules.all)`, and has
+every command, flag, and build integration on this page.
+[adding-rules](adding-rules.md) is the recipe.
