@@ -79,6 +79,16 @@ module Name : sig
   (** [to_string n] is [n]'s canonical rendering — the parse input with the
       parenthesized-operator leaf form. [of_string (to_string n)] is [Ok n]. *)
 
+  val modules : t -> string list
+  (** [modules n] is [n]'s module components, outermost first: [["Stdlib";
+      "Option"]] for [Stdlib.Option.map]. *)
+
+  val leaf : t -> string
+  (** [leaf n] is [n]'s last component, an operator bare: ["map"], ["&&"]. *)
+
+  val is_operator : t -> bool
+  (** [is_operator n] is [true] iff [n]'s leaf is an operator symbol. *)
+
   val equal : t -> t -> bool
   (** [equal n n'] is [true] iff the names' components are equal. *)
 
@@ -398,6 +408,16 @@ module Scope : sig
       aliased module whose signature cannot be read, a functor, a local named
       module type, an unbound-name marker — answers [false]. A [false] means
       "not proven to resolve to [n]", never "proven different". *)
+
+  val resolves_nil : t -> Env.t -> bool
+  (** [resolves_nil sc env] is [true] iff [[]], written where [env] is the
+      typing environment, is the predefined empty list: no type, exception or
+      open newer in [env]'s summary declares a constructor [[]]. The
+      constructor-namespace counterpart of {!resolves}, read the same way and
+      proof-shaped the same way: an open whose signature cannot be read
+      answers [false]. Type-directed disambiguation, which can pick the
+      predefined [[]] past a shadow, is not replayed: such a site answers
+      [false]. *)
 
   val matches_module : t -> Module_path.t -> Shape.Uid.t -> bool
   (** [matches_module sc p uid] is [true] iff [uid] is inside the module [p]

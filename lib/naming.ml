@@ -92,6 +92,9 @@ module Name = struct
     go [] 0
 
   let to_string n = n.repr
+  let modules n = n.modules
+  let leaf n = leaf_body n.leaf
+  let is_operator n = match n.leaf with Operator _ -> true | Lident _ -> false
   let components n = n.modules @ [ leaf_body n.leaf ]
   let equal n n' = String.equal n.repr n'.repr
   let compare n n' = List.compare String.compare (components n) (components n')
@@ -1129,6 +1132,51 @@ module Resolver = struct
                     (fun tagged -> walk tagged rest))
         in
         Option.bind (summary_head t s head) (fun tagged -> walk tagged inner)
+
+  (* The constructor namespace, for the one constructor a fix writes: [[]].
+     The newest type, exception or open that declares a constructor [[]]
+     takes it; the predefined [list] type is itself an [Env_type] entry of
+     the initial environment, recognised by its constructor's predefined
+     ident. An open whose signature cannot be read proves nothing. *)
+  let declares_nil (td : Types.type_declaration) =
+    match td.type_kind with
+    | Types.Type_variant (cs, _) ->
+        List.find_map
+          (fun (cd : Types.constructor_declaration) ->
+            if String.equal (Ident.name cd.cd_id) "[]" then
+              Some (Ident.same cd.cd_id Predef.ident_nil)
+            else None)
+          cs
+    | _ -> None
+
+  let signature_declares_nil sg =
+    List.exists
+      (function
+        | Types.Sig_type (_, td, _, _) -> Option.is_some (declares_nil td)
+        | Types.Sig_typext (id, _, _, _) -> String.equal (Ident.name id) "[]"
+        | _ -> false)
+      sg
+
+  let rec summary_nil t s =
+    match (s : Env.summary) with
+    | Env_empty -> true
+    | Env_type (rest, _, td) -> (
+        match declares_nil td with
+        | Some predef -> predef
+        | None -> summary_nil t rest)
+    | Env_extension (_, id, _) when String.equal (Ident.name id) "[]" -> false
+    | Env_open (rest, p) -> (
+        match summary_path t rest p with
+        | None -> false
+        | Some tagged ->
+            (not (signature_declares_nil (ctx_sig tagged)))
+            && summary_nil t rest)
+    | s -> (
+        match summary_parent s with
+        | None -> true
+        | Some rest -> summary_nil t rest)
+
+  let nil_at t env = summary_nil t (Env.summary env)
 end
 
 module Scope = struct
@@ -1195,6 +1243,8 @@ module Scope = struct
         List.exists (Shape.Uid.equal uid)
           (canonical @ List.concat_map sc.intra canonical)
     | None -> false
+
+  let resolves_nil sc env = Resolver.nil_at (Resolver.spelling sc.resolver) env
 
   let accepted_module sc p =
     let key = Module_path.to_string p in
