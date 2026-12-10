@@ -545,6 +545,19 @@ module Export : sig
       derived rows. Exports are fact inputs for project rules; findings still
       anchor only in the editable source, per the emit contract. *)
 
+  val implementation : t -> (Shape.Uid.t * Location.t) option
+  (** [implementation x] is [x]'s declaration in the unit's implementation:
+      its definition UID and the location of the name it declares — a [let]
+      binder, an [external], a type's or an exception's name — in the
+      editable source, where a finding about the row anchors. For a derived
+      row it is the row's own UID; for an interface-sourced row, the
+      definition the artifact pairs with the interface declaration
+      ({!Unit.implementations}), never a declaration that only shares the
+      name. [None] for module rows, and for a row whose definition no
+      structure of the implementation declares that its root reaches through
+      module bindings, [include]s and ascriptions (an [include] of another
+      module, a functor's result). Computed with the rows. *)
+
   val pp : Format.formatter -> t -> unit
   (** [pp ppf x] formats [x] for debugging. The output is not stable. *)
 end

@@ -87,23 +87,19 @@ let structure_level ctx =
   | [ Ctx.Node.Structure_item { str_desc = Typedtree.Tstr_value _; _ } ] -> true
   | _ -> false
 
-(* The export gate. Derived exports (no decoded interface) carry the
-   definition UIDs bound_var reports — an exact join. Interface-sourced
-   exports carry interface UIDs, so the join is the interface's value
-   names at the unit's root — module-level linking's own nominal rule. *)
-let exported u name uid =
-  let value_named x =
-    Unit.Export.kind x = Unit.Export.Value
-    && String.equal (Unit.Export.name x) name
-  in
-  match Unit.interface u with
-  | None ->
-      List.exists
-        (fun x ->
-          Unit.Export.kind x = Unit.Export.Value
-          && Shape.Uid.equal (Unit.Export.uid x) uid)
-        (Unit.exports u)
-  | Some _ -> List.exists value_named (Unit.exports u)
+(* The export gate: some value row of the export index is implemented by
+   this very binding ([Unit.Export.implementation], a UID join — derived
+   rows carry the definition UID [bound_var] reports, interface rows the
+   definition the artifact pairs with the interface declaration). *)
+let exported u uid =
+  List.exists
+    (fun x ->
+      Unit.Export.kind x = Unit.Export.Value
+      &&
+      match Unit.Export.implementation x with
+      | Some (def, _) -> Shape.Uid.equal def uid
+      | None -> false)
+    (Unit.exports u)
 
 let rule =
   Rule.binding meta @@ fun ctx vb ->
@@ -115,7 +111,6 @@ let rule =
     | Some (name, uid) ->
         if
           transposable (spine [] vb.Typedtree.vb_pat.pat_type)
-          && structure_level ctx
-          && exported u name.Location.txt uid
+          && structure_level ctx && exported u uid
         then [ Finding.v ~loc:name.Location.loc message ]
         else []

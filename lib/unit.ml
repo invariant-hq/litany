@@ -237,12 +237,20 @@ let join_witness ~build_current ~recorded ~recorded_source ~path ~contents
 
 module Export = struct
   type kind = Value | Type | Module | Exception
-  type t = { uid : Shape.Uid.t; name : string; kind : kind; loc : Location.t }
+
+  type t = {
+    uid : Shape.Uid.t;
+    name : string;
+    kind : kind;
+    loc : Location.t;
+    implementation : (Shape.Uid.t * Location.t) option;
+  }
 
   let uid x = x.uid
   let name x = x.name
   let kind x = x.kind
   let loc x = x.loc
+  let implementation x = x.implementation
 
   let pp ppf x =
     Format.fprintf ppf "@[<h>%s %s (%a)@]"
@@ -828,7 +836,7 @@ let module_uses u m =
    never through aliases, named module types, or functor results — the
    wildcard also absorbs [Hidden] items and the item kinds 1.0 does not
    index. *)
-let rec exports_of_signature prefix acc (sg : Types.signature) =
+let rec exports_of_signature ~implementation prefix acc (sg : Types.signature) =
   List.fold_left
     (fun acc (item : Types.signature_item) ->
       match item with
@@ -838,6 +846,7 @@ let rec exports_of_signature prefix acc (sg : Types.signature) =
             name = prefix ^ Ident.name id;
             kind = Export.Value;
             loc = vd.val_loc;
+            implementation = implementation vd.val_uid;
           }
           :: acc
       | Sig_type (id, td, _, Exported) ->
@@ -846,6 +855,7 @@ let rec exports_of_signature prefix acc (sg : Types.signature) =
             name = prefix ^ Ident.name id;
             kind = Export.Type;
             loc = td.type_loc;
+            implementation = implementation td.type_uid;
           }
           :: acc
       | Sig_typext (id, ec, Text_exception, Exported) ->
@@ -854,6 +864,7 @@ let rec exports_of_signature prefix acc (sg : Types.signature) =
             name = prefix ^ Ident.name id;
             kind = Export.Exception;
             loc = ec.ext_loc;
+            implementation = implementation ec.ext_uid;
           }
           :: acc
       | Sig_module (id, _, md, _, Exported) -> (
@@ -864,25 +875,81 @@ let rec exports_of_signature prefix acc (sg : Types.signature) =
               name;
               kind = Export.Module;
               loc = md.md_loc;
+              implementation = None;
             }
             :: acc
           in
           match md.md_type with
-          | Mty_signature sub -> exports_of_signature (name ^ ".") acc sub
+          | Mty_signature sub ->
+              exports_of_signature ~implementation (name ^ ".") acc sub
           | _ -> acc)
       | _ -> acc)
     acc sg
+
+(* The implementation's declarations by definition UID, with the location
+   of each declared name: the binders of [let] items, externals, types,
+   and exceptions, in the root structure and every structure it reaches
+   through module bindings, [include]s and ascriptions — where export rows
+   can come from. Functor bodies and expressions are not reached. *)
+let declarations (str : Typedtree.structure) =
+  let tbl = Shape.Uid.Tbl.create 64 in
+  let add uid (name : string Location.loc) =
+    Shape.Uid.Tbl.replace tbl uid name.loc
+  in
+  let rec structure (str : Typedtree.structure) =
+    List.iter item str.Typedtree.str_items
+  and item (it : Typedtree.structure_item) =
+    match it.Typedtree.str_desc with
+    | Typedtree.Tstr_value (_, vbs) ->
+        List.iter
+          (fun (vb : Typedtree.value_binding) ->
+            List.iter
+              (fun (_, name, _, uid) -> add uid name)
+              (Typedtree.pat_bound_idents_full vb.vb_pat))
+          vbs
+    | Typedtree.Tstr_primitive vd -> add vd.val_val.Types.val_uid vd.val_name
+    | Typedtree.Tstr_type (_, ds) ->
+        List.iter
+          (fun (d : Typedtree.type_declaration) ->
+            add d.typ_type.Types.type_uid d.typ_name)
+          ds
+    | Typedtree.Tstr_exception te ->
+        let ext = te.Typedtree.tyexn_constructor in
+        add ext.ext_type.Types.ext_uid ext.ext_name
+    | Typedtree.Tstr_module mb -> module_expr mb.mb_expr
+    | Typedtree.Tstr_recmodule mbs ->
+        List.iter
+          (fun (mb : Typedtree.module_binding) -> module_expr mb.mb_expr)
+          mbs
+    | Typedtree.Tstr_include incl -> module_expr incl.incl_mod
+    | _ -> ()
+  and module_expr (me : Typedtree.module_expr) =
+    match me.mod_desc with
+    | Typedtree.Tmod_structure str -> structure str
+    | Typedtree.Tmod_constraint (me, _, _, _) -> module_expr me
+    | _ -> ()
+  in
+  structure str;
+  tbl
 
 let exports u =
   match u.exports with
   | Loaded v -> v
   | Not_loaded ->
-      let sg =
-        match interface u with
-        | Some sg -> sg.Typedtree.sig_type
-        | None -> u.implementation.Typedtree.str_type
+      let decls = declarations u.implementation in
+      let declared uid =
+        Option.map (fun loc -> (uid, loc)) (Shape.Uid.Tbl.find_opt decls uid)
       in
-      let v = List.rev (exports_of_signature "" [] sg) in
+      (* A derived row's UID is its definition's; an interface row's
+         definition is the one the artifact pairs with it ([intra]). *)
+      let sg, implementation =
+        match interface u with
+        | Some sg ->
+            ( sg.Typedtree.sig_type,
+              fun uid -> List.find_map declared (u.intra uid) )
+        | None -> (u.implementation.Typedtree.str_type, declared)
+      in
+      let v = List.rev (exports_of_signature ~implementation "" [] sg) in
       u.exports <- Loaded v;
       v
 

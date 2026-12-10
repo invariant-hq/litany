@@ -138,8 +138,8 @@ Constructors fix the callback's node type: `Rule.expr`, `Rule.pattern`,
 `Rule.binding`, `Rule.type_decl`, `Rule.let_group`, `Rule.module_binding`,
 `Rule.export` (one call per row of the unit's export index,
 `Unit.exports` — signature-walk rules; findings still anchor in the
-editable source, so a firing rule joins the row back to its
-implementation declaration), `Rule.attribute` (pre-PPX parsetree),
+editable source, at the implementing declaration the row carries,
+`Unit.Export.implementation`), `Rule.attribute` (pre-PPX parsetree),
 `Rule.source` (text), `Rule.project` (cross-module
 `collect`/`report`; `unused-export` and `dead-code` are its
 consumers). Callbacks are pure: a `Ctx.t` (or a `Source.t`) and the node

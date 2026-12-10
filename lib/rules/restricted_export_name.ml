@@ -41,17 +41,18 @@ has one, the implementation's own inferred signature when it
 does not — so an `.mli` decides what is exported, and an ml-only unit
 exports every root declaration, executables and tests included: their
 root names are surface to their own readers, and the tier keeps the
-rule opt-in. Findings anchor at the implementation's matching root
-declaration (`let`, `external`, or `type`), never in the `.mli`.
+rule opt-in. Findings anchor at the implementation's declaration of the
+exported name (its `let` binder, `external`, or `type`), never in the
+`.mli`.
 
 Without a `(rule restricted-export-name ...)` form, or with one holding
 no restrictions, the rule is inert. Names the interface hides, local
 bindings and type abbreviations inside functions or nested modules,
 module names, a forbidden suffix occurring mid-name, and names at the
 underscore limit deliberately do not fire. Recorded false negatives, in
-the safe direction: exported members of submodules (the export surface
-joins interface to implementation at the unit's root only) and exports
-satisfied by `include` (no root declaration to anchor at).
+the safe direction: exported members of submodules (outside the root
+surface the rule claims) and exports satisfied by including another
+module (no declaration in the unit to anchor at).
 
 References: Clippy `disallowed_names`.|}
     ~requires_options:true ()
@@ -84,49 +85,13 @@ let condemn restrictions name =
       | Forbid_suffix _ | Max_underscores _ -> None)
     restrictions
 
-(* [anchor u kind name] is the name's location in the implementation's
-   root declaration of [name] — the missing-printer seam: findings
-   anchor in the editable source, joined by name at the unit's root
-   (module-level linking's own nominal rule), the last declaration
-   winning exactly as the signature's row does. [None] — an
-   [include]-satisfied export — stays silent, a recorded false
-   negative. *)
-let anchor u kind name =
-  List.fold_left
-    (fun acc (item : Typedtree.structure_item) ->
-      match (kind, item.Typedtree.str_desc) with
-      | Unit.Export.Value, Typedtree.Tstr_value (_, vbs) ->
-          List.fold_left
-            (fun acc (vb : Typedtree.value_binding) ->
-              match Pat.bound_var vb.Typedtree.vb_pat with
-              | Some (n, _) when String.equal n.Location.txt name ->
-                  Some n.Location.loc
-              | Some _ | None -> acc)
-            acc vbs
-      | Unit.Export.Value, Typedtree.Tstr_primitive vd
-        when String.equal vd.Typedtree.val_name.Location.txt name ->
-          Some vd.Typedtree.val_name.Location.loc
-      | Unit.Export.Type, Typedtree.Tstr_type (_, ds) ->
-          List.fold_left
-            (fun acc (d : Typedtree.type_declaration) ->
-              if String.equal d.Typedtree.typ_name.Location.txt name then
-                Some d.Typedtree.typ_name.Location.loc
-              else acc)
-            acc ds
-      | ( ( Unit.Export.Value | Unit.Export.Type | Unit.Export.Module
-          | Unit.Export.Exception ),
-          _ ) ->
-          acc)
-    None (Unit.implementation u).Typedtree.str_items
-
-let check restrictions ctx x =
-  let u = Ctx.unit ctx in
+let check restrictions _ctx x =
   match restrictions with
   | [] -> []
   | _ :: _ -> (
       match Unit.Export.kind x with
       | Unit.Export.Module | Unit.Export.Exception -> []
-      | (Unit.Export.Value | Unit.Export.Type) as kind -> (
+      | Unit.Export.Value | Unit.Export.Type -> (
           let name = Unit.Export.name x in
           (* Dotted rows are submodule members: outside the root surface
              this rule claims (recorded false negative). *)
@@ -135,8 +100,11 @@ let check restrictions ctx x =
             match condemn restrictions name with
             | None -> []
             | Some message -> (
-                match anchor u kind name with
-                | Some loc -> [ Finding.v ~loc message ]
+                (* The row's own implementing declaration; [None] — an
+                   export another module's [include] satisfies — stays
+                   silent, a recorded false negative. *)
+                match Unit.Export.implementation x with
+                | Some (_, loc) -> [ Finding.v ~loc message ]
                 | None -> [])))
 
 (* The option schema: zero or more of the two closed forms, tried in

@@ -29,3 +29,9 @@ let scoped () =
 module Inner = struct
   let nested' = go' 1
 end
+
+(* An included structure's names are root exports, anchored at their own
+   declaration in the payload. *)
+include struct
+  let inc' = 5 (* FIRE *)
+end

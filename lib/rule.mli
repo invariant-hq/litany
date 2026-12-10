@@ -293,8 +293,8 @@ val export : meta -> (Ctx.t -> Unit.Export.t -> Finding.t list) -> t
     gate holds — a unit pays the interface decode only when an export rule is
     selected. An interface-sourced row's location points into the [.mli], where
     typed findings cannot anchor (the emit contract owns findings to the
-    editable source), so a firing rule anchors by joining the row back to the
-    implementation's matching declaration — the [missing-printer] seam. *)
+    editable source), so a firing rule anchors at the row's implementing
+    declaration, which the row carries ([Unit.Export.implementation]). *)
 
 val attribute :
   ?names:string list ->

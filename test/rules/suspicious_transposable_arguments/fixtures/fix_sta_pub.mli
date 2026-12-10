@@ -3,3 +3,4 @@
 
 val shown : string -> string -> string -> 'a
 val use : unit -> bool
+val again : int

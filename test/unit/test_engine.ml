@@ -398,6 +398,41 @@ let kinds_tests =
               "value:uses_single";
             ]
             (messages rep));
+      test "an export row carries its implementing declaration" (fun () ->
+          (* Anchored at the declared name each row carries; module rows
+             carry none. *)
+          let r =
+            Rule.export (meta "impl") (fun _ x ->
+                match Litany.Unit.Export.implementation x with
+                | Some (_, loc) ->
+                    [ Finding.v ~loc (Litany.Unit.Export.name x) ]
+                | None -> [])
+          in
+          let rep = run ~rules:[ r ] [ entry_kinds () ] in
+          let at sub = start_of kinds_source sub in
+          equal
+            (list (pair int string))
+            [
+              (at "single =", "single");
+              (at "alias =", "alias");
+              (at "t1 =", "t1");
+              (at "t2 =", "t2");
+              (at "uses_single r", "uses_single");
+              (at "of_alias (", "of_alias");
+              (at "build =", "build");
+              (at "fib n", "fib");
+              (at "pair_a =", "pair_a");
+              (at "pair_b =", "pair_b");
+              (at "Kaboom", "Kaboom");
+              (at "nested =", "M.nested");
+              (at "Inner_boom", "M.Inner_boom");
+              (at "inner =", "M.inner");
+              (at "local_groups ()", "local_groups");
+            ]
+            (List.map
+               (fun (_, f) ->
+                 ((Finding.loc f).Location.loc_start.pos_cnum, Finding.message f))
+               (Report.findings rep)));
     ]
 
 (* The context a callback receives: the enclosing nodes, nearest first, by

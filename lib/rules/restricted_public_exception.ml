@@ -31,7 +31,7 @@ policy a workspace adopts, cherry-picked by exact name, off even under
 Fires once per exception of the export surface of a public library
 unit — the interface when the unit has one, the implementation's own
 inferred signature when it does not — anchored at the implementation's
-matching root `exception` declaration. Only units whose stanza kind is
+`exception` declaration of it. Only units whose stanza kind is
 `Library` and whose visibility is `Public` fire (`Unknown` visibility
 is treated as `Public`). Executables and tests have no consumers to protect and
 never fire; a private library's exceptions are the workspace's own
@@ -40,27 +40,11 @@ a metadata-gated rule degrades to silence, never to guessing. An
 exception the `.mli` hides, a `let exception` inside a function, and
 `type t += …` extension constructors deliberately do not fire.
 Recorded false negatives, in the safe direction: exceptions of
-submodule signatures (the export surface joins interface to
-implementation at the unit's root only) and an interface exception
-satisfied by `include` (no root declaration to anchor at). No fix:
+submodule signatures (outside the root surface the rule claims) and an
+interface exception satisfied by including another module (no
+declaration in the unit to anchor at). No fix:
 replacing an exception with a `result` is an API redesign.|}
     ~kind_gated:true ()
-
-(* [anchor u name] is the name's location in the implementation's root
-   [exception] declaration of [name] — the missing-printer seam:
-   findings anchor in the editable source, joined by name at the unit's
-   root, the last declaration winning exactly as the signature's row
-   does. [None] — an [include]-satisfied interface exception — stays
-   silent, a recorded false negative. *)
-let anchor u name =
-  List.fold_left
-    (fun acc (item : Typedtree.structure_item) ->
-      match item.Typedtree.str_desc with
-      | Typedtree.Tstr_exception ext ->
-          let n = ext.Typedtree.tyexn_constructor.Typedtree.ext_name in
-          if String.equal n.Location.txt name then Some n.Location.loc else acc
-      | _ -> acc)
-    None (Unit.implementation u).Typedtree.str_items
 
 let rule =
   Rule.export meta @@ fun ctx x ->
@@ -79,8 +63,11 @@ let rule =
                  surface this rule claims (recorded false negative). *)
               if String.contains name '.' then []
               else
-                match anchor u name with
-                | Some loc ->
+                (* The row's own implementing declaration; [None] — an
+                   exception another module's [include] satisfies —
+                   stays silent, a recorded false negative. *)
+                match Unit.Export.implementation x with
+                | Some (_, loc) ->
                     [
                       Finding.v ~loc
                         (Printf.sprintf
