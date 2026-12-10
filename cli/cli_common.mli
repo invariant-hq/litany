@@ -47,14 +47,11 @@ val fix_word : Litany.Rule.t -> string
 (** [fix_word r] is the fix promise as the table word: [never], [sometimes], or
     [always]. *)
 
-val catalog : Litany.Rule.t list
-(** [catalog] is {!Litany_rules.all} — the built-in catalog, spelled once for
-    the whole CLI. A custom binary's full-CLI copy extends the catalog here and
-    nowhere else. *)
-
 val find_rule :
-  string -> [ `Exact of Litany.Rule.t | `Renamed of Litany.Rule.t ] option
-(** [find_rule name] resolves [name] over the built-in catalog: an exact rule
+  catalog:Litany.Rule.t list ->
+  string ->
+  [ `Exact of Litany.Rule.t | `Renamed of Litany.Rule.t ] option
+(** [find_rule ~catalog name] resolves [name] over [catalog]: an exact rule
     name, a tombstone alias ([`Renamed] — callers print the rename warning in
     their own voice), or [None]. The one name-or-alias lookup behind [explain]
     and the config driver; {!Litany.Rule.select} performs the same resolution

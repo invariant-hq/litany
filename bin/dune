@@ -1,4 +1,4 @@
 (executable
  (name main)
  (public_name litany)
- (libraries cmdliner compiler-libs.common litany litany_rules unix))
+ (libraries litany litany_cli litany_rules))

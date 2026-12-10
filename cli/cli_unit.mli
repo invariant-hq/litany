@@ -18,4 +18,4 @@
     [litany check] rule ([doc/manual/build-integration.md]); this command is the
     per-module gate for build systems that wire one rule per unit. *)
 
-val cmd : int Cmdliner.Cmd.t
+val cmd : catalog:Litany.Rule.t list -> int Cmdliner.Cmd.t

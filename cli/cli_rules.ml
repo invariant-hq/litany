@@ -62,10 +62,10 @@ let table catalog =
      %d nursery\n"
     n on pedantic restriction nursery
 
-let rules format =
+let rules ~catalog format =
   (match format with
-  | `Text -> table Cli_common.catalog
-  | `Json -> List.iter json_line Cli_common.catalog);
+  | `Text -> table catalog
+  | `Json -> List.iter json_line catalog);
   Cli_common.exit_ok
 
 let format_arg =
@@ -102,8 +102,8 @@ let man =
        prints one rule's full story.";
   ]
 
-let cmd =
+let cmd ~catalog =
   let info =
     Cmd.info "rules" ~doc:"List the rule catalog." ~man ~exits:Cli_common.exits
   in
-  Cmd.v info Term.(const rules $ format_arg)
+  Cmd.v info Term.(const (rules ~catalog) $ format_arg)

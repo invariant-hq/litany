@@ -12,4 +12,4 @@
     withheld, unused-allow) prints what it means and what to do. An unknown
     name is a refusal with a did-you-mean over all of them. *)
 
-val cmd : int Cmdliner.Cmd.t
+val cmd : catalog:Litany.Rule.t list -> int Cmdliner.Cmd.t

@@ -10,4 +10,4 @@
     default, summary). Derived entirely from [Litany.Rule] metadata (the
     one-declaration law), in catalog order. *)
 
-val cmd : int Cmdliner.Cmd.t
+val cmd : catalog:Litany.Rule.t list -> int Cmdliner.Cmd.t

@@ -20,7 +20,7 @@ open Cmdliner
    dune 3.24), and every artifact of the context lies under that root, so an
    artifact under [_build/<ctx>] was compiled there. Anywhere else the unit
    was compiled in place: the directory litany runs in. *)
-let analyze ~cmt ~source =
+let analyze ~catalog ~cmt ~source =
   let entry = Litany.Roster.Entry.v ~source ~cmt () in
   let compile_dir =
     Option.value (Litany.Adapter.Dune.context_root cmt) ~default:"."
@@ -36,7 +36,6 @@ let analyze ~cmt ~source =
   (* A unit that cannot be admitted is a not-judged unit like any other:
      the engine records the skip, the page names it at the source, and the
      gate is not clean. *)
-  let catalog = Cli_common.catalog in
   match Litany.Rule.select ~catalog ~select:[] ~ignore:[] with
   | Error message -> Error (Cli_common.refuse "%s" message)
   | Ok (rules, _) ->
@@ -78,9 +77,9 @@ let clean_path p =
   in
   strip p
 
-let lint _name cmt source =
+let lint ~catalog _name cmt source =
   let cmt = clean_path cmt and source = clean_path source in
-  match analyze ~cmt ~source with
+  match analyze ~catalog ~cmt ~source with
   | Error code -> code
   | Ok (u, report) -> gate u report
 
@@ -123,9 +122,9 @@ let man =
        suppression ([@litany.allow]) works as everywhere.";
   ]
 
-let cmd =
+let cmd ~catalog =
   let info =
     Cmd.info "unit" ~doc:"Lint one unit inside the build." ~man
       ~exits:Cli_common.exits
   in
-  Cmd.v info Term.(const lint $ name_arg $ cmt_arg $ source_arg)
+  Cmd.v info Term.(const (lint ~catalog) $ name_arg $ cmt_arg $ source_arg)

@@ -5,24 +5,20 @@
 
 module Config = Litany.Config_file
 
-type t = { cfg : Config.t; display : string }
+type t = { cfg : Config.t; display : string; catalog : Litany.Rule.t list }
 
-let catalog = Cli_common.catalog
+let rule_vocabulary catalog =
+  List.concat_map
+    (fun r -> Litany.Rule.name r :: Litany.Rule.renamed_from r)
+    catalog
 
 (* The selection vocabulary [check_names] validates against — exactly
    [Litany.Rule.select]'s token grammar (groups from [Group.all], so a
    new group lands here by construction). *)
-let selection_vocabulary =
+let selection_vocabulary catalog =
   [ "all"; "default"; "nursery" ]
   @ List.map Litany.Rule.Group.to_string Litany.Rule.Group.all
-  @ List.concat_map
-      (fun r -> Litany.Rule.name r :: Litany.Rule.renamed_from r)
-      catalog
-
-let rule_vocabulary =
-  List.concat_map
-    (fun r -> Litany.Rule.name r :: Litany.Rule.renamed_from r)
-    catalog
+  @ rule_vocabulary catalog
 
 let refuse_at ~display (a : Config.atom) fmt =
   Printf.ksprintf
@@ -43,11 +39,11 @@ let audit_token cfg =
     (fun (a : Config.atom) -> List.mem a.Config.value Litany.Engine.audit_rules)
     atoms
 
-let load ~root =
+let load ~catalog ~root =
   let file = Filename.concat root "litany" in
   let display = if root = "." then "litany" else file in
   if (not (Sys.file_exists file)) || Sys.is_directory file then
-    Ok { cfg = Config.empty; display }
+    Ok { cfg = Config.empty; display; catalog }
   else
     match In_channel.with_open_bin file In_channel.input_all with
     | exception Sys_error msg -> Error (Cli_common.refuse "%s" msg)
@@ -65,24 +61,25 @@ let load ~root =
                      a.Config.value)
             | None -> (
                 match
-                  Config.check_names cfg ~selection:selection_vocabulary
-                    ~rules:rule_vocabulary
+                  Config.check_names cfg
+                    ~selection:(selection_vocabulary catalog)
+                    ~rules:(rule_vocabulary catalog)
                 with
                 | Error e ->
                     Error
                       (Cli_common.refuse "%s"
                          (Config.Error.to_string ~file:display e))
-                | Ok () -> Ok { cfg; display })))
+                | Ok () -> Ok { cfg; display; catalog })))
 
 (* [check_names] guaranteed every [(rule <name>)] head is a rule name or
    alias, so resolution here cannot fail — only collide (one rule configured
    under two spellings, the alias-vs-name duplicate parse cannot see). *)
-let resolve_rule_name name =
-  match Cli_common.find_rule name with
+let resolve_rule_name ~catalog name =
+  match Cli_common.find_rule ~catalog name with
   | Some (`Exact r) | Some (`Renamed r) -> Some r
   | None -> None
 
-let configured_catalog { cfg; display } =
+let configured_catalog { cfg; display; catalog } =
   let exception Refused of int in
   let configured = Hashtbl.create 8 in
   (* (resolved rule name -> spelled head) of forms already applied *)
@@ -91,7 +88,7 @@ let configured_catalog { cfg; display } =
       (fun catalog ro ->
         let head = Config.Rule_options.name ro in
         let spelled = head.Config.value in
-        match resolve_rule_name spelled with
+        match resolve_rule_name ~catalog spelled with
         | None -> catalog (* unreachable after check_names *)
         | Some r -> (
             let rule_name = Litany.Rule.name r in
@@ -133,11 +130,12 @@ let configured_catalog { cfg; display } =
    order — the check driver warns on any that ends the run unselected
    (configured-but-silent is otherwise invisible; the check is general,
    not restriction-specific). *)
-let configured_rule_names { cfg; _ } =
+let configured_rule_names { cfg; catalog; _ } =
   List.filter_map
     (fun ro ->
+      let head = Config.Rule_options.name ro in
       Option.map Litany.Rule.name
-        (resolve_rule_name (Config.Rule_options.name ro).Config.value))
+        (resolve_rule_name ~catalog head.Config.value))
     (Config.rules cfg)
 
 let values atoms = List.map (fun (a : Config.atom) -> a.Config.value) atoms

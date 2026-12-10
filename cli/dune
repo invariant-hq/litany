@@ -1,0 +1,10 @@
+; The command line, installed as litany.cli: every subcommand over the
+; catalog [Litany_cli.main] is given. The stock binary (bin/) and a third
+; party's binary with rules of its own are both one line against it.
+; litany.rules is here for the closed-world variants of the two project
+; rules (Cli_check), never for the catalog.
+
+(library
+ (name litany_cli)
+ (public_name litany.cli)
+ (libraries cmdliner compiler-libs.common litany litany_rules))

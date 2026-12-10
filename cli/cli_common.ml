@@ -50,18 +50,12 @@ let root =
 let inside_dune () = Sys.getenv_opt "INSIDE_DUNE" <> None
 
 (* The two [Rule.meta]-vocabulary helpers more than one command renders:
-   the fix-promise word and name-or-alias resolution
-   over the built-in catalog. Refusal wording (did-you-mean, rename
-   warnings) stays with each caller — the voices differ, the lookup must
-   not. *)
+   the fix-promise word and name-or-alias resolution over the catalog the
+   binary was built with. Refusal wording (did-you-mean, rename warnings)
+   stays with each caller — the voices differ, the lookup must not. *)
 let fix_word r = Litany.Fix.availability_to_string (Litany.Rule.fix r)
 
-(* The built-in catalog, spelled once for the whole CLI:
-   every subcommand reads it here, so a custom binary's full-CLI
-   copy extends the catalog at exactly one site. *)
-let catalog = Litany_rules.all
-
-let find_rule name =
+let find_rule ~catalog name =
   match
     List.find_opt (fun r -> String.equal (Litany.Rule.name r) name) catalog
   with

@@ -37,4 +37,4 @@
     user edited mid-run is demoted to a modified-during-run skip, not judged,
     rather than reported. *)
 
-val cmd : int Cmdliner.Cmd.t
+val cmd : catalog:Litany.Rule.t list -> int Cmdliner.Cmd.t

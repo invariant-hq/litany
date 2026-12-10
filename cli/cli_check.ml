@@ -265,9 +265,9 @@ let paths_of_args args =
   in
   go [] args
 
-let check root units built list_units select ignore fix unsafe format_flag
-    jobs_flag cache_dir no_cache cache_stats explain_withheld no_progress paths
-    =
+let check ~catalog root units built list_units select ignore fix unsafe
+    format_flag jobs_flag cache_dir no_cache cache_stats explain_withheld
+    no_progress paths =
   if match jobs_flag with Some n -> n < 1 | None -> false then
     Cli_common.refuse "--jobs must be at least 1"
   else
@@ -398,7 +398,7 @@ let check root units built list_units select ignore fix unsafe format_flag
             with
             | Error code -> code
             | Ok (format, paths) -> (
-                match Cli_config.load ~root with
+                match Cli_config.load ~catalog ~root with
                 | Error code -> code
                 | Ok cfg -> (
                     match Cli_config.configured_catalog cfg with
@@ -408,8 +408,10 @@ let check root units built list_units select ignore fix unsafe format_flag
                    cross-module rules here: their open-world defaults are
                    swapped for the closed variants before selection, so
                    tokens, keep, and the engine all see the effective
-                   rules. The two names are the catalog's own; a
-                   third-party catalog wires its own policy. *)
+                   rules. The two names are the stock catalog's own
+                   (unique in any catalog [Litany_cli.main] accepts),
+                   so a catalog that extends the stock one gets the
+                   same swap. *)
                         let catalog =
                           if not (Cli_config.closed_world cfg) then catalog
                           else
@@ -767,14 +769,14 @@ let paths_arg =
   in
   Arg.(value & pos_all string [] & info [] ~docv:"PATH" ~doc)
 
-let cmd =
+let cmd ~catalog =
   let info =
     Cmd.info "check" ~doc:"Run the rules over every admitted unit." ~man
       ~exits:Cli_common.exits
   in
   Cmd.v info
     Term.(
-      const check $ Cli_common.root $ units_arg $ built_arg $ list_units
-      $ select_arg $ ignore_arg $ fix_arg $ unsafe_arg $ format_arg $ jobs_arg
-      $ cache_dir_arg $ no_cache_arg $ cache_stats_arg $ explain_withheld_arg
-      $ no_progress_arg $ paths_arg)
+      const (check ~catalog) $ Cli_common.root $ units_arg $ built_arg
+      $ list_units $ select_arg $ ignore_arg $ fix_arg $ unsafe_arg
+      $ format_arg $ jobs_arg $ cache_dir_arg $ no_cache_arg $ cache_stats_arg
+      $ explain_withheld_arg $ no_progress_arg $ paths_arg)

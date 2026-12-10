@@ -10,8 +10,8 @@ open Cmdliner
    [Litany.Rule.select] prints, then the other names the page prints
    ([Litany.Render.names]); unknown is a refusal with a did-you-mean over
    all of them — never a silent nothing. *)
-let resolve name =
-  match Cli_common.find_rule name with
+let resolve ~catalog name =
+  match Cli_common.find_rule ~catalog name with
   | Some (`Exact r) -> Ok (`Rule r)
   | Some (`Renamed r) ->
       Format.eprintf "litany: rule %S was renamed to %S@." name
@@ -24,7 +24,7 @@ let resolve name =
           let candidates =
             List.concat_map
               (fun r -> Litany.Rule.name r :: Litany.Rule.renamed_from r)
-              Cli_common.catalog
+              catalog
             @ Litany.Render.names
           in
           Error
@@ -37,8 +37,8 @@ let resolve name =
 (* The doc is markdown and is printed as markdown — the maintainer decision:
    rule docs are one markdown source, rendered by odoc on the docs site and
    emitted verbatim here, where markdown is its own terminal rendering. *)
-let explain name =
-  match resolve name with
+let explain ~catalog name =
+  match resolve ~catalog name with
   | Error code -> code
   | Ok (`Page text) ->
       print_string text;
@@ -88,11 +88,11 @@ let man =
        nothing.";
   ]
 
-let cmd =
+let cmd ~catalog =
   let info =
     Cmd.info "explain"
       ~doc:"Print one rule's full documentation, or what a page name means."
       ~man
       ~exits:Cli_common.exits
   in
-  Cmd.v info Term.(const explain $ name_arg)
+  Cmd.v info Term.(const (explain ~catalog) $ name_arg)

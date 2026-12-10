@@ -19,15 +19,16 @@ type t
 (** The type for loaded configurations: the parsed file (or the empty
     configuration when no file exists) plus its display path. *)
 
-val load : root:string -> (t, int) result
-(** [load ~root] reads and validates [root]'s [litany] file. An absent file is
-    [Ok] with the empty configuration; an unreadable file, a parse error, an
-    unknown name ([Litany.Config_file.check_names] over the catalog's
-    vocabulary), or an engine-owned audit name used as a selection token is a
-    printed refusal, [Error] carrying the exit code. *)
+val load : catalog:Litany.Rule.t list -> root:string -> (t, int) result
+(** [load ~catalog ~root] reads and validates [root]'s [litany] file against
+    [catalog], the binary's rule catalog. An absent file is [Ok] with the empty
+    configuration; an unreadable file, a parse error, an unknown name
+    ([Litany.Config_file.check_names] over [catalog]'s vocabulary), or an
+    engine-owned audit name used as a selection token is a printed refusal,
+    [Error] carrying the exit code. *)
 
 val configured_catalog : t -> (Litany.Rule.t list, int) result
-(** [configured_catalog c] is the launch catalog with [c]'s
+(** [configured_catalog c] is the catalog [c] was loaded against, with [c]'s
     [(rule <name> <options>)] forms applied — each resolved by name or tombstone
     alias and passed through [Litany.Rule.configure], in catalog order. A rule
     configured twice through an alias-and-name pair, or an option payload its

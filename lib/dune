@@ -3,8 +3,8 @@
 ; (litany.ml) is its interface. [open Litany] is the rule-author SDK; the
 ; driver machinery (engine, render, adapter, roster, config_file, cache,
 ; apply, write, suggest, suppress, naming, driver, progress) is exposed by
-; the facade for bin/ and the test suites and carries no rule-author promise
-; — the discipline is frozen by grep in test/rules/.
+; the facade for cli/ and the test suites and carries no rule-author promise
+; — the discipline is frozen by grep in test/rules/. Installed as litany.
 
 (library
  (name litany)

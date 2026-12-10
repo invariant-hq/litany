@@ -3,9 +3,10 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-(* The composition root: cmdliner group, one [Cli_*] module per subcommand.
-   Adapters, loader, engine and renderer are assembled here and only here —
-   no [lib/] domain has a process entry. *)
+(* The command line: cmdliner group, one [Cli_*] module per subcommand,
+   every one over the catalog [main] is given. Adapters, loader, engine and
+   renderer are assembled here and only here — no [lib/] domain has a
+   process entry; a binary is [main] applied to a catalog. *)
 
 open Cmdliner
 
@@ -41,14 +42,18 @@ let default = Term.(ret (const (`Help (`Auto, None))))
 
 (* The public surface is exactly these five (maintainer directive): the
    linter and its build integration, no developer workflows. *)
-let tool =
+let tool ~name ~catalog =
   let info =
-    Cmd.info "litany" ~version ~doc:"Lint OCaml from its compiled artifacts."
-      ~man ~exits:Cli_common.exits
+    Cmd.info name ~version ~doc:"Lint OCaml from its compiled artifacts." ~man
+      ~exits:Cli_common.exits
   in
   Cmd.group ~default info
     [
-      Cli_check.cmd; Cli_rules.cmd; Cli_explain.cmd; Cli_unit.cmd; Cli_units.cmd;
+      Cli_check.cmd ~catalog;
+      Cli_rules.cmd ~catalog;
+      Cli_explain.cmd ~catalog;
+      Cli_unit.cmd ~catalog;
+      Cli_units.cmd;
     ]
 
 (* The compiler's lexer keeps its keyword table in process-global state,
@@ -58,5 +63,6 @@ let tool =
    process happened to parse first: on [-j], on the cache. Filled once here,
    before anything runs, every process — workers are forks — prints the
    same bytes. *)
-let () = Lexer.init ()
-let () = exit (Cli_common.code_of_eval (Cmd.eval' tool))
+let main ?(name = "litany") catalog =
+  Lexer.init ();
+  exit (Cli_common.code_of_eval (Cmd.eval' (tool ~name ~catalog)))
