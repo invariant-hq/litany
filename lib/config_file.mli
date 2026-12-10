@@ -133,8 +133,9 @@ module Rule_options : sig
 end
 
 (** One [(per-path ...)] form: report selection by path — selection of reports,
-    never of analysis. It is not audited and needs no per-site reason; the
-    [reason] key documents intent. *)
+    never of analysis. It is not audited and needs no per-site reason; its
+    [(reason ...)] is mandatory, since an [(ignore all)] over every path would
+    otherwise read exactly as a clean run. *)
 module Per_path : sig
   type t
   (** The type for per-path selections. *)
@@ -147,13 +148,9 @@ module Per_path : sig
   (** [ignored p] is the [(ignore ...)] tokens — rule or group names, [all] — in
       order. At least one. *)
 
-  val reason : t -> string option
-  (** [reason p] is the [(reason ...)] string, if given. Read by no report
-      surface — it documents intent in the file itself. It stays in the schema
-      deliberately: the schema is closed, so dropping the key would turn every
-      config carrying it — the manual's own adoption recipes among them — into
-      an exit-2 refusal, not a degradation; a documentation key whose deletion
-      breaks working configurations earns its row. *)
+  val reason : t -> string
+  (** [reason p] is the [(reason ...)] string. Read by no report surface — it
+      documents intent in the file itself. *)
 
   val matches : t -> string -> bool
   (** [matches p path] is [true] iff some glob of [p] matches [path]. Same

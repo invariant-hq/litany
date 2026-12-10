@@ -101,8 +101,7 @@ let reading_tests =
                    (fun (_, g) -> Glob.to_string g)
                    (Config.Per_path.globs p));
               equal (list string) [ "all" ] (values (Config.Per_path.ignored p));
-              equal (option string) (Some "vendored code")
-                (Config.Per_path.reason p)
+              equal string "vendored code" (Config.Per_path.reason p)
           | _ -> fail "expected one (per-path ...) form");
       test "the version header is read and must be 1" (fun () ->
           let t = ok "(litany-config 1)\n(lint (closed-world true))" in
@@ -120,14 +119,13 @@ let reading_tests =
           in
           match Config.per_paths t with
           | [ p ] ->
-              equal (option string) (Some "a\"b\n\t\\")
-                (Config.Per_path.reason p)
+              equal string "a\"b\n\t\\" (Config.Per_path.reason p)
           | _ -> fail "expected one (per-path ...) form");
       test "per-path forms repeat in file order" (fun () ->
           let t =
             ok
-              "(per-path (paths a) (ignore all))\n\
-               (per-path (paths b) (ignore all))"
+              "(per-path (paths a) (ignore all) (reason r))\n\
+               (per-path (paths b) (ignore all) (reason r))"
           in
           equal (list string) [ "a"; "b" ]
             (List.map
@@ -135,7 +133,9 @@ let reading_tests =
                  Glob.to_string (snd (List.hd (Config.Per_path.globs p))))
                (Config.per_paths t)));
       test "Per_path.matches consults every glob" (fun () ->
-          let t = ok "(per-path (paths vendor/** gen/*.ml) (ignore all))" in
+          let t =
+            ok "(per-path (paths vendor/** gen/*.ml) (ignore all) (reason r))"
+          in
           match Config.per_paths t with
           | [ p ] ->
               is_true (Config.Per_path.matches p "vendor/x.ml");
@@ -301,6 +301,11 @@ let per_path_goldens =
         "litany:1:2: (per-path ...) requires (paths ...)";
       golden "ignore is required" "(per-path (paths vendor/**))"
         "litany:1:2: (per-path ...) requires (ignore ...)";
+      golden "reason is required" "\n(per-path (paths vendor/**) (ignore all))"
+        "litany:2:2: (per-path ...) requires (reason ...)";
+      golden "reason is required for a narrow ignore too"
+        "(per-path (paths vendor/**) (ignore style))"
+        "litany:1:2: (per-path ...) requires (reason ...)";
       golden "paths wants at least one glob" "(per-path (paths) (ignore all))"
         "litany:1:12: (paths ...) expects at least one glob";
       golden "ignore wants at least one token" "(per-path (paths v) (ignore))"
@@ -382,7 +387,8 @@ let check_names_tests =
           equal string
             "litany:1:29: unknown rule or group \"styel\" (did you mean \
              \"style\"?)"
-            (err_names ~selection ~rules "(per-path (paths v) (ignore styel))"));
+            (err_names ~selection ~rules
+               "(per-path (paths v) (ignore styel) (reason r))"));
       test "rule heads are checked against the rule vocabulary" (fun () ->
           equal string
             "litany:1:7: unknown rule \"lin-length\" (did you mean \

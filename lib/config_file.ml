@@ -246,7 +246,7 @@ module Per_path = struct
   type t = {
     globs : (atom * Glob.t) list;
     ignored : atom list;
-    reason : string option;
+    reason : string;
   }
 
   let globs p = p.globs
@@ -369,10 +369,12 @@ let parse_per_path ~line ~col items =
           | [ { Sexp.desc = Sexp.Atom v; _ } ] ->
               set_once ~context reason ~key ~line:kline ~col:kcol v
           | _ -> fail kline kcol "(reason ...) expects one string"));
-  match (!paths, !ignored) with
-  | None, _ -> fail line col "(per-path ...) requires (paths ...)"
-  | _, None -> fail line col "(per-path ...) requires (ignore ...)"
-  | Some globs, Some ignored -> { Per_path.globs; ignored; reason = !reason }
+  match (!paths, !ignored, !reason) with
+  | None, _, _ -> fail line col "(per-path ...) requires (paths ...)"
+  | _, None, _ -> fail line col "(per-path ...) requires (ignore ...)"
+  | _, _, None -> fail line col "(per-path ...) requires (reason ...)"
+  | Some globs, Some ignored, Some reason ->
+      { Per_path.globs; ignored; reason }
 
 let top_candidates = [ "lint"; "litany-config"; "per-path"; "rule" ]
 let is_digits s = s <> "" && String.for_all (fun ch -> ch >= '0' && ch <= '9') s
