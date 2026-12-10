@@ -123,50 +123,22 @@ let table =
 
 (* {1 Enclosing context}
 
-   [ancestors u target] is the chain of expressions enclosing [target] in
-   [u]'s implementation, innermost first, [Deferred] marking a functor or
-   class body crossed on the way down — the [Loop_context] method: a walk
-   pruned to spans that enclose [target], decided by physical identity.
-   Run only at the references a proof could exempt. *)
+   [ancestors ctx] is the chain of expressions enclosing the dispatched
+   node, innermost first, [Deferred] marking a functor or class body
+   crossed on the way out — read from [Ctx.ancestors], the other node sorts
+   (cases, bindings, items) left out. Run only at the references a proof
+   could exempt. *)
 type frame = Expr of Typedtree.expression | Deferred
 
-let ancestors u (target : Typedtree.expression) =
-  let result = ref [] and stack = ref [] and found = ref false in
-  let encloses (outer : Location.t) =
-    outer.loc_ghost
-    || outer.loc_start.pos_cnum <= target.exp_loc.loc_start.pos_cnum
-       && target.exp_loc.loc_end.pos_cnum <= outer.loc_end.pos_cnum
-  in
-  let under frame f =
-    let saved = !stack in
-    stack := frame :: saved;
-    f ();
-    stack := saved
-  in
-  let default = Tast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Tast_iterator.expr =
-        (fun sub e ->
-          if (not !found) && encloses e.exp_loc then
-            if e == target then begin
-              found := true;
-              result := !stack
-            end
-            else under (Expr e) (fun () -> default.expr sub e));
-      module_expr =
-        (fun sub m ->
-          match m.Typedtree.mod_desc with
-          | Typedtree.Tmod_functor _ ->
-              under Deferred (fun () -> default.module_expr sub m)
-          | _ -> default.module_expr sub m);
-      class_expr =
-        (fun sub c -> under Deferred (fun () -> default.class_expr sub c));
-    }
-  in
-  iterator.structure iterator (Unit.implementation u);
-  !result
+let ancestors ctx =
+  List.filter_map
+    (fun (n : Ctx.Node.t) ->
+      match n with
+      | Expression e -> Some (Expr e)
+      | Module_expr { mod_desc = Typedtree.Tmod_functor _; _ } | Class_expr _ ->
+          Some Deferred
+      | _ -> None)
+    (Ctx.ancestors ctx)
 
 (* [(child, parent)] steps outward from [e] through [chain]. *)
 let rec steps (e : Typedtree.expression) = function
@@ -419,10 +391,11 @@ let failure_caught u target chain =
       outward (steps target chain)
   | _ -> false
 
-let exempt u target proof =
+let exempt ctx target proof =
+  let u = Ctx.unit ctx in
   proof <> No_proof
   &&
-  let chain = ancestors u target in
+  let chain = ancestors ctx in
   match proof with
   | Last -> last_of_non_empty u target chain
   | Some_tested -> some_tested u target chain
@@ -440,7 +413,7 @@ let rule =
         | (p, proof, message) :: rest -> (
             match Pat.run p u e () with
             | Some () ->
-                if exempt u e proof then []
+                if exempt ctx e proof then []
                 else [ Finding.v ~loc:e.exp_loc message ]
             | None -> first rest)
       in

@@ -202,20 +202,13 @@ let reraising_handler = Pat.(case pvar none __)
 let reraising_arm = Pat.(case (pexception pvar) none __)
 let any_try = Pat.(try_ drop __)
 
-(* [under_reraise u target] is [true] iff [target] is a statement of a
-   handler case binding its exception to [e] whose body ends by
-   re-raising [e] — the parent the dispatch callback does not carry,
-   recovered by a [Tast_iterator] walk pruned to expressions enclosing
-   [target] and decided by physical identity (the
-   redundant-option-comparison [link_operand] model). Run only for
-   catch-all cases no cheaper exemption cleared. *)
-let under_reraise u (target : Typedtree.expression) =
-  let found = ref false in
-  let encloses (outer : Location.t) =
-    outer.loc_ghost
-    || outer.loc_start.pos_cnum <= target.exp_loc.loc_start.pos_cnum
-       && target.exp_loc.loc_end.pos_cnum <= outer.loc_end.pos_cnum
-  in
+(* [under_reraise ctx target] is [true] iff [target], the dispatched node,
+   is a statement of a handler case binding its exception to [e] whose
+   body ends by re-raising [e] — a case of one of its ancestors
+   ([Ctx.ancestors]), decided by physical identity. Run only for catch-all
+   cases no cheaper exemption cleared. *)
+let under_reraise ctx (target : Typedtree.expression) =
+  let u = Ctx.unit ctx in
   let held (id, rhs) =
     let stmts, residue = spine u rhs in
     List.exists (fun s -> s == target) stmts
@@ -240,20 +233,9 @@ let under_reraise u (target : Typedtree.expression) =
         | Some cs -> cases reraising_arm cs
         | None -> false)
   in
-  let default = Tast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Tast_iterator.expr =
-        (fun sub (ex : Typedtree.expression) ->
-          if (not !found) && encloses ex.exp_loc then begin
-            if reraises ex then found := true;
-            if not !found then default.expr sub ex
-          end);
-    }
-  in
-  iterator.structure iterator (Unit.implementation u);
-  !found
+  List.exists
+    (function Ctx.Node.Expression ex -> reraises ex | _ -> false)
+    (Ctx.ancestors ctx)
 
 let rule =
   Rule.expr meta @@ fun ctx e ->
@@ -271,7 +253,7 @@ let rule =
   let exempt ~body rhs =
     diverges u rhs
     || (match body with Some b -> teardown_guard b rhs | None -> false)
-    || under_reraise u e
+    || under_reraise ctx e
   in
   let per_case ~body any var cs =
     List.filter_map

@@ -48,32 +48,16 @@ References: Clippy `panic` (restriction); Ruff `TRY002`; zanuda
 let message = "failwith in library code raises the anonymous Failure"
 let failwith_ref = Pat.(ident "Stdlib.failwith")
 
-(* Enclosure walk: is [target] (by physical identity — the unit caches
-   one decoded tree, so the dispatched node is a node of it) inside any
-   [Texp_try] of the implementation? The exemption is meant for tries
+(* Enclosure: is the dispatched node inside any [Texp_try] — its body or
+   its handlers — among its ancestors? The exemption is meant for tries
    whose handler matches [Stdlib.Failure] alone; without a pattern-side
    exception-constructor view every try exempts (recorded FN). *)
-let enclosed_in_try (root : Typedtree.structure) (target : Typedtree.expression)
-    =
-  let exempt = ref false and depth = ref 0 in
-  let default = Tast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Tast_iterator.expr =
-        (fun sub (x : Typedtree.expression) ->
-          if x == target && !depth > 0 then exempt := true;
-          if not !exempt then
-            match x.exp_desc with
-            | Typedtree.Texp_try _ ->
-                incr depth;
-                default.expr sub x;
-                decr depth
-            | _ -> default.expr sub x);
-    }
-  in
-  iterator.structure iterator root;
-  !exempt
+let enclosed_in_try ctx =
+  List.exists
+    (function
+      | Ctx.Node.Expression { exp_desc = Typedtree.Texp_try _; _ } -> true
+      | _ -> false)
+    (Ctx.ancestors ctx)
 
 let rule =
   Rule.expr meta @@ fun ctx e ->
@@ -81,14 +65,13 @@ let rule =
   match Unit.kind u with
   | Some Unit.Library -> (
       (* Constructor-head gate: only identifier references can match,
-         and the whole-unit enclosure walk runs only at actual failwith
-         references — the walk visits every node, so the miss path must
-         stay cheap. *)
+         and the enclosure test reads the ancestors only at actual
+         failwith references — the miss path must stay cheap. *)
       match e.exp_desc with
       | Typedtree.Texp_ident _ -> (
           match Pat.run failwith_ref u e () with
           | Some ()
-            when (not (enclosed_in_try (Unit.implementation u) e))
+            when (not (enclosed_in_try ctx))
                  && not (Inline_test.inside u e.exp_loc) ->
               [ Finding.v ~loc:e.exp_loc message ]
           | Some () | None -> [])

@@ -162,68 +162,45 @@ let spelling (callee : Typedtree.expression) =
       Some (String.concat "." (Longident.flatten lid.txt))
   | _ -> None
 
-(* [binding_context u target] is [(bound, recs)]: [bound] when [target] is
-   the whole right-hand side of a value binding, and [recs] the
-   recursively bound idents whose right-hand side reaches [target] with
-   no intervening function — the parent context the dispatch callback
-   does not carry, recovered by a [Tast_iterator] walk of the same tree
-   the engine dispatches ([Unit.implementation]), so physical identity
-   decides. Pruned to expressions whose span encloses [target]'s — a
-   ghost span cannot prune — and run only at the rare forwarding
-   lambdas. *)
-let binding_context u (target : Typedtree.expression) =
-  let bound = ref false and recs = ref [] and found = ref false in
-  let open_recs = ref [] in
-  let encloses (outer : Location.t) =
-    outer.loc_ghost
-    || outer.loc_start.pos_cnum <= target.exp_loc.loc_start.pos_cnum
-       && target.exp_loc.loc_end.pos_cnum <= outer.loc_end.pos_cnum
+(* [binding_context ctx target] is [(bound, recs)] for [target], the
+   dispatched node: [bound] when [target] is the whole right-hand side of a
+   value binding, and [recs] the recursively bound idents whose right-hand
+   side reaches [target] with no intervening function — read outward from
+   [target] through [Ctx.ancestors], decided by physical identity, and run
+   only at the rare forwarding lambdas. A use below a function is legal in
+   a recursive right-hand side, so the walk outward stops at the first
+   enclosing function. *)
+let binding_context ctx (target : Typedtree.expression) =
+  let u = Ctx.unit ctx in
+  let group : Ctx.Node.t list -> _ = function
+    | Expression { exp_desc = Typedtree.Texp_let (flag, vbs, _); _ } :: _
+    | Structure_item { str_desc = Typedtree.Tstr_value (flag, vbs); _ } :: _
+    | Class_expr { cl_desc = Typedtree.Tcl_let (flag, vbs, _, _); _ } :: _ ->
+        Some (flag, vbs)
+    | _ -> None
   in
-  let default = Tast_iterator.default_iterator in
-  let iterator =
-    {
-      default with
-      Tast_iterator.value_bindings =
-        (fun sub ((flag, vbs) as group) ->
-          if not !found then begin
-            let saved = !open_recs in
-            (match flag with
-            | Asttypes.Recursive ->
-                open_recs :=
-                  List.filter_map
-                    (fun (vb : Typedtree.value_binding) ->
-                      Pat.run Pat.pvar u vb.vb_pat Fun.id)
-                    vbs
-                  @ saved
-            | Asttypes.Nonrecursive -> ());
-            List.iter
-              (fun (vb : Typedtree.value_binding) ->
-                if vb.vb_expr == target then bound := true)
-              vbs;
-            default.value_bindings sub group;
-            open_recs := saved
-          end);
-      expr =
-        (fun sub (ex : Typedtree.expression) ->
-          if (not !found) && encloses ex.exp_loc then
-            if ex == target then begin
-              found := true;
-              recs := !open_recs
-            end
-            else
-              match ex.exp_desc with
-              | Typedtree.Texp_function _ ->
-                  (* Delayed: a use below a function is legal in a
-                     recursive right-hand side, so the open set resets. *)
-                  let saved = !open_recs in
-                  open_recs := [];
-                  default.expr sub ex;
-                  open_recs := saved
-              | _ -> default.expr sub ex);
-    }
+  let rec outward recs : Ctx.Node.t list -> _ = function
+    | Expression { exp_desc = Typedtree.Texp_function _; _ } :: _ | [] -> recs
+    | Value_binding _ :: rest -> (
+        match group rest with
+        | Some (Asttypes.Recursive, vbs) ->
+            outward
+              (List.filter_map
+                 (fun (vb : Typedtree.value_binding) ->
+                   Pat.run Pat.pvar u vb.vb_pat Fun.id)
+                 vbs
+              @ recs)
+              rest
+        | Some (Asttypes.Nonrecursive, _) | None -> outward recs rest)
+    | _ :: rest -> outward recs rest
   in
-  iterator.structure iterator (Unit.implementation u);
-  (!bound, !recs)
+  let ancestors = Ctx.ancestors ctx in
+  let bound =
+    match ancestors with
+    | Value_binding vb :: _ -> vb.vb_expr == target
+    | _ -> false
+  in
+  (bound, outward [] ancestors)
 
 let rule =
   Rule.expr meta @@ fun ctx e ->
@@ -244,7 +221,7 @@ let rule =
                  | _ -> true)
                && unlabeled_prefix (List.length pids) callee.Typedtree.exp_type
           -> (
-            match binding_context u e with
+            match binding_context ctx e with
             | true, _ -> []
             | false, recs
               when match path with
