@@ -178,7 +178,8 @@ let chain u (e : Typedtree.expression) ms =
     ^ " comparisons with None are longhand for Option predicates")
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match comparison u e with
   | Some (x, predicate) ->
       if (not (Unit.preprocessed u)) && link_operand u e then

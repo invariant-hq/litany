@@ -69,7 +69,8 @@ let rec proves_function ty =
   | _ -> false
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match
     Pat.run keyed u e (fun (subject : Typedtree.expression) ->
         proves_function subject.exp_type)

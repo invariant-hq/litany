@@ -68,7 +68,8 @@ let span_of_loc (loc : Location.t) =
    [j]'s UID lands inside binding [i]'s body span. An unplaceable use
    refuses the group — the sibling rule's posture, verbatim. *)
 let rule =
-  Rule.let_group meta @@ fun u ~loc:_ rf vbs ->
+  Rule.let_group meta @@ fun ctx ~loc:_ rf vbs ->
+  let u = Ctx.unit ctx in
   match (rf, vbs) with
   | Asttypes.Nonrecursive, _ | Asttypes.Recursive, ([] | [ _ ]) -> []
   | Asttypes.Recursive, vbs -> (

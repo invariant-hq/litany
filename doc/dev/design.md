@@ -255,7 +255,10 @@ promise, summary, doc — and `litany rules`, `litany explain`, config
 validation, and selection all derive from it. Constructors fix the
 callback's node type (`expr`, `pattern`, `binding`, `type_decl`,
 `let_group`, `module_binding`, `export`, `attribute`, `parsed`, `source`,
-`project`); callbacks are pure.
+`project`); callbacks are pure. A node callback receives a `Ctx.t` before
+the node: the unit, the nodes enclosing this one, and the structure-level
+binding that contains it — the engine keeps them during its one walk, so a
+rule never walks the unit again to find where its node sits.
 
 **Group is policy**: `Correctness` → error, on by default; `Suspicious` and
 `Perf` → warning, on; `Style` → warning, off; `Pedantic` → warning, off
@@ -554,6 +557,7 @@ the namespace:
 | `roster` | `Roster.t`, `Entry.t` | The adapter-supplied enumeration of units, with ownership metadata, completeness, and the directory the compiler ran in. |
 | `unit` | `Unit.t`, `Witness.t`, `Skip.t` | The admitted join of source and artifact; the loader; the skip taxonomy; demand-gated substrates. |
 | `pat` | `('m,'k,'r) Pat.t` | CPS typed-pattern combinators; `ident` by resolved UID is the one semantic primitive. |
+| `ctx` | `Ctx.t`, `Node.t` | Where a dispatched node sits: the unit, its enclosing nodes, its structure-level binding. |
 | `rule` | `Rule.t`, `meta` | One declaration per rule; kind-fixing constructors; `Group`/`Stability`/`Severity` policy; selection. |
 | `suppress` | `Directive.t` | Compiled `[@litany.allow]`/`[@litany.expect]` policy for one unit: harvest, scope, match, audit inputs. |
 | `rules` | (catalog) | The built-in catalog: one module per rule plus `Litany_rules.all`. |

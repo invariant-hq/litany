@@ -430,7 +430,8 @@ let exempt u target proof =
   | No_proof -> false
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match (Unit.kind u, e.exp_desc) with
   | Some Unit.Test, _ -> []
   | _, Typedtree.Texp_ident _ ->

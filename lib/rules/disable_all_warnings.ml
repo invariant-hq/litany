@@ -42,7 +42,7 @@ let disables_all = function "-A" | "-a" | "a" -> true | _ -> false
 let rule =
   (* Declared names gate the engine's parse demand: a source that spells
      neither attribute name never pays the pre-PPX parse for this rule. *)
-  Rule.attribute ~names:[ "warning"; "ocaml.warning" ] meta @@ fun _unit attr ->
+  Rule.attribute ~names:[ "warning"; "ocaml.warning" ] meta @@ fun _ctx attr ->
   match attr.Parsetree.attr_name.txt with
   | "warning" | "ocaml.warning" -> (
       match Pat.payload_string attr.attr_payload with

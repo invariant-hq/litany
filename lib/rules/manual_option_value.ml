@@ -116,7 +116,8 @@ let fix u (e : Typedtree.expression) scrut d =
   | _ -> None
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   let match_hit =
     match Pat.run some_first u e (fun s x p d -> (s, x, p, d)) with
     | Some _ as h -> h

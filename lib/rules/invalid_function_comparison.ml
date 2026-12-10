@@ -57,7 +57,8 @@ let is_function (e : Typedtree.expression) =
   match Types.get_desc e.exp_type with Types.Tarrow _ -> true | _ -> false
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match Pat.run comparison u e (fun l r -> is_function l || is_function r) with
   | Some true ->
       [

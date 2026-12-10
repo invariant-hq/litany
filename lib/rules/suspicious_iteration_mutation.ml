@@ -268,7 +268,8 @@ let dynarray_cell u subjects e =
   | Some false | None -> None
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   let found =
     match e.exp_desc with
     | Typedtree.Texp_apply _ -> (

@@ -78,7 +78,7 @@ let message ~whole = function
    [Ident] and contributes no edge. Reachability is a closure over the
    tiny group — quadratic is fine at fixture-scale groups. *)
 let rule =
-  Rule.type_decl meta @@ fun _u ds ->
+  Rule.type_decl meta @@ fun _ctx ds ->
   match ds with
   | [] | [ _ ] -> []
   | _ ->

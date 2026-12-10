@@ -48,7 +48,8 @@ let redundant u ~neutral l r =
   | Some _, Some _ | None, None -> false
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   let fires =
     match Pat.run conjunction u e (redundant u ~neutral:true) with
     | Some true -> true

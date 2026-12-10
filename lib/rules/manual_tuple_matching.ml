@@ -125,7 +125,8 @@ let bind_with_let u (e : Typedtree.expression) scrut (pat : Typedtree.pattern)
     else None
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match
     Pat.run single_tuple_case u e (fun scrut pat components rhs ->
         (scrut, pat, components, rhs))

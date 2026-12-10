@@ -86,7 +86,8 @@ let empty_shadow u m =
 (* Structural gates first, [module_uses] last: units that
    cannot fire never build the index. *)
 let rule =
-  Rule.module_binding meta @@ fun u mb ->
+  Rule.module_binding meta @@ fun ctx mb ->
+  let u = Ctx.unit ctx in
   match Rule.Module_binding.id mb with
   | None -> []
   | Some m ->

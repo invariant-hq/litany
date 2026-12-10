@@ -256,7 +256,8 @@ let under_reraise u (target : Typedtree.expression) =
   !found
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   (* [classify] reads one case: [Some (pattern, kind, rhs)] for a
      catch-all, [None] otherwise. *)
   let classify any var c =

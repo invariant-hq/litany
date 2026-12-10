@@ -123,7 +123,8 @@ let drop_rec u (group : Location.t) (first_pat : Location.t) =
       | Some _ | None -> None
 
 let rule =
-  Rule.let_group meta @@ fun u ~loc rf vbs ->
+  Rule.let_group meta @@ fun ctx ~loc rf vbs ->
+  let u = Ctx.unit ctx in
   match (rf, vbs) with
   | Asttypes.Recursive, first :: _ when inert u vbs ->
       let anchor = first.Typedtree.vb_pat.pat_loc in

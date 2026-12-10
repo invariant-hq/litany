@@ -109,7 +109,8 @@ let exported u name uid =
   | Some _ -> List.exists value_named (Unit.exports u)
 
 let rule =
-  Rule.binding meta @@ fun u vb ->
+  Rule.binding meta @@ fun ctx vb ->
+  let u = Ctx.unit ctx in
   if Unit.kind u <> Some Unit.Library then []
   else
     match Pat.bound_var vb.Typedtree.vb_pat with

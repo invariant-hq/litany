@@ -153,7 +153,8 @@ let check u items (d : Typedtree.type_declaration) =
       else None
 
 let rule =
-  Rule.type_decl meta @@ fun u decls ->
+  Rule.type_decl meta @@ fun ctx decls ->
+  let u = Ctx.unit ctx in
   match Unit.interface u with
   | None -> []
   | Some sg ->

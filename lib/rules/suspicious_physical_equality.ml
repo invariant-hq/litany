@@ -115,7 +115,8 @@ let message ~equal =
     (if equal then "=" else "<>")
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   let pair l r = (l, r) in
   let operands =
     match Pat.run identical u e pair with

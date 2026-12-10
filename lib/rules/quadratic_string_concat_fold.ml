@@ -107,7 +107,8 @@ let in_loop u e =
   | None -> false
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match Pat.run folded_concat u e () with
   | Some () ->
       [

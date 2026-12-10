@@ -6,7 +6,7 @@
 # boundary. This check freezes the discipline for the in-tree catalog: no
 # catalog implementation names a driver-machinery module, whether by the
 # short name [open Litany] binds or through the [Litany.] path — rules see
-# the SDK (Span, Fix, Finding, Source, Unit, Pat, Rule) and the compiler's
+# the SDK (Span, Fix, Finding, Source, Unit, Pat, Rule, Ctx) and the compiler's
 # own modules, nothing else. Qualified spellings under an SDK module
 # ([Rule.Sexp.desc]) are not reaches past the facade and do not count.
 # Interface doc comments are out of scope (odoc cross-references need the

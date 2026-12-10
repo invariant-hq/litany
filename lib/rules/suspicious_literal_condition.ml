@@ -54,7 +54,8 @@ let absorbed u ~absorbing l r =
   is_literal u absorbing l || is_literal u absorbing r
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match Pat.run if_true u e () with
   | Some () -> [ Finding.v ~loc:e.exp_loc "condition is literally true" ]
   | None -> (

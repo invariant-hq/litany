@@ -152,7 +152,8 @@ let build_fix u (e : Typedtree.expression) ~scrut ~pat ~x ~ee ~identity =
             safe (Unit.delimited u e text) "rewrite with Option.map")
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match Pat.run match_form u e (fun s p x ee -> (s, p, x, ee)) with
   | Some (scrut, pat, x, ee) ->
       let identity = is_var u x ee in

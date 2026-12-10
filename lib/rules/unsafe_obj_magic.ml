@@ -41,7 +41,8 @@ is the nearest counterpart in another linter.|}
 let magic = Pat.ident "Stdlib.Obj.magic"
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match Pat.run magic u e () with
   | Some () -> [ Finding.v ~loc:e.exp_loc "Obj.magic bypasses the type system" ]
   | None -> []

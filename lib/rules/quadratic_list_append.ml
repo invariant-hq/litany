@@ -177,7 +177,8 @@ let loop_message =
    quadratic; cons and List.rev once, or use a Queue or Dynarray"
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   let quadratic =
     match Pat.run left_fold_arg u e Fun.id with
     | Some f -> is_append_operator u f || lambda_accumulates ~acc_first:true u f

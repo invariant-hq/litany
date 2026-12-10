@@ -56,7 +56,8 @@ let annotated (p : Typedtree.pattern) =
     p.pat_extra
 
 let rule =
-  Rule.binding meta @@ fun u vb ->
+  Rule.binding meta @@ fun ctx vb ->
+  let u = Ctx.unit ctx in
   match vb.Typedtree.vb_pat.pat_desc with
   | Typedtree.Tpat_any when not (annotated vb.vb_pat) -> (
       match Pat.run result_or_option u vb.vb_expr.exp_type true with

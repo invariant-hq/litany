@@ -78,7 +78,8 @@ let gap_is_else u (t : Typedtree.expression) (els : Typedtree.expression) =
   | None -> false
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   if Unit.preprocessed u then []
   else
     match

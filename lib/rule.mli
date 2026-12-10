@@ -6,11 +6,13 @@
 (** Rules: one declaration, one pure callback.
 
     A rule is one value: metadata ({!val:meta}) plus a callback fixed by its
-    constructor to one node kind. Callbacks are pure — they receive the
-    {!Unit.t} (or {!Source.t}) and the node, and return findings; the engine
-    owns traversal, so a rule can neither skip nor re-enter it, and dispatch is
+    constructor to one node kind. Callbacks are pure — they receive a {!Ctx.t}
+    (or a {!Source.t}) and the node, and return findings; the engine owns
+    traversal, so a rule can neither skip nor re-enter it, and dispatch is
     kind-indexed: a rule pays only at the nodes its constructor subscribes it
-    to.
+    to. The context carries the unit and where the node sits — its enclosing
+    nodes and structure-level binding ({!Ctx}) — so no rule walks the unit again
+    to find them.
 
     One declaration is the law: [litany rules], [litany explain], the docs site,
     config validation, and JSON metadata all derive from {!val:meta}, and its
@@ -188,20 +190,20 @@ val meta :
 type t
 (** The type for rules. *)
 
-val expr : meta -> (Unit.t -> Typedtree.expression -> Finding.t list) -> t
+val expr : meta -> (Ctx.t -> Typedtree.expression -> Finding.t list) -> t
 (** [expr m f] is the rule [m] whose [f] is dispatched at every expression of
     each unit's typedtree, in one engine-owned traversal. *)
 
-val pattern : meta -> (Unit.t -> Typedtree.pattern -> Finding.t list) -> t
+val pattern : meta -> (Ctx.t -> Typedtree.pattern -> Finding.t list) -> t
 (** [pattern m f] is the rule [m] dispatched at every value pattern of the
     typedtree. *)
 
-val binding : meta -> (Unit.t -> Typedtree.value_binding -> Finding.t list) -> t
+val binding : meta -> (Ctx.t -> Typedtree.value_binding -> Finding.t list) -> t
 (** [binding m f] is the rule [m] dispatched at every value binding of the
     typedtree. *)
 
 val type_decl :
-  meta -> (Unit.t -> Typedtree.type_declaration list -> Finding.t list) -> t
+  meta -> (Ctx.t -> Typedtree.type_declaration list -> Finding.t list) -> t
 (** [type_decl m f] is the rule [m] dispatched at every type-declaration group
     of the typedtree — each [Tstr_type] item, at the unit's root and inside
     nested structures alike — with the group's declarations in source order. The
@@ -219,7 +221,7 @@ val type_decl :
 
 val let_group :
   meta ->
-  (Unit.t ->
+  (Ctx.t ->
   loc:Location.t ->
   Asttypes.rec_flag ->
   Typedtree.value_binding list ->
@@ -276,13 +278,13 @@ module Module_binding : sig
       surface: rules receive views, they never build them. *)
 end
 
-val module_binding : meta -> (Unit.t -> Module_binding.t -> Finding.t list) -> t
+val module_binding : meta -> (Ctx.t -> Module_binding.t -> Finding.t list) -> t
 (** [module_binding m f] is the rule [m] dispatched at every [Tstr_module]
     binding and every [let module … in …] of the typedtree. [Tstr_recmodule]
     groups are not dispatched in this version — in expression position either.
 *)
 
-val export : meta -> (Unit.t -> Unit.Export.t -> Finding.t list) -> t
+val export : meta -> (Ctx.t -> Unit.Export.t -> Finding.t list) -> t
 (** [export m f] is the rule [m] dispatched at every row of the unit's export
     index ([Unit.exports]) — the value, type, module, and exception declarations
     of the unit's exported signature, in signature order. The walk is the
@@ -297,7 +299,7 @@ val export : meta -> (Unit.t -> Unit.Export.t -> Finding.t list) -> t
 val attribute :
   ?names:string list ->
   meta ->
-  (Unit.t -> Parsetree.attribute -> Finding.t list) ->
+  (Ctx.t -> Parsetree.attribute -> Finding.t list) ->
   t
 (** [attribute m f] is the rule [m] dispatched at every attribute of the unit's
     pre-PPX parse — including floating attributes. Unavailable (silently, with a
@@ -548,20 +550,20 @@ val configure : t -> Sexp.t list -> (t, Options.error) result
     channel whose contract guarantees the same binary image (the cache's
     binary-digest key, a forked worker). *)
 type callback =
-  | Expr of (Unit.t -> Typedtree.expression -> Finding.t list)
-  | Pattern of (Unit.t -> Typedtree.pattern -> Finding.t list)
-  | Binding of (Unit.t -> Typedtree.value_binding -> Finding.t list)
-  | Type_decl of (Unit.t -> Typedtree.type_declaration list -> Finding.t list)
+  | Expr of (Ctx.t -> Typedtree.expression -> Finding.t list)
+  | Pattern of (Ctx.t -> Typedtree.pattern -> Finding.t list)
+  | Binding of (Ctx.t -> Typedtree.value_binding -> Finding.t list)
+  | Type_decl of (Ctx.t -> Typedtree.type_declaration list -> Finding.t list)
   | Let_group of
-      (Unit.t ->
+      (Ctx.t ->
       loc:Location.t ->
       Asttypes.rec_flag ->
       Typedtree.value_binding list ->
       Finding.t list)
-  | Module_binding of (Unit.t -> Module_binding.t -> Finding.t list)
-  | Export of (Unit.t -> Unit.Export.t -> Finding.t list)
+  | Module_binding of (Ctx.t -> Module_binding.t -> Finding.t list)
+  | Export of (Ctx.t -> Unit.Export.t -> Finding.t list)
   | Attribute of
-      string list option * (Unit.t -> Parsetree.attribute -> Finding.t list)
+      string list option * (Ctx.t -> Parsetree.attribute -> Finding.t list)
   | Source of (Source.t -> Finding.t list)
   | Project of {
       collect : Unit.t -> string list;

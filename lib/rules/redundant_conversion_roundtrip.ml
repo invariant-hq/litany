@@ -74,7 +74,8 @@ let table =
     ]
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   let rec first = function
     | [] -> []
     | (p, message, safe) :: rest -> (

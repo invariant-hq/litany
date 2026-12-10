@@ -87,7 +87,8 @@ let fix u (e : Typedtree.expression) (c1 : Typedtree.expression)
     | (Some _ | None), _ -> None
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match Pat.run nested u e (fun c1 c2 -> (c1, c2)) with
   | None -> []
   | Some (c1, c2) ->

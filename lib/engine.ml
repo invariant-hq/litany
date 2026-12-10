@@ -513,35 +513,33 @@ let breaks_promise rule finding =
 
    The selected rules, partitioned once per run by the node kind their
    constructor subscribed them to — dispatch then pays O(rules subscribed to
-   that kind) per node. Source callbacks are wrapped to take the unit so
+   that kind) per node. Source callbacks are wrapped to take the context so
    every kind dispatches through the one [dispatch_all]. *)
 
 type kinds = {
-  exprs : (Rule.t * (Unit.t -> Typedtree.expression -> Finding.t list)) list;
-  patterns : (Rule.t * (Unit.t -> Typedtree.pattern -> Finding.t list)) list;
+  exprs : (Rule.t * (Ctx.t -> Typedtree.expression -> Finding.t list)) list;
+  patterns : (Rule.t * (Ctx.t -> Typedtree.pattern -> Finding.t list)) list;
   bindings :
-    (Rule.t * (Unit.t -> Typedtree.value_binding -> Finding.t list)) list;
+    (Rule.t * (Ctx.t -> Typedtree.value_binding -> Finding.t list)) list;
   type_decls :
-    (Rule.t * (Unit.t -> Typedtree.type_declaration list -> Finding.t list))
-    list;
+    (Rule.t * (Ctx.t -> Typedtree.type_declaration list -> Finding.t list)) list;
   let_groups :
     (Rule.t
-    * (Unit.t ->
+    * (Ctx.t ->
       Location.t * Asttypes.rec_flag * Typedtree.value_binding list ->
       Finding.t list))
     list;
       (** The labelled [Let_group] callback uncurried over one payload value, so
           the one [dispatch_all] serves this kind too. *)
   module_bindings :
-    (Rule.t * (Unit.t -> Rule.Module_binding.t -> Finding.t list)) list;
-  exports : (Rule.t * (Unit.t -> Unit.Export.t -> Finding.t list)) list;
-  attributes :
-    (Rule.t * (Unit.t -> Parsetree.attribute -> Finding.t list)) list;
+    (Rule.t * (Ctx.t -> Rule.Module_binding.t -> Finding.t list)) list;
+  exports : (Rule.t * (Ctx.t -> Unit.Export.t -> Finding.t list)) list;
+  attributes : (Rule.t * (Ctx.t -> Parsetree.attribute -> Finding.t list)) list;
   attr_names : string list option;
       (** The union of the attribute rules' declared interests
           ([Rule.attribute ?names]); [None] when any selected attribute rule
           declared none — the parse demand gate in [analyze]. *)
-  sources : (Rule.t * (Unit.t -> Source.t -> Finding.t list)) list;
+  sources : (Rule.t * (Ctx.t -> Source.t -> Finding.t list)) list;
 }
 
 (* [List.fold_right] keeps each field in [rules] order without a reversal
@@ -807,15 +805,17 @@ let analyze ~kinds ~suppress u =
     if not (Hashtbl.mem failed n) then Hashtbl.add failed n msg
   in
   let emissions = ref [] in
+  (* The context every callback receives: one per unit, moved along the
+     typed walk below ([Ctx.frame], [Ctx.item]) and back at the root when
+     the export, attribute and source kinds dispatch. *)
+  let ctx = Ctx.v u in
   (* Recursive rather than [List.iter] so per node no closure is built, and
      the empty [failed] table — every healthy unit — short-circuits before
      hashing any rule name. *)
   let rec dispatch_all :
       'a.
-      lane:lane ->
-      (Rule.t * (Unit.t -> 'a -> Finding.t list)) list ->
-      'a ->
-      unit =
+      lane:lane -> (Rule.t * (Ctx.t -> 'a -> Finding.t list)) list -> 'a -> unit
+      =
    fun ~lane rules node ->
     match rules with
     | [] -> ()
@@ -824,7 +824,7 @@ let analyze ~kinds ~suppress u =
            Hashtbl.length failed = 0
            || not (Hashtbl.mem failed (Rule.name rule))
          then
-           match cb u node with
+           match cb ctx node with
            | [] -> ()
            | fs ->
                List.iter
@@ -866,6 +866,24 @@ let analyze ~kinds ~suppress u =
       kinds.type_decls <> [] || kinds.let_groups <> []
       || kinds.module_bindings <> []
     in
+    (* The ancestor stack: each hook below conses its node onto the
+       context's frame before walking the node's children and puts the
+       frame back after — one block per node, nothing else. A node's own
+       callbacks run before the cons, so they see their enclosing nodes,
+       not themselves. *)
+    let up () = Ctx.frame ctx in
+    let back frame = Ctx.set_frame ctx frame in
+    (* [structure_level frame] is [true] iff only structure items, module
+       bindings and module expressions lie between the root and [frame]:
+       a value binding of such an item is an [item] ([Ctx.item]). *)
+    let rec structure_level : Ctx.frame -> bool = function
+      | Ctx.Root -> true
+      | Ctx.Structure_item (_, f)
+      | Ctx.Module_binding (_, f)
+      | Ctx.Module_expr (_, f) ->
+          structure_level f
+      | _ -> false
+    in
     let iterator =
       {
         default with
@@ -894,17 +912,44 @@ let analyze ~kinds ~suppress u =
                    ({ str_desc = Typedtree.Tstr_type (_, ds); _ }, _) ->
                    dispatch_all ~lane:Typed kinds.type_decls ds
                | _ -> ());
-            default.expr sub e);
+            let f = up () in
+            back (Ctx.Expression (e, f));
+            default.expr sub e;
+            back f);
         pat =
           (fun (type k) sub (p : k Typedtree.general_pattern) ->
             (match Typedtree.classify_pattern p with
             | Typedtree.Value -> dispatch_all ~lane:Typed kinds.patterns p
             | Typedtree.Computation -> ());
-            default.pat sub p);
+            let f = up () in
+            back (Ctx.Pattern (p, f));
+            default.pat sub p;
+            back f);
+        case =
+          (fun (type k) sub (c : k Typedtree.case) ->
+            let f = up () in
+            back (Ctx.Case (c, f));
+            default.case sub c;
+            back f);
         value_binding =
           (fun sub vb ->
+            let f = up () and item = Ctx.item ctx in
+            (match f with
+            | Ctx.Structure_item ({ str_desc = Typedtree.Tstr_value _; _ }, f')
+              when Option.is_none item && structure_level f' ->
+                Ctx.set_item ctx (Some vb)
+            | _ -> ());
             dispatch_all ~lane:Typed kinds.bindings vb;
-            default.value_binding sub vb);
+            back (Ctx.Value_binding (vb, f));
+            default.value_binding sub vb;
+            back f;
+            Ctx.set_item ctx item);
+        binding_op =
+          (fun sub op ->
+            let f = up () in
+            back (Ctx.Binding_op (op, f));
+            default.binding_op sub op;
+            back f);
         structure =
           (fun sub s ->
             (if decl_kinds then
@@ -932,8 +977,36 @@ let analyze ~kinds ~suppress u =
                    | _ -> ())
                  s.Typedtree.str_items);
             default.structure sub s);
-        module_expr = (fun sub me -> nested default.module_expr sub me);
-        class_expr = (fun sub ce -> nested default.class_expr sub ce);
+        structure_item =
+          (fun sub item ->
+            let f = up () in
+            back (Ctx.Structure_item (item, f));
+            default.structure_item sub item;
+            back f);
+        module_binding =
+          (fun sub mb ->
+            let f = up () in
+            back (Ctx.Module_binding (mb, f));
+            default.module_binding sub mb;
+            back f);
+        module_expr =
+          (fun sub me ->
+            let f = up () in
+            back (Ctx.Module_expr (me, f));
+            nested default.module_expr sub me;
+            back f);
+        class_expr =
+          (fun sub ce ->
+            let f = up () in
+            back (Ctx.Class_expr (ce, f));
+            nested default.class_expr sub ce;
+            back f);
+        class_field =
+          (fun sub cf ->
+            let f = up () in
+            back (Ctx.Class_field (cf, f));
+            default.class_field sub cf;
+            back f);
       }
     in
     iterator.structure iterator (Unit.implementation u)

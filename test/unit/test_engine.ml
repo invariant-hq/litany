@@ -108,9 +108,10 @@ let flag_string ?(name = "flag-string") () =
 (* [on_41 name mk] fires [mk] exactly once per fixture unit — at the integer
    constant [41] — so fabricated-location tests emit a single finding. *)
 let on_41 name mk =
-  Rule.expr (meta name) (fun u e ->
+  Rule.expr (meta name) (fun ctx e ->
       match e.Typedtree.exp_desc with
-      | Typedtree.Texp_constant (Asttypes.Const_int 41) -> mk u e
+      | Typedtree.Texp_constant (Asttypes.Const_int 41) ->
+          mk (Litany.Ctx.unit ctx) e
       | _ -> [])
 
 let pos fname lnum bol cnum =
@@ -360,7 +361,8 @@ let kinds_tests =
              dispatched row as its message; same rule and location, so the
              report's total order sorts by message. *)
           let r =
-            Rule.export (meta "exp") (fun u x ->
+            Rule.export (meta "exp") (fun ctx x ->
+                let u = Litany.Ctx.unit ctx in
                 let anchor =
                   (List.hd (Litany.Unit.implementation u).Typedtree.str_items)
                     .Typedtree.str_loc
@@ -396,6 +398,85 @@ let kinds_tests =
               "value:uses_single";
             ]
             (messages rep));
+    ]
+
+(* The context a callback receives: the enclosing nodes, nearest first, by
+   sort, and the structure-level binding that holds the node. *)
+let sort : Litany.Ctx.Node.t -> string = function
+  | Expression _ -> "expr"
+  | Pattern _ -> "pat"
+  | Case _ -> "case"
+  | Value_binding _ -> "vb"
+  | Binding_op _ -> "op"
+  | Structure_item _ -> "item"
+  | Module_binding _ -> "mb"
+  | Module_expr _ -> "mod"
+  | Class_expr _ -> "class"
+  | Class_field _ -> "field"
+
+let item_name ctx =
+  match Litany.Ctx.item ctx with
+  | Some vb -> (
+      match vb.Typedtree.vb_pat.pat_desc with
+      | Typedtree.Tpat_var (id, _, _) -> Ident.name id
+      | _ -> "?")
+  | None -> "-"
+
+let context_tests =
+  group "context"
+    [
+      test "an expression sees its enclosing nodes and item" (fun () ->
+          let r =
+            Rule.expr (meta "where") (fun ctx e ->
+                match e.Typedtree.exp_desc with
+                | Typedtree.Texp_constant (Asttypes.Const_int (4 | 5)) ->
+                    [
+                      Finding.v ~loc:e.exp_loc
+                        (item_name ctx ^ ":"
+                        ^ String.concat ","
+                            (List.map sort (Litany.Ctx.ancestors ctx)));
+                    ]
+                | _ -> [])
+          in
+          let rep = run ~rules:[ r ] [ entry_kinds () ] in
+          equal (list string)
+            [
+              (* [let inner = 4] inside [module M = struct … end]. *)
+              "inner:vb,item,mod,mb,item";
+              (* [let x = 5 in …] inside [let local_groups () = …]. *)
+              "local_groups:vb,expr,expr,vb,item";
+            ]
+            (messages rep));
+      test "a structure-level binding is its own item" (fun () ->
+          let r =
+            Rule.binding (meta "own") (fun ctx vb ->
+                [ Finding.v ~loc:vb.Typedtree.vb_pat.pat_loc (item_name ctx) ])
+          in
+          let rep = run ~rules:[ r ] [ entry_kinds () ] in
+          equal (list string)
+            [
+              "uses_single";
+              "of_alias";
+              "build";
+              "fib";
+              "pair_a";
+              "pair_b";
+              "inner";
+              "local_groups";
+              "local_groups";
+              "local_groups";
+            ]
+            (messages rep));
+      test "a top-level group has no enclosing node" (fun () ->
+          let r =
+            Rule.type_decl (meta "depth") (fun ctx ds ->
+                [
+                  Finding.v ~loc:(List.hd ds).Typedtree.typ_name.loc
+                    (string_of_int (List.length (Litany.Ctx.ancestors ctx)));
+                ])
+          in
+          let rep = run ~rules:[ r ] [ entry_kinds () ] in
+          equal (list string) [ "0"; "0"; "0"; "3" ] (messages rep));
     ]
 
 let emit_contract_tests =
@@ -1097,7 +1178,8 @@ let resolver_degradation_tests =
     | Error _ -> assert false
   in
   let mention =
-    Rule.expr (meta "mention-alias") (fun u e ->
+    Rule.expr (meta "mention-alias") (fun ctx e ->
+        let u = Litany.Ctx.unit ctx in
         match e.Typedtree.exp_desc with
         | Typedtree.Texp_ident (_, _, vd) ->
             if
@@ -1393,6 +1475,7 @@ let () =
     [
       dispatch_tests;
       kinds_tests;
+      context_tests;
       emit_contract_tests;
       degraded_tests;
       resolver_degradation_tests;

@@ -89,7 +89,8 @@ let ppx_minted name =
 let tool_minted name = menhir_value name || ppx_minted name
 
 let rule =
-  Rule.pattern meta @@ fun u p ->
+  Rule.pattern meta @@ fun ctx p ->
+  let u = Ctx.unit ctx in
   match Pat.bound_var p with
   | Some (name, uid)
     when declares_unused name.Location.txt

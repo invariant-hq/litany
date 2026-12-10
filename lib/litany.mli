@@ -37,7 +37,7 @@
 
 (** {1:sdk Litany modules}
 
-    The rule-author vocabulary: the seven domains a rule is written against. *)
+    The rule-author vocabulary: the eight domains a rule is written against. *)
 
 module Span = Span
 module Fix = Fix
@@ -46,6 +46,7 @@ module Source = Source
 module Unit = Unit
 module Pat = Pat
 module Rule = Rule
+module Ctx = Ctx
 
 (** {1:compiler Compiler modules}
 

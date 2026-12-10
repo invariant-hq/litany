@@ -93,7 +93,8 @@ let same_operator =
 let question = Pat.(empty ||| nonempty)
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match e.exp_desc with
   | Typedtree.Texp_apply _ -> (
       (* Constructor-head gate: every disjunct below is an [apply], so

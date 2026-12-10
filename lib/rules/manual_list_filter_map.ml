@@ -132,7 +132,8 @@ let cons_form u ~self ~expected ~scrut_param ~tl ~head_pat rhs =
       | Some _ | None -> None)
 
 let rule =
-  Rule.binding meta @@ fun u vb ->
+  Rule.binding meta @@ fun ctx vb ->
+  let u = Ctx.unit ctx in
   match Pat.run Pat.pvar u vb.vb_pat Fun.id with
   | None -> []
   | Some self -> (

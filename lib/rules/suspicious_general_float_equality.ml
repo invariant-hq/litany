@@ -146,7 +146,8 @@ let float_head (e : Typedtree.expression) =
   | _ -> false
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match Pat.run comparison u e (fun l r -> (l, r)) with
   | None -> []
   | Some (l, r) ->

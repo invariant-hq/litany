@@ -167,7 +167,8 @@ let self_definition u (e : Typedtree.expression) =
     (Unit.implementation u)
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   (* Constructor-head gate: only the two host forms can match — the
      walk visits every node, so the miss path must stay cheap. *)
   match e.exp_desc with

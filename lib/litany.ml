@@ -10,6 +10,7 @@ module Source = Source
 module Unit = Unit
 module Pat = Pat
 module Rule = Rule
+module Ctx = Ctx
 module Typedtree = Typedtree
 module Parsetree = Parsetree
 module Asttypes = Asttypes

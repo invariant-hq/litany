@@ -217,7 +217,8 @@ let check_case u (id, rhs) =
       | Some _ | None -> None)
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   let per_case p cs =
     List.filter_map
       (fun c ->

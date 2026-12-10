@@ -200,7 +200,8 @@ let of_cases u cases =
     cases
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match e.exp_desc with
   | Typedtree.Texp_ident _ | Typedtree.Texp_constant _
   | Typedtree.Texp_construct _ | Typedtree.Texp_let _

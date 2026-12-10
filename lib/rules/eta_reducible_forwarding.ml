@@ -168,7 +168,8 @@ let spelling (callee : Typedtree.expression) path =
   | _ -> Path.name path
 
 let rule =
-  Rule.binding meta @@ fun u vb ->
+  Rule.binding meta @@ fun ctx vb ->
+  let u = Ctx.unit ctx in
   match Pat.run Pat.pvar u vb.Typedtree.vb_pat Fun.id with
   | None -> []
   | Some self -> (

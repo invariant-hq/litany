@@ -73,4 +73,5 @@ let decl_findings u (d : Typedtree.type_declaration) =
   | _ -> []
 
 let rule =
-  Rule.type_decl meta @@ fun u ds -> List.concat_map (decl_findings u) ds
+  Rule.type_decl meta @@ fun ctx ds ->
+  List.concat_map (decl_findings (Ctx.unit ctx)) ds

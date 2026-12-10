@@ -63,7 +63,8 @@ let anchor u name =
     None (Unit.implementation u).Typedtree.str_items
 
 let rule =
-  Rule.export meta @@ fun u x ->
+  Rule.export meta @@ fun ctx x ->
+  let u = Ctx.unit ctx in
   match Unit.kind u with
   | Some Unit.Executable | Some Unit.Test | None -> []
   | Some Unit.Library -> (

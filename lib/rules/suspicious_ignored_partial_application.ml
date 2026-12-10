@@ -68,7 +68,8 @@ let compiler_territory (arg : Typedtree.expression) =
   | _ -> false
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match
     Pat.run ignored u e (fun arg ->
         is_arrow arg && (not (compiler_territory arg)) && not (constrained arg))

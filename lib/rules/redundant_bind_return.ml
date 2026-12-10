@@ -74,7 +74,8 @@ let bind_lambda =
     ||| pair_lambda "Lwt.Infix.(>>=)" [ "Lwt.return" ] None)
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   let hit =
     match Pat.run bind_return u e () with
     | Some () -> true

@@ -76,7 +76,8 @@ let enclosed_in_try (root : Typedtree.structure) (target : Typedtree.expression)
   !exempt
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match Unit.kind u with
   | Some Unit.Library -> (
       (* Constructor-head gate: only identifier references can match,

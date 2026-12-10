@@ -119,7 +119,8 @@ let anchor u kind name =
           acc)
     None (Unit.implementation u).Typedtree.str_items
 
-let check restrictions u x =
+let check restrictions ctx x =
+  let u = Ctx.unit ctx in
   match restrictions with
   | [] -> []
   | _ :: _ -> (

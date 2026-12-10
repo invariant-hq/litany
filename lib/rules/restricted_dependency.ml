@@ -98,7 +98,8 @@ type forbid = {
    deny-list is configuration where unsafe-partial-stdlib's is code.
    First match reports, so overlapping forbids (a module and one of its
    values) yield one finding per reference, in configured order. *)
-let check forbids u (e : Typedtree.expression) =
+let check forbids ctx (e : Typedtree.expression) =
+  let u = Ctx.unit ctx in
   let rec first = function
     | [] -> []
     | f :: rest -> (

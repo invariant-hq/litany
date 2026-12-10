@@ -70,7 +70,8 @@ let step_or_call = Pat.(apply (ident "Stdlib.(||)") (__ ^:: __ ^:: nil))
    explicit parameters, if any. *)
 
 let rule =
-  Rule.binding meta @@ fun u vb ->
+  Rule.binding meta @@ fun ctx vb ->
+  let u = Ctx.unit ctx in
   match Pat.run Pat.pvar u vb.vb_pat Fun.id with
   | None -> []
   | Some self -> (

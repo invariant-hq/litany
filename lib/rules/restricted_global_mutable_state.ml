@@ -167,7 +167,8 @@ let toplevel_binding u (vb : Typedtree.value_binding) =
       | _ -> false)
 
 let rule =
-  Rule.binding meta @@ fun u vb ->
+  Rule.binding meta @@ fun ctx vb ->
+  let u = Ctx.unit ctx in
   match Unit.kind u with
   | Some Unit.Library -> (
       match Pat.bound_var vb.Typedtree.vb_pat with

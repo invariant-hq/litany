@@ -154,7 +154,8 @@ let fix u (e : Typedtree.expression) { take; succ } bound list =
   | _ -> None
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match e.exp_desc with
   | Typedtree.Texp_apply _ -> (
       let shape =

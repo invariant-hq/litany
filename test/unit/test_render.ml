@@ -334,7 +334,8 @@ let golden_tests =
                   [ entry_a () ])));
       test "line-anchored findings quote the line without carets" (fun () ->
           let r =
-            Rule.expr (meta "bad-offsets") (fun u e ->
+            Rule.expr (meta "bad-offsets") (fun ctx e ->
+                let u = Litany.Ctx.unit ctx in
                 match e.Typedtree.exp_desc with
                 | Typedtree.Texp_constant (Asttypes.Const_int 41) ->
                     let path = Litany.Unit.path u in
@@ -567,7 +568,8 @@ let grammar_tests =
                   (report ~rules:[ flag_int () ] [ entry_a () ]))));
       test "a quoted line without carets is skipped as an excerpt" (fun () ->
           let r =
-            Rule.expr (meta "bad-offsets") (fun u e ->
+            Rule.expr (meta "bad-offsets") (fun ctx e ->
+                let u = Litany.Ctx.unit ctx in
                 match e.Typedtree.exp_desc with
                 | Typedtree.Texp_constant (Asttypes.Const_int 41) ->
                     let path = Litany.Unit.path u in

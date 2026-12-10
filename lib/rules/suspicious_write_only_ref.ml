@@ -98,7 +98,8 @@ let write_only u id body =
   !writes > 0 && !reads = 0
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match e.exp_desc with
   | Typedtree.Texp_let (Asttypes.Nonrecursive, vbs, body) ->
       List.concat_map

@@ -51,8 +51,8 @@ These conventions bind every rule:
 ## The rule file
 
 `open Litany` is a rule file's single open. The SDK facade re-exports
-litany's modules (`Rule`, `Pat`, `Unit`, `Source`, `Finding`, `Fix`,
-`Span`) alongside the compiler's own `Typedtree`, `Parsetree`, `Asttypes`,
+litany's modules (`Rule`, `Ctx`, `Pat`, `Unit`, `Source`, `Finding`,
+`Fix`, `Span`) alongside the compiler's own `Typedtree`, `Parsetree`, `Asttypes`,
 `Longident`, `Types`, `Location`, `Path`, `Ident`, `Predef`, and `Shape`.
 Rules see the compiler's real trees, nothing wrapped.
 
@@ -94,7 +94,8 @@ fire. There is no automatic fix.|}
 let magic = Pat.ident "Stdlib.Obj.magic"
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match Pat.run magic u e () with
   | Some () -> [ Finding.v ~loc:e.exp_loc "Obj.magic bypasses the type system" ]
   | None -> []
@@ -141,9 +142,17 @@ editable source, so a firing rule joins the row back to its
 implementation declaration), `Rule.attribute` (pre-PPX parsetree),
 `Rule.source` (text), `Rule.project` (cross-module
 `collect`/`report`; `unused-export` and `dead-code` are its
-consumers). Callbacks are pure: `Unit.t` (or `Source.t`) and the node in,
-`Finding.t list` out. The engine owns traversal; a rule is called at every
-node of its kind and must be cheap on the miss path.
+consumers). Callbacks are pure: a `Ctx.t` (or a `Source.t`) and the node
+in, `Finding.t list` out. The engine owns traversal; a rule is called at
+every node of its kind and must be cheap on the miss path.
+
+The context is where the node sits: `Ctx.unit` is the unit being judged,
+`Ctx.ancestors` the nodes enclosing this one, nearest first (an
+expression's parent is the head of the list), and `Ctx.item` the
+structure-level binding that contains it. A rule that asks whether its
+node is inside a loop, under an `if` condition, or the operand of `not`
+reads the ancestors; it never walks the unit again. Ask after the cheap
+tests: the list is built at each call.
 
 `Pat` is the combinator library. `Pat.run p u x k` matches `x` and passes
 captures (`__`) to `k`, returning `None` on no match; `|||` is

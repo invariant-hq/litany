@@ -105,7 +105,8 @@ let check : type cat. Unit.t -> cat Typedtree.case list -> Finding.t list =
        cases)
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match Pat.run function_cases u e Fun.id with
   | Some cs -> check u cs
   | None -> (

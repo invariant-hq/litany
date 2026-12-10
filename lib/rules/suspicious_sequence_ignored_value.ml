@@ -77,7 +77,8 @@ let tvar_head (e : Typedtree.expression) =
   match Types.get_desc e.exp_type with Types.Tvar _ -> true | _ -> false
 
 let rule =
-  Rule.expr meta @@ fun u e ->
+  Rule.expr meta @@ fun ctx e ->
+  let u = Ctx.unit ctx in
   match e.exp_desc with
   | Typedtree.Texp_sequence (e1, _) -> (
       match projection u e1 with

@@ -17,6 +17,7 @@
   apply
   cache
   config_file
+  ctx
   digest0
   driver
   engine

@@ -126,20 +126,20 @@ module Module_binding = struct
 end
 
 type callback =
-  | Expr of (Unit.t -> Typedtree.expression -> Finding.t list)
-  | Pattern of (Unit.t -> Typedtree.pattern -> Finding.t list)
-  | Binding of (Unit.t -> Typedtree.value_binding -> Finding.t list)
-  | Type_decl of (Unit.t -> Typedtree.type_declaration list -> Finding.t list)
+  | Expr of (Ctx.t -> Typedtree.expression -> Finding.t list)
+  | Pattern of (Ctx.t -> Typedtree.pattern -> Finding.t list)
+  | Binding of (Ctx.t -> Typedtree.value_binding -> Finding.t list)
+  | Type_decl of (Ctx.t -> Typedtree.type_declaration list -> Finding.t list)
   | Let_group of
-      (Unit.t ->
+      (Ctx.t ->
       loc:Location.t ->
       Asttypes.rec_flag ->
       Typedtree.value_binding list ->
       Finding.t list)
-  | Module_binding of (Unit.t -> Module_binding.t -> Finding.t list)
-  | Export of (Unit.t -> Unit.Export.t -> Finding.t list)
+  | Module_binding of (Ctx.t -> Module_binding.t -> Finding.t list)
+  | Export of (Ctx.t -> Unit.Export.t -> Finding.t list)
   | Attribute of
-      string list option * (Unit.t -> Parsetree.attribute -> Finding.t list)
+      string list option * (Ctx.t -> Parsetree.attribute -> Finding.t list)
   | Source of (Source.t -> Finding.t list)
   | Project of {
       collect : Unit.t -> string list;
