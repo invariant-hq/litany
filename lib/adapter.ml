@@ -104,8 +104,7 @@ let strip_trailing drop rel_dir =
   | segs -> String.concat "/" segs
 
 let mode_seg seg =
-  String.equal seg "byte"
-  || String.equal seg "native"
+  String.equal seg "byte" || String.equal seg "native"
   || String.equal seg "melange"
 
 (* Dune object directories are [.lib.objs/byte] tails under the stanza
@@ -140,8 +139,7 @@ let stanza_of_rel_dir rel_dir =
             ( String.concat "/" (List.rev acc),
               String.sub seg 1 (n - 7),
               Executable_family )
-        else if n > 6 && seg.[0] = '.' && Filename.check_suffix seg ".objs"
-        then
+        else if n > 6 && seg.[0] = '.' && Filename.check_suffix seg ".objs" then
           Some
             ( String.concat "/" (List.rev acc),
               String.sub seg 1 (n - 6),
@@ -547,7 +545,6 @@ module Unit_file = struct
   let decode bytes =
     match
       let forms = check_header (parse_forms bytes) in
-      let complete = ref true and seen_complete = ref false in
       let compile_dir = ref None in
       let seen_sources = Hashtbl.create 16 in
       let entries = ref [] in
@@ -558,14 +555,11 @@ module Unit_file = struct
         (fun form ->
           match form with
           | Atom (o, _) -> err o "expected a form (a list), not an atom"
-          | List (o, Atom (_, "complete") :: payload) -> (
-              preamble_only "complete" o;
-              if !seen_complete then err o "duplicate (complete ...) form";
-              seen_complete := true;
-              match payload with
-              | [ Atom (_, "true") ] -> complete := true
-              | [ Atom (_, "false") ] -> complete := false
-              | _ -> err o "expected (complete true) or (complete false)")
+          | List (o, Atom (_, "complete") :: _) ->
+              err o
+                "the (complete ...) form was removed: a unit file names \
+                 artifacts, and whether the run may rely on the build is \
+                 litany check --built"
           | List (o, Atom (_, "compile-dir") :: payload) -> (
               preamble_only "compile-dir" o;
               if !compile_dir <> None then
@@ -578,13 +572,11 @@ module Unit_file = struct
           | List (o, Atom (_, "litany-units") :: _) ->
               err o "duplicate (litany-units ...) header"
           | List (o, Atom (_, key) :: _) ->
-              err o
-                "unknown form %S: expected (unit ...), (complete ...), or \
-                 (compile-dir ...)"
+              err o "unknown form %S: expected (unit ...) or (compile-dir ...)"
                 key
           | List (o, _) -> err o "form must begin with a keyword atom")
         forms;
-      Roster.v ~complete:!complete
+      Roster.v
         ~compile_dir:(Option.value !compile_dir ~default:".")
         (List.rev !entries)
     with
@@ -593,9 +585,8 @@ module Unit_file = struct
 
   (* {2 Encode}
 
-     Canonical bytes: fields in the documented order, [(complete false)] only
-     when incomplete, [(compile-dir ...)] only when not [.], one newline after
-     each top-level form. [decode (encode r) = r] and encode is a fixpoint of
+     Canonical bytes: fields in the documented order, [(compile-dir ...)] only
+     when not [.], one newline after each top-level form. [decode (encode r) = r] and encode is a fixpoint of
      the codec: [encode (decode bytes)] of a canonical file is those bytes. *)
 
   let add_atom b s =
@@ -612,7 +603,6 @@ module Unit_file = struct
   let encode r =
     let b = Buffer.create 1024 in
     Buffer.add_string b "(12:litany-units1:1)\n";
-    if not (Roster.complete r) then Buffer.add_string b "(8:complete5:false)\n";
     (match Roster.compile_dir r with
     | "." -> ()
     | dir ->
@@ -782,8 +772,7 @@ let executable_stanza_names sexps =
   List.concat_map
     (function
       | List (Atom "executable" :: fields) -> stanza_field_names "name" fields
-      | List (Atom "executables" :: fields) ->
-          stanza_field_names "names" fields
+      | List (Atom "executables" :: fields) -> stanza_field_names "names" fields
       | _ -> [])
     sexps
 
@@ -911,8 +900,8 @@ module Dune = struct
        its own recorded load path, where its own stanza's alias module is. *)
     let excluded (u : unit_group) =
       (match stanza_of_rel_dir u.rel_dir with
-      | Some (stanza_dir, _, _) -> generated_stanza_dir stanza_dir
-      | None -> false)
+        | Some (stanza_dir, _, _) -> generated_stanza_dir stanza_dir
+        | None -> false)
       || String.equal u.base "dune__exe"
     in
     let units = List.filter (fun u -> not (excluded u)) units in
@@ -920,107 +909,112 @@ module Dune = struct
       List.filter_map
         (fun (u : unit_group) ->
           let stanza = stanza_of_rel_dir u.rel_dir in
-            let cmt = Option.map (fun rel -> context // rel) u.cmt in
-            let cmti = Option.map (fun rel -> context // rel) u.cmti in
-            let intf_only = Option.is_none cmt in
-            let exists p = Sys.file_exists (root // p) in
-            (* A library unit's mangled base carries its component path;
+          let cmt = Option.map (fun rel -> context // rel) u.cmt in
+          let cmti = Option.map (fun rel -> context // rel) u.cmti in
+          let intf_only = Option.is_none cmt in
+          let exists p = Sys.file_exists (root // p) in
+          (* A library unit's mangled base carries its component path;
                the fallback may only offer candidates ending with it. The
                executable prefix ([dune__exe__Main]) is mangling, not a
                path, so exe-family units keep the bare-leaf lookup. *)
-            let lookup =
-              match stanza with
-              | Some (_, _, Library_stanza) -> (
-                  match base_components u.base with
-                  | _ :: (_ :: _ :: _ as components)
-                    when List.for_all
-                           (fun c -> not (String.equal c ""))
-                           components ->
-                      let suffix =
-                        "/"
-                        ^ String.concat "/"
-                            (List.map String.uncapitalize_ascii
-                               (List.filteri
-                                  (fun i _ ->
-                                    i < List.length components - 1)
-                                  components))
-                        ^ "/"
-                      in
-                      fun name ->
-                        List.filter
-                          (fun p ->
-                            String.length p > String.length suffix
-                            &&
-                            let dir = "/" ^ Filename.dirname p ^ "/" in
-                            String.length dir >= String.length suffix
-                            && String.equal suffix
-                                 (String.sub dir
-                                    (String.length dir
-                                    - String.length suffix)
-                                    (String.length suffix)))
-                          (lookup name)
-                  | _ -> lookup)
-              | _ -> lookup
-            in
-            let pair intf_only =
-              pair_source ~exists ~project_boundary ~editable_root:""
-                ~build_root:context ~lookup ~rel_dir:u.rel_dir ~base:u.base
-                ~intf_only
-            in
-            let source = pair intf_only in
-            (* The unit's companion mli is its impl's sibling, never a
+          let lookup =
+            match stanza with
+            | Some (_, _, Library_stanza) -> (
+                match base_components u.base with
+                | _ :: (_ :: _ :: _ as components)
+                  when List.for_all
+                         (fun c -> not (String.equal c ""))
+                         components ->
+                    let suffix =
+                      "/"
+                      ^ String.concat "/"
+                          (List.map String.uncapitalize_ascii
+                             (List.filteri
+                                (fun i _ -> i < List.length components - 1)
+                                components))
+                      ^ "/"
+                    in
+                    fun name ->
+                      List.filter
+                        (fun p ->
+                          String.length p > String.length suffix
+                          &&
+                          let dir = "/" ^ Filename.dirname p ^ "/" in
+                          String.length dir >= String.length suffix
+                          && String.equal suffix
+                               (String.sub dir
+                                  (String.length dir - String.length suffix)
+                                  (String.length suffix)))
+                        (lookup name)
+                | _ -> lookup)
+            | _ -> lookup
+          in
+          let pair intf_only =
+            pair_source ~exists ~project_boundary ~editable_root:""
+              ~build_root:context ~lookup ~rel_dir:u.rel_dir ~base:u.base
+              ~intf_only
+          in
+          let source = pair intf_only in
+          (* The unit's companion mli is its impl's sibling, never a
                lookup pick: interface sources are the one input joins never
                witness-gate, so a proximity fallback here could hand a
                foreign mli to the text lane. *)
-            let interface_source =
-              if intf_only then None
-              else
-                let mli = Filename.remove_extension source ^ ".mli" in
-                if exists mli then Some mli else None
-            in
-            (* Preprocessed modules read a built [<m>.pp.ml]: dune
+          let interface_source =
+            if intf_only then None
+            else
+              let mli = Filename.remove_extension source ^ ".mli" in
+              if exists mli then Some mli else None
+          in
+          (* Preprocessed modules read a built [<m>.pp.ml]: dune
                materializes it beside the module's build-tree impl. Naming
                it lets such units join Derived instead of skipping stale;
                the witness still decides. *)
-            let preprocessed_source =
-              if intf_only then None
-              else
-                let pp =
-                  context // clean_rel_dir u.rel_dir
-                  // (String.uncapitalize_ascii (leaf_of u.base) ^ ".pp.ml")
-                in
-                if exists pp then Some pp else None
-            in
-            let library, visibility, kind =
-              match stanza with
-              | None -> (None, Roster.Unknown, None)
-              | Some (stanza_dir, name, Library_stanza) ->
-                  (* The [.objs] directory is dune's own statement that a
+          let preprocessed_source =
+            if intf_only then None
+            else
+              let pp =
+                context // clean_rel_dir u.rel_dir
+                // (String.uncapitalize_ascii (leaf_of u.base) ^ ".pp.ml")
+              in
+              if exists pp then Some pp else None
+          in
+          let library, visibility, kind =
+            match stanza with
+            | None -> (None, Roster.Unknown, None)
+            | Some (stanza_dir, name, Library_stanza) ->
+                (* The [.objs] directory is dune's own statement that a
                      library named [name] owns these units; the scan adds
                      visibility when it finds the stanza. *)
-                  ( Some name,
-                    Option.value
-                      (List.assoc_opt name (scan stanza_dir).libraries)
-                      ~default:Roster.Unknown,
-                    Some Roster.Library )
-              | Some (stanza_dir, name, Executable_family) ->
-                  let claims = scan stanza_dir in
-                  if List.mem name claims.tests then
-                    (Some name, Roster.Unknown, Some Roster.Test)
-                  else if List.mem name claims.executables then
-                    (Some name, Roster.Unknown, Some Roster.Executable)
-                  else (None, Roster.Unknown, None)
-            in
-            Some
-              (Roster.Entry.v ~source ?cmt ?cmti ?preprocessed_source
-                 ?interface_source ?library ~visibility ?kind ()))
+                ( Some name,
+                  Option.value
+                    (List.assoc_opt name (scan stanza_dir).libraries)
+                    ~default:Roster.Unknown,
+                  Some Roster.Library )
+            | Some (stanza_dir, name, Executable_family) ->
+                let claims = scan stanza_dir in
+                if List.mem name claims.tests then
+                  (Some name, Roster.Unknown, Some Roster.Test)
+                else if List.mem name claims.executables then
+                  (Some name, Roster.Unknown, Some Roster.Executable)
+                else (None, Roster.Unknown, None)
+          in
+          Some
+            (Roster.Entry.v ~source ?cmt ?cmti ?preprocessed_source
+               ?interface_source ?library ~visibility ?kind ()))
         units
     in
-    Roster.v ~complete:true ~compile_dir:context entries
+    Roster.v ~compile_dir:context entries
+
+  (* A missing context is a refusal, never an empty roster: a workspace that
+     renamed its default context (or was never built) builds nothing here,
+     and silence would read as cleanliness. *)
+  let read ~root ~context =
+    if not (is_real_dir (root // context)) then Error (No_build_tree context)
+    else Ok (build_tree_roster ~root ~context)
 
   let roster ?(progress = Progress.v ~enabled:false ~jobs:1) ?(build = true)
       ~root () =
-    if not (path_has "dune") then Error Dune_missing
+    if build && not (path_has "dune") then Error Dune_missing
     else
       Fun.protect
         ~finally:(fun () -> Progress.clear progress)
@@ -1036,34 +1030,27 @@ module Dune = struct
           | Ok build -> (
               Progress.phase progress "reading the build tree";
               let context = "_build/default" in
-              (* A missing default context is a refusal, never an empty
-                 "complete" roster: a workspace that renamed its default
-                 context (or was never built, under --no-build) builds
-                 nothing here, and silence would read as cleanliness. After
-                 a failed build the roster is never complete — the unit set
+              (* After a failed build the roster is not vouched — the unit set
                  is not established — so project rules do not run, and a
                  failed build that left no tree is an empty roster: the run
-                 says the build failed and judged nothing. *)
-              let tree = is_real_dir (root // context) in
+                 says the build failed and judged nothing. Only a build that
+                 exited 0 vouches. *)
               match build with
-              | Failed ->
-                  let roster =
-                    if tree then build_tree_roster ~root ~context
-                    else Roster.v ~compile_dir:context []
-                  in
-                  Ok
-                    ( Roster.v ~complete:false ~compile_dir:context
-                        (Roster.entries roster),
-                      Failed )
+              | Failed -> (
+                  match read ~root ~context with
+                  | Ok roster -> Ok (roster, Failed)
+                  | Error _ -> Ok (Roster.v ~compile_dir:context [], Failed))
               | Not_run | Succeeded ->
-                  if not tree then Error (No_build_tree context)
-                  else Ok (build_tree_roster ~root ~context, build)))
+                  Result.map
+                    (fun roster ->
+                      (Roster.with_vouched (build = Succeeded) roster, build))
+                    (read ~root ~context)))
 
   let pp_error ppf = function
     | Dune_missing ->
         Format.fprintf ppf
-          "dune is not on PATH. Pass --cmt-root DIR to lint artifacts built \
-           elsewhere."
+          "dune is not on PATH. Pass --built to read a build tree that was \
+           built, or --units FILE for artifacts built elsewhere."
     | No_check_alias context ->
         Format.fprintf ppf
           "the %s context is not merlin-enabled, so its @@check alias does not \
@@ -1071,9 +1058,9 @@ module Dune = struct
           context
     | No_build_tree context ->
         Format.fprintf ppf
-          "no build tree at %s: litany reads the default context's \
-           artifacts. Build first (or drop --no-build); a workspace that \
-           renames its default context is not supported."
+          "no build tree at %s: litany reads the default context's artifacts. \
+           Build first (or drop --built); a workspace that renames its default \
+           context is not supported."
           context
 
   (* The innermost [_build] of the absolute path decides — a workspace can
@@ -1105,56 +1092,4 @@ module Dune = struct
         | ctx :: _ :: _ when ctx <> "" && ctx <> ".sandbox" ->
             Some (upto (at + 1))
         | _ -> None)
-end
-
-(* {1 The artifact walk} *)
-
-module Walk = struct
-  type error = Root_missing of string
-
-  let roster ~cmt_root ~source_root =
-    if not (is_real_dir cmt_root) then Error (Root_missing cmt_root)
-    else if not (is_real_dir source_root) then Error (Root_missing source_root)
-    else
-      let units = group_units (walk_artifacts cmt_root) in
-      let index = lazy (source_index source_root) in
-      let lookup name =
-        List.map
-          (fun rel -> source_root // rel)
-          (Option.value (Hashtbl.find_opt (Lazy.force index) name) ~default:[])
-      in
-      let project_boundary = project_boundary_probe () in
-      let entries =
-        List.map
-          (fun (u : unit_group) ->
-            let intf_only = Option.is_none u.cmt in
-            let pair intf_only =
-              pair_source ~exists:Sys.file_exists ~project_boundary
-                ~editable_root:source_root ~build_root:cmt_root ~lookup
-                ~rel_dir:u.rel_dir ~base:u.base ~intf_only
-            in
-            let source = pair intf_only in
-            (* The unit's companion mli is its impl's sibling, never a
-               lookup pick: interface sources are the one input joins never
-               witness-gate, so a proximity fallback here could hand a
-               foreign mli to the text lane. *)
-            let interface_source =
-              if intf_only then None
-              else
-                let mli = Filename.remove_extension source ^ ".mli" in
-                if Sys.file_exists mli then Some mli else None
-            in
-            Roster.Entry.v ~source
-              ?cmt:(Option.map (fun rel -> cmt_root // rel) u.cmt)
-              ?cmti:(Option.map (fun rel -> cmt_root // rel) u.cmti)
-              ?interface_source ())
-          units
-      in
-      Ok (Roster.v ~complete:false ~compile_dir:cmt_root entries)
-
-  let pp_error ppf (Root_missing dir) =
-    Format.fprintf ppf
-      "%s does not exist or cannot be read. Pass --cmt-root a directory \
-       holding .cmt artifacts."
-      dir
 end

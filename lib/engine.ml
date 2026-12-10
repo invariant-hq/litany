@@ -39,13 +39,11 @@ module Report = struct
         (** Project-rule facts by rule name, each fact one [Marshal] frame
             sealed by [Rule.project]'s constructor — bytes at the seam, so every
             payload channel and the report phase hand the same bytes. *)
-    load_path : string list;
-        (** The unit's anchored load path. *)
+    load_path : string list;  (** The unit's anchored load path. *)
     reads : Naming.Interfaces.read list;
-        (** Every interface lookup the unit's admission and analysis
-            performed ([Naming.Resolver.reads]): what the row depends on
-            beyond the unit's own files, re-checked before a cached row
-            replays. *)
+        (** Every interface lookup the unit's admission and analysis performed
+            ([Naming.Resolver.reads]): what the row depends on beyond the unit's
+            own files, re-checked before a cached row replays. *)
   }
 
   type row = Skip of Unit.Skip.t | Unit of contribution
@@ -74,9 +72,13 @@ module Report = struct
     rules_selected : int;
     keep : path:string -> rule:string -> bool;
     asked : string -> bool;
-        (** Whether the run was asked about a path: some selected rule's
-            reports there survive [keep]. *)
+        (** Whether the run was asked about a path: some selected rule's reports
+            there survive [keep]. *)
     build_failed : bool;
+    vouched : bool;
+        (** [Roster.vouched] at the run: the build that made the artifacts is
+            known to have succeeded. *)
+    scope : string option;  (** [Roster.scope] at the run. *)
     severity_of : string -> Rule.Severity.t option;
     view : view Lazy.t;
   }
@@ -336,16 +338,20 @@ module Report = struct
 
   let with_build_failure rep = { rep with build_failed = true }
   let build_failed rep = rep.build_failed
+  let vouched rep = rep.vouched
+  let scope rep = rep.scope
 
-  (* The verdict: 0 only when every selected rule judged every unit the run
-     was asked about and nothing is open. Everything the run did not judge
-     — an asked skip, a rule that raised, a project rule that did not run, a
-     kind-gated rule with nothing to gate on, a failed build — is as unclean
-     as a finding: the caller's next action differs, the page says which. *)
+  (* The verdict: 0 only when the run is vouched, every selected rule judged
+     every unit the run was asked about, and nothing is open. Everything the
+     run did not judge — an asked skip, a rule that raised, a project rule
+     that did not run, a kind-gated rule with nothing to gate on, a failed
+     build — is as unclean as a finding, and so is a run nothing vouches for:
+     the caller's next action differs, the page says which. *)
   let exit_code rep =
     let clean =
       (Lazy.force rep.view).v_findings = []
-      && rep.failures = [] && (not rep.build_failed) && not_judged rep = []
+      && rep.vouched && rep.failures = [] && (not rep.build_failed)
+      && not_judged rep = []
       && rep.withheld_rules = []
       && List.for_all (fun (_, block) -> block = None) (project_rules rep)
     in
@@ -427,6 +433,7 @@ module Summary = struct
     rules_withheld : int;
     rule_failures : int;
     build_failed : bool;
+    vouched : bool;
     dropped : int;
     degraded : int;
     exit_code : int;
@@ -476,6 +483,7 @@ module Summary = struct
         + List.length (Report.withheld_rules rep);
       rule_failures = List.length (Report.failures rep);
       build_failed = Report.build_failed rep;
+      vouched = Report.vouched rep;
       dropped = Report.dropped rep;
       degraded = List.length (Report.degraded rep);
       exit_code = Report.exit_code rep;
@@ -1922,6 +1930,8 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
     keep;
     asked = asked ?keep:keep_given rules;
     build_failed = false;
+    vouched = Roster.vouched roster;
+    scope = Roster.scope roster;
     severity_of;
     view = Report.make_view ~rows ~capable ~project_findings ~keep ~severity_of;
   }

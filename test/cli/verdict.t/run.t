@@ -76,13 +76,14 @@ complete, exit 1.
   skip other.ml (partial or packed artifact — no whole implementation to lint)
   summary: 3 entries, 2 admitted, 1 skipped (partial-or-packed 1)
   build: failed
-  roster: none (project rules unavailable)
+  roster: not vouched (project rules unavailable)
   exit=1
 
---no-build reads the tree as it stands: no build ran, so none failed, but
-the unit that did not compile is still not judged — exit 1.
+--built reads the tree as it stands and takes the caller's word for the
+build: no build ran, so none failed, but the unit that did not compile is
+still not judged — exit 1.
 
-  $ env -u INSIDE_DUNE litany check --no-build; echo "exit=$?"
+  $ env -u INSIDE_DUNE litany check --built; echo "exit=$?"
   File "good.ml", line 1, characters 18-36:
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
@@ -106,6 +107,6 @@ set with --ignore is the caller's choice and does not either.)
   >  (ignore all)
   >  (reason "work in progress"))
   > EOP
-  $ env -u INSIDE_DUNE litany check --no-build --ignore needless-list-length; echo "exit=$?"
+  $ env -u INSIDE_DUNE litany check --built --ignore needless-list-length; echo "exit=$?"
   27 rules selected · 2 of 2 units judged · 0 findings · 1 skipped in ignored paths · 1 facts-only
   exit=0

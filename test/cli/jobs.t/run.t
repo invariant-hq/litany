@@ -32,7 +32,7 @@ whole session.)
   > EOP
 
 Byte-identity, pinned twice: -j 1 (the serial lane, no fork) against -j 4
-(forked workers), on a freshly built roster and again with --no-build.
+(forked workers), on a freshly built roster and again with --built.
 cmp prints nothing and exits 0 iff the pages are identical bytes.
 
   $ env -u INSIDE_DUNE litany check -j 1 > page.j1
@@ -41,9 +41,9 @@ cmp prints nothing and exits 0 iff the pages are identical bytes.
   [1]
   $ cmp page.j1 page.j4
 
-  $ env -u INSIDE_DUNE litany check --no-build -j 1 > page2.j1
+  $ env -u INSIDE_DUNE litany check --built -j 1 > page2.j1
   [1]
-  $ env -u INSIDE_DUNE litany check --no-build -j 4 > page2.j4
+  $ env -u INSIDE_DUNE litany check --built -j 4 > page2.j4
   [1]
   $ cmp page2.j1 page2.j4
   $ cmp page.j1 page2.j1
@@ -65,7 +65,7 @@ An invalid worker count is a refusal.
 --fix stays single-process this release: an explicit -j above 1 is noted
 on standard error and ignored; the run proceeds serially.
 
-  $ env -u INSIDE_DUNE litany check --no-build -j 4 --fix 2>&1 >/dev/null | head -1
+  $ env -u INSIDE_DUNE litany check --built -j 4 --fix 2>&1 >/dev/null | head -1
   litany: --fix runs single-process this release; ignoring -j 4
 
 A crashed worker loses exactly its shard: its units become counted skips
@@ -90,7 +90,7 @@ assignment exact at -j 2.)
   > EOP
   $ env -u INSIDE_DUNE litany check >/dev/null 2>&1
   [1]
-  $ env -u INSIDE_DUNE LITANY_TEST_LOSE_SHARD=1 litany check --no-build -j 2
+  $ env -u INSIDE_DUNE LITANY_TEST_LOSE_SHARD=1 litany check --built -j 2
   litany: worker lost (exited 66); 1 unit of its shard skipped
   File "one.ml", line 1, characters 23-41:
   1 | let () = print_int (if List.length [] = 0 then 0 else 1)
@@ -110,7 +110,7 @@ own Sys.sig* numbering, so printing the raw constant would read "signal
 -7" for a real SIGKILL. (The :kill knob variant makes the child kill
 itself.)
 
-  $ env -u INSIDE_DUNE LITANY_TEST_LOSE_SHARD=1:kill litany check --no-build -j 2 2>&1 >/dev/null | head -1
+  $ env -u INSIDE_DUNE LITANY_TEST_LOSE_SHARD=1:kill litany check --built -j 2 2>&1 >/dev/null | head -1
   litany: worker lost (killed by SIGKILL); 1 unit of its shard skipped
 
 Worker count and cache state are unobservable over a unit that names a
@@ -137,14 +137,14 @@ other. litany fills the table once at start: four runs, cold and warm at
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
   $ R=eta-reducible-forwarding,needless-list-length
   $ rm -rf .litany-cache
-  $ env -u INSIDE_DUNE litany check --no-build --select $R -j 1 > cold.j1
+  $ env -u INSIDE_DUNE litany check --built --select $R -j 1 > cold.j1
   [1]
-  $ env -u INSIDE_DUNE litany check --no-build --select $R -j 2 > warm.j2
+  $ env -u INSIDE_DUNE litany check --built --select $R -j 2 > warm.j2
   [1]
   $ rm -rf .litany-cache
-  $ env -u INSIDE_DUNE litany check --no-build --select $R -j 2 > cold.j2
+  $ env -u INSIDE_DUNE litany check --built --select $R -j 2 > cold.j2
   [1]
-  $ env -u INSIDE_DUNE litany check --no-build --select $R -j 1 > warm.j1
+  $ env -u INSIDE_DUNE litany check --built --select $R -j 1 > warm.j1
   [1]
   $ cmp cold.j1 cold.j2 && cmp cold.j1 warm.j1 && cmp cold.j1 warm.j2
   $ grep -c "eta-reducible to" cold.j1

@@ -33,17 +33,16 @@ let entry_nope () =
   Entry.v ~source:nope_source ~cmt:nope_cmt ~preprocessed_source:nope_pp ()
 
 let entry_missing () = Entry.v ~source:"missing.ml" ~cmt:"missing.cmt" ()
+
 (* The fixtures were compiled at the build context root the suite runs
    beneath. *)
 let compile_dir = Option.get (Litany.Adapter.Dune.context_root a_cmt)
 let interfaces = Litany.Naming.Interfaces.v ()
-
-let load entry =
-  Litany.Unit.load ~interfaces ~compile_dir ~build_current:true entry
+let load entry = Litany.Unit.load ~interfaces ~compile_dir ~vouched:true entry
 
 let report ?(rules = []) entries =
   Engine.run ~rules ~catalog:rules
-    ~roster:(Litany.Roster.v ~compile_dir entries)
+    ~roster:(Litany.Roster.v ~vouched:true ~compile_dir entries)
     ~load ()
 
 let meta ?(group = Rule.Suspicious) ?(fix = Rule.Never) name =
@@ -221,7 +220,8 @@ let golden_tests =
               ()
           in
           equal string
-            "1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \xc2\xb7 1 suppressed\n\
+            "1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \
+             \xc2\xb7 1 suppressed\n\
              note fixtures/engine/allow/ali.ml: suppression attribute names \
              \"old-flag-int\"; the rule is now \"flag-int\" \xe2\x80\x94 \
              update the attribute\n"
@@ -232,8 +232,7 @@ let golden_tests =
             "File \"missing.ml\", line 1:\n\
              Warning 0 [not-judged]: missing artifact \xe2\x80\x94 no cmt to \
              admit for this unit [missing-artifact]\n\
-            \  Hint: build the project, then check again\n\
-             \n\
+            \  Hint: build the project, then check again\n\n\
              0 rules selected \xc2\xb7 1 of 2 units judged \xc2\xb7 0 findings \
              \xc2\xb7 1 not judged (missing-artifact 1)\n"
             (render (report [ entry_a (); entry_missing () ])));
@@ -241,15 +240,16 @@ let golden_tests =
         "a cause wider than one file is one unlocated report: count, three \
          paths, how many more" (fun () ->
           let missing n =
-            Entry.v ~source:(Printf.sprintf "m%d.ml" n)
-              ~cmt:(Printf.sprintf "m%d.cmt" n) ()
+            Entry.v
+              ~source:(Printf.sprintf "m%d.ml" n)
+              ~cmt:(Printf.sprintf "m%d.cmt" n)
+              ()
           in
           equal string
-            "Warning 0 [not-judged]: 5 units: missing artifact \xe2\x80\x94 \
-             no cmt to admit for this unit [missing-artifact]\n\
+            "Warning 0 [not-judged]: 5 units: missing artifact \xe2\x80\x94 no \
+             cmt to admit for this unit [missing-artifact]\n\
             \  m1.ml, m2.ml, m3.ml and 2 more\n\
-            \  Hint: build the project, then check again\n\
-             \n\
+            \  Hint: build the project, then check again\n\n\
              0 rules selected \xc2\xb7 0 of 5 units judged \xc2\xb7 0 findings \
              \xc2\xb7 5 not judged (missing-artifact 5)\n"
             (render (report (List.map missing [ 1; 2; 3; 4; 5 ]))));
@@ -257,8 +257,12 @@ let golden_tests =
         (fun () ->
           let keep ~path ~rule:_ = not (String.equal path "missing.ml") in
           let rep =
-            Engine.run ~keep ~rules:[ flag_int () ] ~catalog:[ flag_int () ]
-              ~roster:(Litany.Roster.v ~compile_dir [ entry_missing () ])
+            Engine.run ~keep
+              ~rules:[ flag_int () ]
+              ~catalog:[ flag_int () ]
+              ~roster:
+                (Litany.Roster.v ~vouched:true ~compile_dir
+                   [ entry_missing () ])
               ~load ()
           in
           equal string
@@ -275,7 +279,8 @@ let golden_tests =
           let out = render rep in
           contains
             ~sub:
-              "\nWarning 0 [not-judged]: the build failed \xe2\x80\x94 its \
+              "\n\
+               Warning 0 [not-judged]: the build failed \xe2\x80\x94 its \
                output is on standard error; units it did not compile are not \
                judged and project rules did not run [build-failed]\n\
               \  Hint: fix the build, then check again\n"
@@ -390,7 +395,8 @@ let golden_tests =
                 | _ -> [])
           in
           equal string
-            "1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \xc2\xb7 1 dropped\n"
+            "1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \
+             \xc2\xb7 1 dropped\n"
             (render (report ~rules:[ r ] [ entry_a () ])));
       test "degradations are counted in the summary and listed under it"
         (fun () ->
@@ -398,7 +404,8 @@ let golden_tests =
              every unit — the degradation probe. *)
           let attr = Rule.attribute (meta "attr") (fun _ _ -> []) in
           equal string
-            ("1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \xc2\xb7 1 degraded\n"
+            ("1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \
+              \xc2\xb7 1 degraded\n"
            ^ "degraded fixtures/engine/nope/wit_nope.ml: editable source does \
               not parse \xe2\x80\x94 attribute rules, attribute suppression, \
               and corroboration unavailable\n")
@@ -416,7 +423,8 @@ let golden_tests =
               File \"fixtures/engine/nope/wit_nope.ml\", line 1, characters \
               17-18:\n\
               Warning 0 [flag-int]: int constant\n\n\
-              1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 2 findings \xc2\xb7 1 degraded\n"
+              1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 2 findings \
+              \xc2\xb7 1 degraded\n"
            ^ "degraded fixtures/engine/nope/wit_nope.ml: editable source does \
               not parse \xe2\x80\x94 attribute rules, attribute suppression, \
               and corroboration unavailable\n")
@@ -428,8 +436,7 @@ let golden_tests =
             ("File \"fixtures/engine/plain/emit_a.ml\", line 1:\n\
               Warning 0 [not-judged]: rule bomb raised here \xe2\x80\x94 a bug \
               in the rule, not in this code [rule-raised]\n\
-             \  Failure(\"boom\")\n\
-              \n"
+             \  Failure(\"boom\")\n\n"
            ^ "1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \
               \xc2\xb7 1 rule failure\n")
             (render (report ~rules:[ bomb ] [ entry_a () ])));
@@ -484,18 +491,21 @@ let grammar_tests =
             ]
             (parsed out));
       test
-        "not-judged reports follow the findings, located ones first, and \
-         parse as reports" (fun () ->
+        "not-judged reports follow the findings, located ones first, and parse \
+         as reports" (fun () ->
           (* A located cause after an unlocated one would be lost: the
              parser stops at an unlocated line where a report starts. *)
           let missing n =
-            Entry.v ~source:(Printf.sprintf "m%d.ml" n)
-              ~cmt:(Printf.sprintf "m%d.cmt" n) ()
+            Entry.v
+              ~source:(Printf.sprintf "m%d.ml" n)
+              ~cmt:(Printf.sprintf "m%d.cmt" n)
+              ()
           in
           let stale = Entry.v ~source:"gone.ml" ~cmt:a_cmt () in
           let rep =
             Engine.Report.with_build_failure
-              (report ~rules:[ flag_int () ]
+              (report
+                 ~rules:[ flag_int () ]
                  [ entry_a (); missing 1; missing 2; stale ])
           in
           equal (list string)

@@ -58,14 +58,13 @@ let allow_entry name =
    beneath. *)
 let compile_dir = Option.get (Litany.Adapter.Dune.context_root a_cmt)
 let interfaces = Litany.Naming.Interfaces.v ()
-
-let load entry =
-  Litany.Unit.load ~interfaces ~compile_dir ~build_current:true entry
+let load entry = Litany.Unit.load ~interfaces ~compile_dir ~vouched:true entry
 
 let run ?catalog ?keep ?(rules = []) entries =
   Engine.run ?keep ~rules
     ~catalog:(Option.value catalog ~default:rules)
-    ~roster:(Litany.Roster.v ~compile_dir entries) ~load ()
+    ~roster:(Litany.Roster.v ~vouched:true ~compile_dir entries)
+    ~load ()
 
 (* [where path sub] is the (start, stop) byte offsets of the first occurrence
    of [sub] in the fixture at [path] — assertions never hand-count bytes. *)
@@ -785,7 +784,8 @@ let failure_tests =
               Engine.run
                 ~rules:[ flag_int (); flag_int () ]
                 ~catalog:[]
-                ~roster:(Litany.Roster.v ~compile_dir [ entry_a () ])
+                ~roster:
+                  (Litany.Roster.v ~vouched:true ~compile_dir [ entry_a () ])
                 ~load ());
           equal int 0 !loads);
     ]
@@ -1169,7 +1169,9 @@ let report_tests =
           let _ =
             let rules = [ flag_int () ] in
             Engine.run ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v ~compile_dir [ entry_a (); entry_b () ])
+              ~roster:
+                (Litany.Roster.v ~vouched:true ~compile_dir
+                   [ entry_a (); entry_b () ])
               ~load ()
           in
           equal int 2 !loads);
@@ -1250,7 +1252,8 @@ let resolver_degradation_tests =
         if Filename.check_suffix f ".cmi" then
           Out_channel.with_open_bin (Filename.concat objs f) (fun oc ->
               Out_channel.output_string oc
-                (In_channel.with_open_bin (Filename.concat plain_objs f)
+                (In_channel.with_open_bin
+                   (Filename.concat plain_objs f)
                    In_channel.input_all)))
       (Sys.readdir plain_objs);
     let alias = Filename.concat plain_objs "fix_engine.cmi" in
@@ -1261,8 +1264,7 @@ let resolver_degradation_tests =
     in
     let header = Bytes.of_string (Marshal.to_string 0 []) in
     Bytes.set header (Bytes.length header - 1) '\x1f';
-    Out_channel.with_open_bin (Filename.concat objs "fix_engine.cmi")
-      (fun oc ->
+    Out_channel.with_open_bin (Filename.concat objs "fix_engine.cmi") (fun oc ->
         Out_channel.output_string oc
           (Config.cmi_magic_number ^ Bytes.to_string header
           ^ Marshal.to_string [ ("Fix_engine", Some crc) ] []
@@ -1272,17 +1274,15 @@ let resolver_degradation_tests =
   let run_with ~compile_dir entries =
     let interfaces = Litany.Naming.Interfaces.v () in
     Engine.run ~rules:[ mention ] ~catalog:[ mention ]
-      ~roster:(Litany.Roster.v ~compile_dir entries)
-      ~load:(Litany.Unit.load ~interfaces ~compile_dir ~build_current:true)
+      ~roster:(Litany.Roster.v ~vouched:true ~compile_dir entries)
+      ~load:(Litany.Unit.load ~interfaces ~compile_dir ~vouched:true)
       ()
   in
   group "resolver degradation"
     [
       test "an unreadable cmi degrades every unit that needs it" (fun () ->
           let root, broken = broken_tree () in
-          let rep =
-            run_with ~compile_dir:root [ entry_a (); entry_kinds () ]
-          in
+          let rep = run_with ~compile_dir:root [ entry_a (); entry_kinds () ] in
           equal shape_t [] (shape rep);
           equal ~msg:"degradation is not a failure exit" int 0
             (Report.exit_code rep);
@@ -1300,8 +1300,7 @@ let resolver_degradation_tests =
             degraded
             (List.sort compare
                (Report.degraded
-                  (run_with ~compile_dir:root
-                     [ entry_kinds (); entry_a () ]))));
+                  (run_with ~compile_dir:root [ entry_kinds (); entry_a () ]))));
       test "an intact load path is never a degradation" (fun () ->
           let rep = run_with ~compile_dir [ entry_a () ] in
           equal (list (pair string string)) [] (Report.degraded rep);
@@ -1394,8 +1393,7 @@ let m6_tests =
             Report.demote ~path:b_source Litany.Unit.Skip.Modified_during_run
               rep'
           in
-          equal ~msg:"nothing judged: not clean" int 1
-            (Report.exit_code rep'');
+          equal ~msg:"nothing judged: not clean" int 1 (Report.exit_code rep'');
           equal ~msg:"both demoted units are not judged" int 2
             (List.length (Report.not_judged rep'')));
       test "demote of an unknown path is a no-op" (fun () ->
@@ -1442,12 +1440,13 @@ let unit_cache_tests =
           let rules = [ flag_int (); flag_string () ] in
           let cold =
             Engine.run ~unit_cache:uc ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v ~compile_dir entries) ~load ()
+              ~roster:(Litany.Roster.v ~vouched:true ~compile_dir entries)
+              ~load ()
           in
           equal ~msg:"both admitted units stored" int 2 (Hashtbl.length tbl);
           let warm =
             Engine.run ~unit_cache:uc ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v ~compile_dir entries)
+              ~roster:(Litany.Roster.v ~vouched:true ~compile_dir entries)
               ~load:(fun e ->
                 if Hashtbl.mem tbl (Entry.source e) then
                   failf "replay called load for %s" (Entry.source e)
@@ -1466,7 +1465,8 @@ let unit_cache_tests =
           let _ =
             let rules = [ flag_int () ] in
             Engine.run ~unit_cache:uc ~capture:cap_cold ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v ~compile_dir entries) ~load ()
+              ~roster:(Litany.Roster.v ~vouched:true ~compile_dir entries)
+              ~load ()
           in
           equal ~msg:"cold: the admitted unit, not the skip" (list string)
             [ a_source ] (List.rev !cold_acc);
@@ -1474,7 +1474,8 @@ let unit_cache_tests =
           let _ =
             let rules = [ flag_int () ] in
             Engine.run ~unit_cache:uc ~capture:cap_warm ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v ~compile_dir entries) ~load ()
+              ~roster:(Litany.Roster.v ~vouched:true ~compile_dir entries)
+              ~load ()
           in
           equal ~msg:"warm: same capture from the replay path" (list string)
             [ a_source ] (List.rev !warm_acc));
@@ -1489,7 +1490,8 @@ let unit_cache_tests =
           let rep =
             let rules = [ flag_int () ] in
             Engine.run ~unit_cache:uc ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v ~compile_dir [ entry_a () ])
+              ~roster:
+                (Litany.Roster.v ~vouched:true ~compile_dir [ entry_a () ])
               ~load ()
           in
           same_report plain rep);
@@ -1498,7 +1500,8 @@ let unit_cache_tests =
           let boom = Rule.expr (meta "boom") (fun _ _ -> failwith "boom") in
           let rep =
             Engine.run ~unit_cache:uc ~rules:[ boom ] ~catalog:[ boom ]
-              ~roster:(Litany.Roster.v ~compile_dir [ entry_a () ])
+              ~roster:
+                (Litany.Roster.v ~vouched:true ~compile_dir [ entry_a () ])
               ~load ()
           in
           equal ~msg:"a failure is not clean" int 1 (Report.exit_code rep);

@@ -26,7 +26,7 @@ module Skip = struct
     | Wrong_magic of { found : string; expected : string }
     | Missing_source
     | Missing_artifact
-    | Derived_needs_build
+    | Unvouched
     | Unreadable of string
     | Partial_or_packed
     | Modified_during_run
@@ -42,7 +42,7 @@ module Skip = struct
     | Wrong_magic _ -> (3, "wrong-magic")
     | Missing_source -> (4, "missing-source")
     | Missing_artifact -> (5, "missing-artifact")
-    | Derived_needs_build -> (6, "derived-needs-build")
+    | Unvouched -> (6, "unvouched")
     | Unreadable _ -> (7, "unreadable")
     | Partial_or_packed -> (8, "partial-or-packed")
     | Modified_during_run -> (9, "modified-during-run")
@@ -82,8 +82,7 @@ module Skip = struct
         "stale import — the interface of " ^ name
         ^ " is not the one this unit was typed against"
     | Missing_import name ->
-        "missing import — no interface of " ^ name
-        ^ " on this unit's load path"
+        "missing import — no interface of " ^ name ^ " on this unit's load path"
     | Wrong_magic { found; expected } -> (
         match (version_of_magic found, version_of_magic expected) with
         | Some f, Some e ->
@@ -99,8 +98,9 @@ module Skip = struct
               expected)
     | Missing_source -> "missing source — the source file cannot be read"
     | Missing_artifact -> "missing artifact — no cmt to admit for this unit"
-    | Derived_needs_build ->
-        "derived unit — no build-currency evidence for its preprocessed source"
+    | Unvouched ->
+        "unvouched — compiled from a preprocessed input, and nothing vouches \
+         that the build made it from the current source"
     | Unreadable detail -> "unreadable artifact — " ^ detail
     | Partial_or_packed ->
         "partial or packed artifact — no whole implementation to lint"
@@ -195,8 +195,8 @@ let args_have flag args = Array.exists (String.equal flag) args
    was a derived file the entry does not name ([*.pp.ml], [*.ml-gen],
    menhir outputs): such a unit has no Derived anchor either, and "the
    source changed" would be false — the compiler never read it. *)
-let join_witness ~build_current ~recorded ~recorded_source ~path ~contents
-    ~pp_arg entry =
+let join_witness ~vouched ~recorded ~recorded_source ~path ~contents ~pp_arg
+    entry =
   match (Roster.Entry.preprocessed_source entry, pp_arg) with
   | None, false ->
       if Digest0.matches ~recorded contents then
@@ -224,7 +224,7 @@ let join_witness ~build_current ~recorded ~recorded_source ~path ~contents
       | None -> Error Skip.Missing_artifact
       | Some pp_contents ->
           if not (Digest0.matches ~recorded pp_contents) then Error Skip.Stale
-          else if not build_current then Error Skip.Derived_needs_build
+          else if not vouched then Error Skip.Unvouched
           else
             Ok
               {
@@ -464,7 +464,7 @@ let world ~interfaces ~compile_dir (cmt : Cmt_format.cmt_infos) =
   | Error (`Missing name) -> Error (Skip.Missing_import name)
   | Error (`Stale name) -> Error (Skip.Stale_import name)
 
-let load ~interfaces ~compile_dir ~build_current entry =
+let load ~interfaces ~compile_dir ~vouched entry =
   match Roster.Entry.cmt entry with
   | None -> Error Skip.Missing_artifact
   | Some cmt_path -> (
@@ -490,10 +490,9 @@ let load ~interfaces ~compile_dir ~build_current entry =
                           let pp_arg = args_have "-pp" cmt.cmt_args in
                           match
                             Result.bind
-                              (join_witness ~build_current ~recorded
+                              (join_witness ~vouched ~recorded
                                  ~recorded_source:cmt.cmt_sourcefile ~path
-                                 ~contents ~pp_arg entry)
-                              (fun witness ->
+                                 ~contents ~pp_arg entry) (fun witness ->
                                 Result.map
                                   (fun resolver -> (witness, resolver))
                                   (world ~interfaces ~compile_dir cmt))
@@ -1249,8 +1248,7 @@ let comments text =
     if i < len && text.[i] = '{' then begin
       let j = ref (i + 1) in
       while
-        !j < len
-        && match text.[!j] with 'a' .. 'z' | '_' -> true | _ -> false
+        !j < len && match text.[!j] with 'a' .. 'z' | '_' -> true | _ -> false
       do
         incr j
       done;
@@ -1304,18 +1302,14 @@ let comments text =
           code (String.sub text i (j - i) :: acc) j
       | '"' -> code acc (string_end (i + 1))
       | '\'' -> (
-          match char_end i with
-          | Some j -> code acc j
-          | None -> code acc (i + 1))
+          match char_end i with Some j -> code acc j | None -> code acc (i + 1))
       | '{' -> (
           match quoted_open i with
           | Some (id, j) -> code acc (quoted_end id j)
           | None -> code acc (i + 1))
       | _ -> code acc (i + 1)
   in
-  match code [] 0 with
-  | found -> Some found
-  | exception Unterminated -> None
+  match code [] 0 with found -> Some found | exception Unterminated -> None
 
 let keeps_comments u (loc : Location.t) text =
   match sliced u loc with

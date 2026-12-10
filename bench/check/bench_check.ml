@@ -15,8 +15,8 @@
      bench_check.exe LITANY CORPUS [--reps N] [--select TOKENS]
 
    LITANY is the litany binary to drive (e.g. _build/default/bin/main.exe),
-   CORPUS a directory of prebuilt artifacts (used as both --root and
-   --cmt-root). [--reps] defaults to 3 (medians reported); [--select]
+   CORPUS a dune workspace root built in place (checked with --root CORPUS
+   --built, so nothing is built). [--reps] defaults to 3 (medians reported); [--select]
    defaults to all,nursery — the full catalog, the prototype's workload. *)
 
 let median xs =
@@ -119,18 +119,7 @@ let () =
           "usage: bench_check LITANY CORPUS [--reps N] [--select TOKENS]";
         exit 2
   in
-  let base =
-    [
-      "check";
-      "--root";
-      corpus;
-      "--cmt-root";
-      corpus;
-      "--no-build";
-      "--select";
-      !select;
-    ]
-  in
+  let base = [ "check"; "--root"; corpus; "--built"; "--select"; !select ] in
   (* Workers: medians per -j over [reps] runs, every page byte-compared
      against the -j 1 reference. One discarded warmup primes the FS cache. *)
   let reference = tmp_name "ref" in

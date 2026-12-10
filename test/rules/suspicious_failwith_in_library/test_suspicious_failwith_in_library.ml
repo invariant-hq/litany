@@ -51,11 +51,11 @@ let () =
           let rep =
             Support.both_ways (fun ~first_sets ->
                 Litany.Engine.run ~first_sets ~rules:[ rule ] ~catalog:[ rule ]
-                  ~roster:(Litany.Roster.v ~compile_dir [ entry ])
+                  ~roster:(Litany.Roster.v ~vouched:true ~compile_dir [ entry ])
                   ~load:
                     (Litany.Unit.load
                        ~interfaces:(Litany.Naming.Interfaces.v ())
-                       ~compile_dir ~build_current:true)
+                       ~compile_dir ~vouched:true)
                   ())
           in
           check_clean rep;

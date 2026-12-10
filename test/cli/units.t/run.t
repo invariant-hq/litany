@@ -23,12 +23,12 @@ whole session.)
   > let double x = x + x
   > EOP
 
-Inside a dune action litany units refuses to spawn dune — there the argv
-is the roster (litany unit), or a saved file is.
+Inside a dune action litany units spawns no dune — spawning dune inside
+dune deadlocks on the lock the parent holds — and reads the build tree as
+it stands; this project was never built, which is a refusal.
 
   $ litany units
-  litany: refusing to spawn dune from inside a dune action (INSIDE_DUNE is set).
-  Pass --cmt-root DIR to enumerate prebuilt artifacts.
+  litany: no build tree at _build/default: litany reads the default context's artifacts. Build first (or drop --built); a workspace that renames its default context is not supported.
   [2]
 
 A bare litany units dumps the roster for eyes — the same document as
@@ -58,9 +58,26 @@ bytes (any path round-trips), one form per line, byte-deterministic.
 litany check --units consumes the file with no dune spawned and no build
 run — the lane works even inside a dune action, and a running watch server
 beside it is the same story: the lock arbitrates dune-vs-dune, never
-litany's reads.
+litany's reads. The file says nothing of the build that made its
+artifacts, so nothing vouches for it: the page says so in one unlocated
+report, and the run is not clean.
 
   $ litany check --units litany.units
+  File "length.ml", line 1, characters 18-36:
+  1 | let is_empty xs = List.length xs = 0
+                        ^^^^^^^^^^^^^^^^^^
+  Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
+    fix (safe): xs = []
+    
+  Warning 0 [not-judged]: nothing vouches for the build that made these artifacts — preprocessed units and project rules need it, and the run cannot be clean without it [unvouched]
+    Hint: let litany check build, or pass --built after a build that succeeded
+  
+  28 rules selected · 3 of 3 units judged · not vouched · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
+  [1]
+
+--built is the caller's word that the build succeeded: the run is vouched.
+
+  $ litany check --units litany.units --built
   File "length.ml", line 1, characters 18-36:
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^

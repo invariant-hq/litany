@@ -25,14 +25,13 @@ let analyze ~cmt ~source =
   let compile_dir =
     Option.value (Litany.Adapter.Dune.context_root cmt) ~default:"."
   in
-  (* Build currency for Derived witnesses: inside dune the [%{cmt:...}]
-     dependency edge is dune's own freshness guarantee (the loader's
-     "inside dune with the artifact among the invoking rule's deps"
-     judgment); at a bare shell there is no such evidence. *)
+  (* The lane is vouched: [litany unit] is the action of a build rule whose
+     dependencies are the artifacts it names ([%{cmt:...}]), so dune ran it
+     after they built. *)
   let loaded =
     Litany.Unit.load
       ~interfaces:(Litany.Naming.Interfaces.v ())
-      ~compile_dir ~build_current:(Cli_common.inside_dune ()) entry
+      ~compile_dir ~vouched:true entry
   in
   (* A unit that cannot be admitted is a not-judged unit like any other:
      the engine records the skip, the page names it at the source, and the
@@ -41,7 +40,7 @@ let analyze ~cmt ~source =
   match Litany.Rule.select ~catalog ~select:[] ~ignore:[] with
   | Error message -> Error (Cli_common.refuse "%s" message)
   | Ok (rules, _) ->
-      let roster = Litany.Roster.v ~compile_dir [ entry ] in
+      let roster = Litany.Roster.v ~vouched:true ~compile_dir [ entry ] in
       let report =
         Litany.Engine.run ~rules ~catalog ~roster ~load:(fun _ -> loaded) ()
       in
@@ -113,12 +112,11 @@ let man =
        compiler-shaped $(b,File)/$(b,Warning) block, then one summary line — \
        and the exit is the gate: 1 when not clean — findings, a unit that \
        cannot be admitted (stale, not compiled), a rule that raised. Dune \
-       parses that \
-       grammar from failing actions and serves it over RPC, so a rule running \
-       $(iname) surfaces findings in editors as ordinary compiler diagnostics. \
-       It is the per-module gate for build systems that wire one rule per \
-       unit; under dune the whole-workspace lane is one $(b,litany check) rule \
-       (see the build-integration manual).";
+       parses that grammar from failing actions and serves it over RPC, so a \
+       rule running $(iname) surfaces findings in editors as ordinary compiler \
+       diagnostics. It is the per-module gate for build systems that wire one \
+       rule per unit; under dune the whole-workspace lane is one $(b,litany \
+       check) rule (see the build-integration manual).";
     `P
       "The default rule set runs; the workspace $(b,litany) file is not read — \
        a build rule must mean the same thing on every checkout. Attribute \

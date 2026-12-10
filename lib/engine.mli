@@ -116,11 +116,11 @@
     unit only: that cell (unit × rule) is not judged and is reported as a bug in
     the rule, every other rule and unit completes and their findings stand, and
     the report's exit code is 1 ({!Report.exit_code}). A rule whose meta
-    promises [Fix.Never] and whose callback returns
-    a fix fails the same way — the promise is checked here per emitted finding.
-    The recorded failure message is the exception as printed by
-    [Printexc.to_string]; byte-deterministic output therefore requires
-    deterministic exception printers in rule code.
+    promises [Fix.Never] and whose callback returns a fix fails the same way —
+    the promise is checked here per emitted finding. The recorded failure
+    message is the exception as printed by [Printexc.to_string];
+    byte-deterministic output therefore requires deterministic exception
+    printers in rule code.
 
     {b Total order.} Report findings are sorted by (path, start byte offset,
     rule name, end byte offset, message) — byte-identical across runs,
@@ -156,8 +156,9 @@ module Report : sig
       [Collect_failed] blocks the one rule whose universe has the hole. *)
   type project_block =
     | Not_capable
-        (** The roster was not project-capable ({!Roster.project_capable});
-            project rules never applied. *)
+        (** The roster was not project-capable ({!Roster.project_capable}): the
+            run is not vouched, the roster is a subtree ({!Report.scope}), or an
+            entry lacks library or kind; project rules never applied. *)
     | Incomplete of (string * Unit.Skip.t) list
         (** Some roster units skipped: the blocking (path, reason) pairs, in
             roster order. A project rule's claim is universally quantified, so
@@ -184,13 +185,13 @@ module Report : sig
             offsets may count preprocessed bytes — renderers must not excerpt
             against the editable bytes. *)
     | Resolution of { cmi : string; reason : string }
-        (** Canonical-name resolution needed a cmi that passed the import
-            filter and still cannot be read ([Naming.Resolver.read_failures])
-            — rules mentioning names it defines match nothing in this unit.
-            Every unit whose resolution needed the file carries its own row,
-            whichever unit read it first; a cmi the unit does not import is
-            never read and is not a degradation. Offsets are unaffected —
-            excerpts stay trustworthy. *)
+        (** Canonical-name resolution needed a cmi that passed the import filter
+            and still cannot be read ([Naming.Resolver.read_failures]) — rules
+            mentioning names it defines match nothing in this unit. Every unit
+            whose resolution needed the file carries its own row, whichever unit
+            read it first; a cmi the unit does not import is never read and is
+            not a degradation. Offsets are unaffected — excerpts stay
+            trustworthy. *)
 
   type t
   (** The type for run reports. A report stores one contribution row per roster
@@ -265,9 +266,9 @@ module Report : sig
   val degradations : t -> (string * degradation) list
   (** [degradations rep] is the per-unit degradation claims — (unit path, claim)
       pairs in roster order, each unit's own. The claim is typed so consumers
-      key on what
-      actually degraded: the text renderer withholds excerpts for {!Offsets}
-      units only — a {!Resolution} unit's offsets are fully verified. *)
+      key on what actually degraded: the text renderer withholds excerpts for
+      {!Offsets} units only — a {!Resolution} unit's offsets are fully verified.
+  *)
 
   val degraded : t -> (string * string) list
   (** [degraded rep] is {!degradations} with each claim rendered as its prose
@@ -296,28 +297,40 @@ module Report : sig
       ({!not_judged}). *)
 
   val not_judged : t -> (string * Unit.Skip.t) list
-  (** [not_judged rep] is the skipped units the run was asked about
-      ({!asked}), keyed by source path, in roster order — the units the run
-      should have judged and did not. *)
+  (** [not_judged rep] is the skipped units the run was asked about ({!asked}),
+      keyed by source path, in roster order — the units the run should have
+      judged and did not. *)
 
   val with_build_failure : t -> t
   (** [with_build_failure rep] is [rep] marked as the result of a run whose
-      build failed: the adapter's unit set is not established, so the run is
-      not clean whatever it judged ({!exit_code}). The driver marks the report
-      of a pass whose roster a failed build produced. *)
+      build failed: the adapter's unit set is not established, so the run is not
+      clean whatever it judged ({!exit_code}). The driver marks the report of a
+      pass whose roster a failed build produced. *)
 
   val build_failed : t -> bool
   (** [build_failed rep] is [true] iff [rep] was marked by
       {!with_build_failure}. *)
 
+  val vouched : t -> bool
+  (** [vouched rep] is the run's roster's {!Roster.vouched}: whether the build
+      that made the artifacts is known to have succeeded. A run that is not
+      vouched is never clean ({!exit_code}). *)
+
+  val scope : t -> string option
+  (** [scope rep] is the run's roster's {!Roster.scope}: the subtree it is
+      limited to, if it is not the whole workspace. Project rules do not run
+      over a subtree. *)
+
   val exit_code : t -> int
-  (** [exit_code rep] is the run's exit code: [0] when every selected rule
-      judged every unit the run was asked about and no finding is open; [1]
-      otherwise — an open finding ({!findings}), a skipped unit the run was
-      asked about ({!not_judged}), a rule that raised ({!failures}), a project
-      rule that did not run ({!project_rules}), a kind-gated rule withheld
-      ({!withheld_rules}), or a failed build ({!build_failed}). Exit [2] — litany
-      could not run — is the driver's: it aborts before any report exists. *)
+  (** [exit_code rep] is the run's exit code: [0] when the run is vouched
+      ({!vouched}), every selected rule judged every unit the run was asked
+      about, and no finding is open; [1] otherwise — an open finding
+      ({!findings}), a skipped unit the run was asked about ({!not_judged}), a
+      rule that raised ({!failures}), a project rule that did not run
+      ({!project_rules}), a kind-gated rule withheld ({!withheld_rules}), a
+      failed build ({!build_failed}), or a run nothing vouches for. Exit [2] —
+      litany could not run — is the driver's: it aborts before any report
+      exists. *)
 
   val demote : path:string -> Unit.Skip.t -> t -> t
   (** [demote ~path skip rep] is [rep] with the unit at [path] demoted to
@@ -331,10 +344,10 @@ module Report : sig
       render, and a mismatch — the user edited during the run — demotes the unit
       with [Unit.Skip.Modified_during_run] rather than report findings against
       bytes that no longer exist. Rule {!failures} on [path] stay: they
-      happened, and the bug must not go silent. A [path] that
-      is no unit's own but anchors findings — an interface source of the text
-      lane — loses exactly those findings, no outcome or disposition touched:
-      the revalidation loop covers the [.mli] with the same call. A [path] with
+      happened, and the bug must not go silent. A [path] that is no unit's own
+      but anchors findings — an interface source of the text lane — loses
+      exactly those findings, no outcome or disposition touched: the
+      revalidation loop covers the [.mli] with the same call. A [path] with
       neither unit nor findings is a no-op. *)
 end
 
@@ -361,6 +374,7 @@ module Summary : sig
             ({!Report.withheld_rules}). *)
     rule_failures : int;  (** {!Report.failures}' length. *)
     build_failed : bool;  (** {!Report.build_failed}. *)
+    vouched : bool;  (** {!Report.vouched}. *)
     dropped : int;
     degraded : int;
     exit_code : int;
@@ -427,13 +441,12 @@ module Unit_cache : sig
       recomputes on any undecodable payload either way). *)
 
   val reads : string -> (string list * Naming.Interfaces.read list) option
-  (** [reads bytes] is the anchored load path and the interface lookups
-      recorded in the payload [bytes] ({!Naming.Resolver.load_path},
-      {!Naming.Resolver.reads} of the unit's resolver), or
-      [None] when [bytes] does not decode. A cached payload is valid only
-      while {!Naming.Interfaces.recheck} holds over them: the interfaces a
-      unit read are inputs of its result that its key cannot name in
-      advance. *)
+  (** [reads bytes] is the anchored load path and the interface lookups recorded
+      in the payload [bytes] ({!Naming.Resolver.load_path},
+      {!Naming.Resolver.reads} of the unit's resolver), or [None] when [bytes]
+      does not decode. A cached payload is valid only while
+      {!Naming.Interfaces.recheck} holds over them: the interfaces a unit read
+      are inputs of its result that its key cannot name in advance. *)
 end
 
 (** {1:running Running} *)
@@ -449,10 +462,10 @@ val audit_rules : string list
 val asked :
   ?keep:(path:string -> rule:string -> bool) -> Rule.t list -> string -> bool
 (** [asked ?keep rules path] is [true] iff a run of [rules] under [keep] is
-    asked about the unit at [path]: without [keep] every path is; with it,
-    some rule in [rules] keeps its reports there. {!Report.asked} is this
-    predicate over {!run}'s own arguments; a driver previewing admission
-    without running ([--list-units]) uses it directly. *)
+    asked about the unit at [path]: without [keep] every path is; with it, some
+    rule in [rules] keeps its reports there. {!Report.asked} is this predicate
+    over {!run}'s own arguments; a driver previewing admission without running
+    ([--list-units]) uses it directly. *)
 
 val run :
   ?keep:(path:string -> rule:string -> bool) ->
@@ -564,23 +577,23 @@ val run :
     (a closure, a custom block) is the same deterministic per-rule [collect]
     failure on every run, cache on or off, serial or sharded. [report] executes
     per rule only when nothing blocks it ({!Report.project_rules} is the same
-    derivation as the gate): the roster must be project-capable
-    ({!Roster.project_capable}), no entry's outcome [Skipped] — a project rule's
-    claim is universally quantified, so one fact-skip blocks every project
-    [report] — and no two admitted units may share a compilation unit name (the
-    engine tabulates admitted names and blocks every project [report] on a
-    duplicate rather than let one report over a collapsed identity); local rules
-    and [collect] are never blocked. A raising [collect] is a rule failure on
-    that unit and additionally blocks that rule's own [report] (its universe has
-    a hole); a raising [report] is a rule failure at ["(workspace)"]. Project
-    findings answer to a reduced emit contract — by [report] time the units are
-    dropped, so there is no corroboration and no attribute suppression (a
-    directive naming a project rule is inert but never silent — the [catalog]
-    paragraph above names it in a per-unit note; config's [keep] ring applies,
-    keyed by the finding's own path in the view): ghost locations are dropped
-    and counted, the fix promise is checked as everywhere, and the finding's
-    location must already name an adapter-supplied path — the rule carries it
-    through its facts.
+    derivation as the gate): the roster must be project-capable — vouched, with
+    library and kind on every entry ({!Roster.project_capable}), no entry's
+    outcome [Skipped] — a project rule's claim is universally quantified, so one
+    fact-skip blocks every project [report] — and no two admitted units may
+    share a compilation unit name (the engine tabulates admitted names and
+    blocks every project [report] on a duplicate rather than let one report over
+    a collapsed identity); local rules and [collect] are never blocked. A
+    raising [collect] is a rule failure on that unit and additionally blocks
+    that rule's own [report] (its universe has a hole); a raising [report] is a
+    rule failure at ["(workspace)"]. Project findings answer to a reduced emit
+    contract — by [report] time the units are dropped, so there is no
+    corroboration and no attribute suppression (a directive naming a project
+    rule is inert but never silent — the [catalog] paragraph above names it in a
+    per-unit note; config's [keep] ring applies, keyed by the finding's own path
+    in the view): ghost locations are dropped and counted, the fix promise is
+    checked as everywhere, and the finding's location must already name an
+    adapter-supplied path — the rule carries it through its facts.
 
     The trailing [()] keeps optional inputs erasable — [keep], [unit_cache], and
     [capture] today. *)

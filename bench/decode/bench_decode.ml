@@ -3,8 +3,9 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-(* Decode + witness benchmark over a corpus directory: the M2 loader lane end
-   to end (Walk roster -> per-entry Litany.Unit.load, decode-and-drop),
+(* Decode + witness benchmark over a built dune workspace: the M2 loader lane
+   end to end (build-tree roster -> per-entry Litany.Unit.load,
+   decode-and-drop),
    reported against the M0 baseline of doc/spikes.md (>= ~85 MB/s decode,
    wrong-magic rejects ~0.17 ms).
 
@@ -14,10 +15,12 @@
    [measure_corpus] is the case body, [Stats] the reporting, reps the
    samples. Run:
 
-     dune exec bench/decode/bench_decode.exe -- _build/_private/default/.pkg
+     dune exec bench/decode/bench_decode.exe -- WORKSPACE
 
-   Optional: [--source-root DIR] (defaults to the corpus dir), [--reps N]
-   (defaults to 3). Output is one line per rep plus a median summary. *)
+   WORKSPACE is a dune workspace root built in place ([dune build @check]);
+   its [_build/default] is read as it stands, nothing is built. Optional:
+   [--reps N] (defaults to 3). Output is one line per rep plus a median
+   summary. *)
 
 module Stats = struct
   let percentile p xs =
@@ -38,7 +41,7 @@ type rep = {
   direct : int;
   derived : int;
   skips : (string * int) list;
-  roster_s : float;  (** Walk + grouping + pairing, before any load. *)
+  roster_s : float;  (** Read + grouping + pairing, before any load. *)
   wall_s : float;
   decoded_files : int;
   decoded_bytes : int;
@@ -59,19 +62,20 @@ let file_size path =
 (* One full corpus pass. The decoded population (digest-joined or witness-
    skipped after a successful decode) carries the MB/s number; wrong-magic
    rejects are timed separately — their whole point is being cheap. *)
-let measure_corpus ~cmt_root ~source_root () =
+let read_roster () =
+  match Litany.Adapter.Dune.read ~root:"." ~context:"_build/default" with
+  | Ok r -> r
+  | Error e ->
+      Format.eprintf "bench: %a@." Litany.Adapter.Dune.pp_error e;
+      exit 2
+
+let measure_corpus () =
   (* The roster phase costs more than the decode lane on large stores
      (~2x here): the baseline must show it, or a walk/pairing regression
      is invisible. It is excluded from the decode MB/s by design — that
      number stays M0-comparable. *)
   let t_roster = Unix.gettimeofday () in
-  let roster =
-    match Litany.Adapter.Walk.roster ~cmt_root ~source_root with
-    | Ok r -> r
-    | Error e ->
-        Format.eprintf "bench: %a@." Litany.Adapter.Walk.pp_error e;
-        exit 2
-  in
+  let roster = read_roster () in
   let roster_s = Unix.gettimeofday () -. t_roster in
   let interfaces = Litany.Naming.Interfaces.v () in
   let compile_dir = Litany.Roster.compile_dir roster in
@@ -87,7 +91,7 @@ let measure_corpus ~cmt_root ~source_root () =
     (fun entry ->
       let t0 = Unix.gettimeofday () in
       let outcome =
-        Litany.Unit.load ~interfaces ~compile_dir ~build_current:false entry
+        Litany.Unit.load ~interfaces ~compile_dir ~vouched:true entry
       in
       let dt = Unix.gettimeofday () -. t0 in
       let decoded =
@@ -108,7 +112,7 @@ let measure_corpus ~cmt_root ~source_root () =
                 reject_ms := (dt *. 1000.) :: !reject_ms;
                 false
             | Stale | Stale_import _ | Missing_import _ | Missing_source
-            | Derived_needs_build | Partial_or_packed ->
+            | Unvouched | Partial_or_packed ->
                 true
             | Missing_artifact | Unreadable _ | Modified_during_run -> false)
       in
@@ -177,12 +181,8 @@ let report i rep =
    roster pairing — the number directly comparable to the M0 decode
    baseline; the default mode's MB/s additionally carries the loader's
    witness join. *)
-let measure_raw ~cmt_root () =
-  let entries =
-    Litany.Adapter.Walk.roster ~cmt_root ~source_root:cmt_root |> function
-    | Ok r -> Litany.Roster.entries r
-    | Error _ -> []
-  in
+let measure_raw () =
+  let entries = Litany.Roster.entries (read_roster ()) in
   let files = ref 0 and bytes = ref 0 and total_s = ref 0. in
   let ms = ref [] in
   List.iter
@@ -214,13 +214,10 @@ let measure_raw ~cmt_root () =
     (Stats.percentile 90. sorted)
 
 let () =
-  let corpus = ref None and source_root = ref None and reps = ref 3 in
+  let corpus = ref None and reps = ref 3 in
   let raw = ref false in
   let rec parse = function
     | [] -> ()
-    | "--source-root" :: dir :: rest ->
-        source_root := Some dir;
-        parse rest
     | "--reps" :: n :: rest ->
         reps := int_of_string n;
         parse rest
@@ -237,21 +234,21 @@ let () =
   parse (List.tl (Array.to_list Sys.argv));
   match !corpus with
   | None ->
-      prerr_endline
-        "usage: bench_decode CORPUS_DIR [--source-root DIR] [--reps N]";
+      prerr_endline "usage: bench_decode WORKSPACE [--reps N] [--raw]";
       exit 2
-  | Some cmt_root when !raw ->
-      Printf.printf "corpus: %s (raw decode)\n%!" cmt_root;
+  | Some ws when !raw ->
+      Sys.chdir ws;
+      Printf.printf "corpus: %s (raw decode)\n%!" ws;
       for _ = 1 to !reps do
-        measure_raw ~cmt_root ();
+        measure_raw ();
         flush stdout
       done
-  | Some cmt_root ->
-      let source_root = Option.value !source_root ~default:cmt_root in
-      Printf.printf "corpus: %s (source root %s)\n%!" cmt_root source_root;
+  | Some ws ->
+      Sys.chdir ws;
+      Printf.printf "corpus: %s\n%!" ws;
       let all = ref [] in
       for i = 1 to !reps do
-        let rep = measure_corpus ~cmt_root ~source_root () in
+        let rep = measure_corpus () in
         all := rep :: !all;
         report i rep;
         flush stdout

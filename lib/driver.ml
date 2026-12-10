@@ -110,14 +110,14 @@ module Result_cache = struct
                   hit_keys = [];
                 })
 
-  (* [derive t ~build_current ~compile_dir entry] is the entry's key, its
+  (* [derive t ~vouched ~compile_dir entry] is the entry's key, its
    source bytes, and its interface source's (path, bytes) when one is named
    and readable — or [None] when the entry is not keyable: no cmt (the skip
    lane) or an unreadable file. A preprocessed unit keys on the compiler's
    input (the pp file) as well as its editable source. The bytes double as
    the hit lane's snapshots: the digests in the key pin them to the bytes the
    stored run analyzed. *)
-  let derive t ~build_current ~compile_dir entry =
+  let derive t ~vouched ~compile_dir entry =
     let input_digest =
       match Roster.Entry.preprocessed_source entry with
       | None -> Some None
@@ -215,14 +215,13 @@ module Result_cache = struct
                             | Some Roster.Library -> Some "lib"
                             | Some Roster.Executable -> Some "exe"
                             | Some Roster.Test -> Some "test")
-                          ~config_fingerprint:t.config_bytes ~build_current
+                          ~config_fingerprint:t.config_bytes ~vouched
                           ~selected_rules:t.rule_names
                           ~binary_digest:t.binary_digest
                       in
                       Some (key, source_bytes, intf))))
 
-  let unit_cache t ~interfaces ~compile_dir ~build_current ~snapshots
-      ~baselines =
+  let unit_cache t ~interfaces ~compile_dir ~vouched ~snapshots ~baselines =
     (* Memoized per pass: the engine calls [store] only after [load] on the
      same entry, so the digests are computed once. Entries are inert records
      of strings — structural hashing is exact. *)
@@ -231,7 +230,7 @@ module Result_cache = struct
       match Hashtbl.find_opt memo entry with
       | Some d -> d
       | None ->
-          let d = derive t ~build_current ~compile_dir entry in
+          let d = derive t ~vouched ~compile_dir entry in
           Hashtbl.replace memo entry d;
           d
     in
@@ -389,21 +388,20 @@ module Parallel = struct
    each payload by the entry the engine hands it, so the row builder is a
    plain map over the outcomes with table lookups — no positional
    invariant. *)
-  let run_shard ~progress ~cache ~rules ~catalog ~build_current ~compile_dir
-      entries =
+  let run_shard ~progress ~cache ~rules ~catalog ~vouched ~compile_dir entries =
     let interfaces = Naming.Interfaces.v () in
-    let roster = Roster.v ~complete:false ~compile_dir entries in
+    let roster = Roster.v ~vouched ~compile_dir entries in
     let snapshots = Hashtbl.create 32 in
     let baselines = Hashtbl.create 32 in
     let unit_cache =
       Option.map
         (fun c ->
-          Result_cache.unit_cache c ~interfaces ~compile_dir ~build_current
-            ~snapshots ~baselines)
+          Result_cache.unit_cache c ~interfaces ~compile_dir ~vouched ~snapshots
+            ~baselines)
         cache
     in
     let load entry =
-      match Unit.load ~interfaces ~compile_dir ~build_current entry with
+      match Unit.load ~interfaces ~compile_dir ~vouched entry with
       | Ok u ->
           Hashtbl.replace snapshots (Unit.path u) (Unit.source u);
           Option.iter
@@ -599,8 +597,7 @@ module Parallel = struct
 
   (* {1 The parent pass} *)
 
-  let check ~progress ~jobs ~cache ~rules ~catalog ~keep ~roster ~build_current
-      =
+  let check ~progress ~jobs ~cache ~rules ~catalog ~keep ~roster =
     (* Interface-only modules never reach a worker: they are no unit, the
        assembly pass below admits or skips them itself (one cmti read each),
        and every sharded entry keeps exactly one row. *)
@@ -622,7 +619,7 @@ module Parallel = struct
           (fun idx shard ->
             fork_shard ~idx (fun () ->
                 run_shard ~progress:(tick tick_w) ~cache ~rules ~catalog
-                  ~build_current ~compile_dir shard))
+                  ~vouched:(Roster.vouched roster) ~compile_dir shard))
           shards
       in
       let outcomes = List.map (drain ~progress ~ticks) children in
@@ -720,7 +717,7 @@ let skip_rank_slug sk = (Unit.Skip.rank sk, Unit.Skip.slug sk)
    roster with skips is a universe the project rules would not run over —
    and the exit is the run's own law for what admission alone can tell: a
    failed build or an asked skip is not clean. *)
-let listing roster ~build_current ~build_failed ~rules ~keep =
+let listing roster ~build_failed ~rules ~keep =
   let asked = Engine.asked ?keep rules in
   let store = Naming.Interfaces.v () in
   let compile_dir = Roster.compile_dir roster in
@@ -759,7 +756,8 @@ let listing roster ~build_current ~build_failed ~rules ~keep =
       | Some (Error sk) -> skip entry sk
       | None -> (
           match
-            Unit.load ~interfaces:store ~compile_dir ~build_current entry
+            Unit.load ~interfaces:store ~compile_dir
+              ~vouched:(Roster.vouched roster) entry
           with
           | Ok u ->
               incr admitted;
@@ -791,7 +789,11 @@ let listing roster ~build_current ~build_failed ~rules ~keep =
     (if by_reason = [] then ""
      else Printf.sprintf " (%s)" (String.concat ", " by_reason));
   if build_failed then print_string "build: failed\n";
-  if not (Roster.project_capable roster) then
+  if not (Roster.vouched roster) then
+    print_string "roster: not vouched (project rules unavailable)\n"
+  else if Option.is_some (Roster.scope roster) then
+    print_string "roster: a subtree (project rules withheld)\n"
+  else if not (Roster.project_capable roster) then
     print_string "roster: none (project rules unavailable)\n"
   else if skipped > 0 then
     Printf.printf
@@ -1030,15 +1032,13 @@ let apply_pass ~unsafe ~into report ~baselines =
    byte-identical across worker counts); the sharded lane never runs under
    [--fix], so its empty baselines table is never consulted. Either lane
    loads and stores through the result cache when one is set up. *)
-let run_engine ~progress ~label ~jobs ~cache roster ~build_current ~rules
-    ~catalog ~keep =
+let run_engine ~progress ~label ~jobs ~cache roster ~rules ~catalog ~keep =
   let total = List.length (Roster.entries roster) in
   Progress.jobs progress (max 1 (min jobs total));
   Progress.counting progress ~label ~total;
   match
     if jobs > 1 then
       Parallel.check ~progress ~jobs ~cache ~rules ~catalog ~keep ~roster
-        ~build_current
     else None
   with
   | Some (report, snapshots) ->
@@ -1047,17 +1047,18 @@ let run_engine ~progress ~label ~jobs ~cache roster ~build_current ~rules
   | None ->
       let interfaces = Naming.Interfaces.v () in
       let compile_dir = Roster.compile_dir roster in
+      let vouched = Roster.vouched roster in
       let snapshots = Hashtbl.create 32 in
       let baselines = Hashtbl.create 32 in
       let unit_cache =
         Option.map
           (fun c ->
-            Result_cache.unit_cache c ~interfaces ~compile_dir ~build_current
+            Result_cache.unit_cache c ~interfaces ~compile_dir ~vouched
               ~snapshots ~baselines)
           cache
       in
       let load entry =
-        match Unit.load ~interfaces ~compile_dir ~build_current entry with
+        match Unit.load ~interfaces ~compile_dir ~vouched entry with
         | Ok u ->
             Hashtbl.replace snapshots (Unit.path u) (Unit.source u);
             Hashtbl.replace baselines (Unit.path u)
@@ -1229,8 +1230,18 @@ let explain_withheld_page report ~roster =
               (Roster.entries roster)
           in
           let causes =
-            (if Roster.complete roster then []
-             else [ "the adapter did not assert the roster complete" ])
+            (if Roster.vouched roster then []
+             else
+               [ "the run is not vouched — nothing says the build succeeded" ])
+            @ (match Roster.scope roster with
+              | None -> []
+              | Some dir ->
+                  [
+                    Printf.sprintf
+                      "the roster is the subtree %s, not the whole workspace — \
+                       run the rule from the workspace root"
+                      dir;
+                  ])
             @
             match missing with
             | [] -> []
@@ -1301,7 +1312,7 @@ let explain_withheld_page report ~roster =
 (* One mode surface, the illegal combinations unrepresentable: [fix] is an
    option record — no [--unsafe] without [--fix]; [rebuild] is the build
    capability — a lane converges iff it knows how to re-run its build, so
-   the walk, no-build, and in-action lanes (rebuild = None) run exactly
+   the unit-file, [--built], and in-action lanes (rebuild = None) run exactly
    one pass by type, never by a flag recomputed elsewhere. The
    worker-count decision (default and the [--fix] serial clamp) lives here
    too, beside the invariant it guards: any thin bin composing this driver
@@ -1335,8 +1346,8 @@ let explain_withheld_page report ~roster =
    note always names the field. *)
 type fix = { unsafe : bool; corrections : string option }
 
-let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
-    ~build_failed ~rules ~catalog ~keep ~fix ~explain_withheld =
+let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_failed
+    ~rules ~catalog ~keep ~fix ~explain_withheld =
   let jobs =
     match (fix, jobs) with
     | Some _, given ->
@@ -1407,7 +1418,7 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
   (* [fix] is per pass: the last pass after a failed post-fix build judges
      without fixing. [rebuild] is per pass too: a roster a failed build
      produced cannot converge by rebuilding, so its pass is one-pass. *)
-  let rec pass n roster ~build_current ~build_failed ~fix totals ~fps =
+  let rec pass n roster ~build_failed ~fix totals ~fps =
     let rebuild = if build_failed then None else rebuild in
     let finish report snapshots ~written totals =
       finish report snapshots ~written ~roster ~build_failed totals
@@ -1415,7 +1426,7 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
     let report, snapshots, baselines =
       run_engine ~progress
         ~label:(if n = 1 then "" else Printf.sprintf "pass %d" n)
-        ~jobs ~cache roster ~build_current ~rules ~catalog ~keep
+        ~jobs ~cache roster ~rules ~catalog ~keep
     in
     match fix with
     | None -> finish report snapshots ~written:[] totals
@@ -1488,10 +1499,10 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
                   let (_ : int) = finish report snapshots ~written:[] totals in
                   exit_ok
               | None, None ->
-                  (* The one-pass direct-write lanes ([--units],
-                     [--cmt-root], [--no-build], a failed build): this run
-                     cannot re-run the roster's build, so convergence is the
-                     caller's loop and the note says so. *)
+                  (* The one-pass direct-write lanes ([--units], [--built],
+                     a failed build): this run cannot re-run the roster's
+                     build, so convergence is the caller's loop and the note
+                     says so. *)
                   Printf.printf
                     "%d %s applied — artifacts are now stale; rebuild and \
                      re-run to converge\n"
@@ -1520,14 +1531,12 @@ let run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
                            fixing, say what was written, and judge what the
                            failed build left — its page and exit stand. *)
                         stop_after_build_failure ~log:totals.run_log ();
-                        pass (n + 1) roster' ~build_current:false
-                          ~build_failed:true ~fix:None totals
+                        pass (n + 1) roster' ~build_failed:true ~fix:None totals
                           ~fps:((n, fp) :: fps)
                     | Ok
                         ( roster',
                           (Adapter.Dune.Succeeded | Adapter.Dune.Not_run) ) ->
-                        pass (n + 1) roster' ~build_current:true
-                          ~build_failed:false ~fix totals
+                        pass (n + 1) roster' ~build_failed:false ~fix totals
                           ~fps:((n, fp) :: fps))))
   in
-  pass 1 roster ~build_current ~build_failed ~fix totals ~fps:[]
+  pass 1 roster ~build_failed ~fix totals ~fps:[]

@@ -79,7 +79,9 @@ Report scope equals deps scope: a rule in a subdirectory's dune lints
 that subtree only — its (alias_rec check) line keeps only that subtree
 fresh, so a wider report would depend on unrelated build history. The
 same tree through a lib/-scoped rule reports the lib finding and stays
-silent on bin/'s, and the root rule above keeps reporting both.
+silent on bin/'s, and the root rule above keeps reporting both. A unit
+belongs to the subtree holding its object directory, so lib's generated
+alias module is among lib's units (facts-only).
 
   $ rm dune
   $ cat > lib/dune <<'EOP'
@@ -96,7 +98,7 @@ silent on bin/'s, and the root rule above keeps reporting both.
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
     fix (safe): xs = []
   
-  28 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
+  28 rules selected · 2 of 2 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
   exit=1
   $ cat > lib/dune <<'EOP'
   > (library (name store))

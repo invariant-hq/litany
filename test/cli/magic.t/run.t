@@ -13,11 +13,18 @@ knows, so it renders verbatim; known magics render as compiler versions
 instead ("built by OCaml 5.3; this litany reads 5.5" — pinned in
 test/unit). The version this litany reads is masked.
 
+A store of bare artifacts is handed to litany as a unit file naming each
+artifact and its source; units DIR writes one for every DIR/*.cmt. --built
+vouches for the build, so what is not judged here is only what the
+artifacts themselves say.
+
   $ unset GITHUB_ACTIONS
+  $ units () { printf '(12:litany-units1:1)\n'; for c in "$1"/*.cmt; do s=$(basename "$c" .cmt).ml; printf '(4:unit(6:source%d:%s)(3:cmt%d:%s))\n' ${#s} "$s" ${#c} "$c"; done; }
   $ mkdir store
   $ printf 'Caml1999T031-not-a-real-artifact' > store/a.cmt
   $ printf 'Caml1999T031-same-foreign-magic!' > store/b.cmt
-  $ litany check --cmt-root store > page; echo "exit=$?"
+  $ units store > store.units
+  $ litany check --units store.units --built > page; echo "exit=$?"
   exit=1
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' page
   Warning 0 [not-judged]: 2 units: built with magic "Caml1999T031"; this litany reads OCaml X.Y [wrong-magic]
@@ -30,7 +37,7 @@ test/unit). The version this litany reads is masked.
 --list-units lists the same state entry by entry, and does not call the
 roster complete: it exits 1 too.
 
-  $ litany check --cmt-root store --list-units > listing; echo "exit=$?"
+  $ litany check --units store.units --built --list-units > listing; echo "exit=$?"
   exit=1
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' listing
   skip a.ml (built with magic "Caml1999T031"; this litany reads OCaml X.Y)
@@ -47,7 +54,8 @@ a report never names a magic that is not every one of its units'.
   $ mkdir gen
   $ printf 'Caml1999T031-implementation-side' > gen/a.cmt
   $ printf 'Caml1999I031-cmi-block-leading!!' > gen/b.cmt
-  $ litany check --cmt-root gen > page; echo "exit=$?"
+  $ units gen > gen.units
+  $ litany check --units gen.units --built > page; echo "exit=$?"
   exit=1
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' page
   File "b.ml", line 1:
@@ -65,7 +73,8 @@ A second foreign generation in the store is a second cause: the lone
 unit is located at its file, the pair is counted and listed.
 
   $ printf 'Caml1999T032-other-generation!!!' > store/c.cmt
-  $ litany check --cmt-root store > page; echo "exit=$?"
+  $ units store > store.units
+  $ litany check --units store.units --built > page; echo "exit=$?"
   exit=1
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' page
   File "c.ml", line 1:
@@ -86,7 +95,8 @@ so a located report after one would be lost).
 
   $ rm store/c.cmt
   $ printf 'short' > store/d.cmt
-  $ litany check --cmt-root store > page; echo "exit=$?"
+  $ units store > store.units
+  $ litany check --units store.units --built > page; echo "exit=$?"
   exit=1
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' page
   File "d.ml", line 1:
@@ -118,7 +128,7 @@ is still current and its facts-only outcome is analysis, but the stale
 units are named and the exit is 1 (the measured 67%-foreign shared-store
 case; the admitted-units mix is pinned in check.t).
 
-  $ litany check --cmt-root _build/default
+  $ env -u INSIDE_DUNE litany check --built
   Warning 0 [not-judged]: 2 units: stale — the source changed since the compiler read it [stale]
     alpha.ml, beta.ml
     Hint: build, then check again
@@ -131,7 +141,7 @@ cause. (The interface-only gamma.mli is no unit; its cmti is fresh.)
 
   $ chmod u+w _build/default/fix_cli.ml-gen
   $ printf '(* edited after the build *)\n' >> _build/default/fix_cli.ml-gen
-  $ litany check --cmt-root _build/default > page; echo "exit=$?"
+  $ env -u INSIDE_DUNE litany check --built > page; echo "exit=$?"
   exit=1
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' page
   Warning 0 [not-judged]: 3 units: stale — the source changed since the compiler read it [stale]
@@ -145,18 +155,18 @@ implementations, and exits 1.
 
   $ rm gamma.mli _build/default/.fix_cli.objs/byte/fix_cli__Gamma.cmti
 
-  $ litany check --cmt-root _build/default --list-units
+  $ env -u INSIDE_DUNE litany check --built --list-units
   skip _build/default/fix_cli.ml-gen (stale — the source changed since the compiler read it)
   skip alpha.ml (stale — the source changed since the compiler read it)
   skip beta.ml (stale — the source changed since the compiler read it)
   summary: 3 entries, 0 admitted, 3 skipped (stale 3)
-  roster: none (project rules unavailable)
+  roster: incomplete (3 entries skipped; project rules would be withheld)
   [1]
 
 An empty roster analyzed nothing because there was nothing to ask about:
 the honest empty report, exit 0.
 
-  $ cd .. && mkdir empty
-  $ litany check --cmt-root empty; echo "exit=$?"
+  $ cd .. && printf '(12:litany-units1:1)\n' > empty.units
+  $ litany check --units empty.units --built; echo "exit=$?"
   28 rules selected · 0 of 0 units judged · 0 findings
   exit=0

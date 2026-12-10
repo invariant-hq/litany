@@ -32,7 +32,7 @@ let resolver () = Litany.Naming.Interfaces.v ()
 let entry () = Litany.Roster.Entry.v ~source ~cmt ()
 
 let load interfaces entry =
-  Litany.Unit.load ~interfaces ~compile_dir ~build_current:true entry
+  Litany.Unit.load ~interfaces ~compile_dir ~vouched:true entry
 
 let analyze ~loaded entry =
   Litany.Engine.run ~rules:Litany_rules.all ~catalog:Litany_rules.all

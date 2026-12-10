@@ -76,7 +76,7 @@ let () =
               match
                 Litany.Unit.load
                   ~interfaces:(Litany.Naming.Interfaces.v ())
-                  ~compile_dir:(Support.compile_dir cmt) ~build_current:true
+                  ~compile_dir:(Support.compile_dir cmt) ~vouched:true
                   entry
               with
               | Error _ -> fail ("fixture not admitted: " ^ cmt)

@@ -24,10 +24,10 @@ fixture is a real nested dune project.
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
 
 text: the whole page rides stdout with stderr silent — dune gates on the
-combined stream starting with "File " — exit 1 on findings. --no-build
+combined stream starting with "File " — exit 1 on findings. --built
 keeps stderr pure.
 
-  $ env -u INSIDE_DUNE litany check --no-build > page.out 2> page.err; echo "exit=$?"
+  $ env -u INSIDE_DUNE litany check --built > page.out 2> page.err; echo "exit=$?"
   exit=1
   $ wc -c < page.err | tr -d ' '
   0
@@ -53,53 +53,53 @@ bytes are the parser's.
 json: one finding object per line on stdout in report order, then the
 summary trailer. CI reads the trailer; bots read the fix edits.
 
-  $ env -u INSIDE_DUNE litany check --no-build --format json; echo "exit=$?"
+  $ env -u INSIDE_DUNE litany check --built --format json; echo "exit=$?"
   {"rule":"needless-list-length","severity":"warning","file":"length.ml","line":1,"col":18,"end_line":1,"end_col":36,"message":"comparison through List.length is a needless emptiness test","fix":{"title":"compare with []","replacement":"xs = []","applicability":"safe","edits":[{"start":18,"stop":36,"text":"xs = []"}]}}
-  {"summary":{"schema":1,"rules_selected":28,"findings":1,"fixable":1,"units":3,"linted":2,"facts_only":1,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"skipped":[],"failures":[],"degraded":[],"notes":[{"path":"_build/default/fmtlib.ml-gen","note":"generated (path ends in .ml-gen) — facts-only"}],"dropped":0,"roster":[],"withheld":[],"exit":1}}
+  {"summary":{"schema":1,"rules_selected":28,"findings":1,"fixable":1,"units":3,"linted":2,"facts_only":1,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"vouched":true,"skipped":[],"failures":[],"degraded":[],"notes":[{"path":"_build/default/fmtlib.ml-gen","note":"generated (path ends in .ml-gen) — facts-only"}],"dropped":0,"roster":[],"withheld":[],"exit":1}}
   exit=1
 
 github: workflow annotations — 1-based columns, the fix appended to the
 message.
 
-  $ env -u INSIDE_DUNE litany check --no-build --format github; echo "exit=$?"
+  $ env -u INSIDE_DUNE litany check --built --format github; echo "exit=$?"
   ::warning file=length.ml,line=1,col=19,endColumn=37,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): xs = []
   exit=1
 
 GITHUB_ACTIONS auto-selects github when no --format is given; an explicit
 --format still wins (the auto-selection is a default, not a mandate).
 
-  $ GITHUB_ACTIONS=true env -u INSIDE_DUNE litany check --no-build; echo "exit=$?"
+  $ GITHUB_ACTIONS=true env -u INSIDE_DUNE litany check --built; echo "exit=$?"
   ::warning file=length.ml,line=1,col=19,endColumn=37,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): xs = []
   exit=1
-  $ GITHUB_ACTIONS=true env -u INSIDE_DUNE litany check --no-build --format text | grep "rules selected"
+  $ GITHUB_ACTIONS=true env -u INSIDE_DUNE litany check --built --format text | grep "rules selected"
   28 rules selected · 3 of 3 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
 
 The machine formats render the report page only; the fix narration and
 the admission listing speak the text surface.
 
-  $ env -u INSIDE_DUNE litany check --no-build --format json --fix
+  $ env -u INSIDE_DUNE litany check --built --format json --fix
   litany: --format json renders the report page only; --fix speaks the text surface
   [2]
-  $ env -u INSIDE_DUNE litany check --no-build --format github --list-units
+  $ env -u INSIDE_DUNE litany check --built --format github --list-units
   litany: --format github renders the report page only; --list-units speaks the text surface
   [2]
 
 There is no separate compiler format: the text page is the one dune
 parses.
 
-  $ env -u INSIDE_DUNE litany check --no-build --format compiler 2>&1 | grep -c "expected one of"
+  $ env -u INSIDE_DUNE litany check --built --format compiler 2>&1 | grep -c "expected one of"
   1
-  $ env -u INSIDE_DUNE litany check --no-build --format compiler 2>/dev/null; echo "exit=$?"
+  $ env -u INSIDE_DUNE litany check --built --format compiler 2>/dev/null; echo "exit=$?"
   exit=2
 
 A clean report: text is the summary line alone, github zero annotations,
 json the trailer alone — exit 0.
 
-  $ env -u INSIDE_DUNE litany check --no-build --ignore needless-list-length; echo "exit=$?"
+  $ env -u INSIDE_DUNE litany check --built --ignore needless-list-length; echo "exit=$?"
   27 rules selected · 3 of 3 units judged · 0 findings · 1 facts-only
   exit=0
-  $ env -u INSIDE_DUNE litany check --no-build --format github --ignore needless-list-length; echo "exit=$?"
+  $ env -u INSIDE_DUNE litany check --built --format github --ignore needless-list-length; echo "exit=$?"
   exit=0
-  $ env -u INSIDE_DUNE litany check --no-build --format json --ignore needless-list-length; echo "exit=$?"
-  {"summary":{"schema":1,"rules_selected":27,"findings":0,"fixable":0,"units":3,"linted":2,"facts_only":1,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"skipped":[],"failures":[],"degraded":[],"notes":[{"path":"_build/default/fmtlib.ml-gen","note":"generated (path ends in .ml-gen) — facts-only"}],"dropped":0,"roster":[],"withheld":[],"exit":0}}
+  $ env -u INSIDE_DUNE litany check --built --format json --ignore needless-list-length; echo "exit=$?"
+  {"summary":{"schema":1,"rules_selected":27,"findings":0,"fixable":0,"units":3,"linted":2,"facts_only":1,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"vouched":true,"skipped":[],"failures":[],"degraded":[],"notes":[{"path":"_build/default/fmtlib.ml-gen","note":"generated (path ends in .ml-gen) — facts-only"}],"dropped":0,"roster":[],"withheld":[],"exit":0}}
   exit=0

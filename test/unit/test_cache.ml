@@ -18,8 +18,8 @@ let key ?(cmt = "cmt-digest") ?cmti ?(path = "lib/unit.ml")
     ?(rules = [ "a-rule"; "b-rule" ]) ?(binary = "binary-digest") () =
   Key.v ~cmt_digest:cmt ~cmti_digest:cmti ~source_path:path
     ~source_digest:source ~input_digest:input ~compile_dir
-    ~interface_source:intf ~library:lib ~visibility:vis
-    ~kind ~config_fingerprint:config ~build_current:build ~selected_rules:rules
+    ~interface_source:intf ~library:lib ~visibility:vis ~kind
+    ~config_fingerprint:config ~vouched:build ~selected_rules:rules
     ~binary_digest:binary
 
 let rec rm_rf path =
@@ -75,11 +75,12 @@ let keys =
                   ~source_path:"lib/unit.ml"
                   ~source_digest:"fedcba9876543210fedcba9876543210"
                   ~input_digest:(Some "0f1e2d3c4b5a69788796a5b4c3d2e1f0")
-                  ~compile_dir:"_build/default" ~interface_source:
+                  ~compile_dir:"_build/default"
+                  ~interface_source:
                     (Some ("lib/unit.mli", "ffeeddccbbaa99887766554433221100"))
                   ~library:(Some "litany") ~visibility:"public"
                   ~kind:(Some "lib") ~config_fingerprint:"config-v1"
-                  ~build_current:true ~selected_rules:[ "b-rule"; "a-rule" ]
+                  ~vouched:true ~selected_rules:[ "b-rule"; "a-rule" ]
                   ~binary_digest:"binary-digest-000")));
       test "to_hex is 32 lowercase hex characters" (fun () ->
           is_true (is_hex32 (Key.to_hex (key ()))));

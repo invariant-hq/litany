@@ -3,14 +3,12 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-(** The [units] command: enumerates the workspace's units exactly as [check]
-    does (dune adapter by default, [--cmt-root] for the walk) and serializes the
-    roster. [--save FILE] writes the canonical unit file
-    ([Litany.Adapter.Unit_file.encode] — csexp, byte-deterministic, lossless for
-    any path bytes), the one interface any build system targets and
-    [litany check --units] consumes; [--dump] (the default action) pretty-
-    prints the same document as human s-expressions. Spawning dune inside a dune
-    action is refused; [--no-build] skips the [@check] build, leaving stale
-    entries to skip at consumption time. *)
+(** The [units] command: builds the workspace and enumerates its units exactly
+    as [check] does, and serializes the roster. [--save FILE] writes the
+    canonical unit file ([Litany.Adapter.Unit_file.encode] — csexp,
+    byte-deterministic, lossless for any path bytes), the one interface any
+    build system targets and [litany check --units] consumes; [--dump] (the
+    default action) pretty- prints the same document as human s-expressions.
+    Inside dune no dune is spawned and the build tree is read as it stands. *)
 
 val cmd : int Cmdliner.Cmd.t

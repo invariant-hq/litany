@@ -35,7 +35,7 @@ either.
   >  (forbid Dep.a (use "Dep.b")))
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
-  $ env -u INSIDE_DUNE litany check --no-build --select restricted-dependency
+  $ env -u INSIDE_DUNE litany check --built --select restricted-dependency
   1 rule selected · 4 of 4 units judged · 0 findings · 1 facts-only
 
 The one-unit lane anchors the artifact's own load path at the build
@@ -46,7 +46,7 @@ found, and judges what check judges.
   $ litany unit other --cmt $CMT --source app/other.ml | grep -E "^Warning|selected"
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   28 rules selected · 1 of 1 unit judged · 1 finding (1 fixable — run `litany check --fix`)
-  $ env -u INSIDE_DUNE litany check --no-build 2>&1 | grep -E "^Warning|selected"
+  $ env -u INSIDE_DUNE litany check --built 2>&1 | grep -E "^Warning|selected"
   litany: rule "restricted-dependency" is configured but not selected
   Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
   28 rules selected · 4 of 4 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
@@ -56,14 +56,14 @@ Now the interface changes, and only dep is rebuilt.
   $ printf 'val a : int\nval b : int\n' > dep/dep.mli
   $ printf 'let a = 0\nlet b = 1\n' > dep/dep.ml
   $ env -u INSIDE_DUNE dune build --root . @dep/check 2>/dev/null
-  $ env -u INSIDE_DUNE litany check --no-build --select restricted-dependency > warm.page
+  $ env -u INSIDE_DUNE litany check --built --select restricted-dependency > warm.page
   [1]
-  $ env -u INSIDE_DUNE litany check --no-build --select restricted-dependency --no-cache > nocache.page
+  $ env -u INSIDE_DUNE litany check --built --select restricted-dependency --no-cache > nocache.page
   [1]
-  $ env -u INSIDE_DUNE litany check --no-build --select restricted-dependency -j 3 > j3.page
+  $ env -u INSIDE_DUNE litany check --built --select restricted-dependency -j 3 > j3.page
   [1]
   $ rm -r $LITANY_CACHE_DIR
-  $ env -u INSIDE_DUNE litany check --no-build --select restricted-dependency -j 1 > cold.page
+  $ env -u INSIDE_DUNE litany check --built --select restricted-dependency -j 1 > cold.page
   [1]
   $ cat cold.page
   Warning 0 [not-judged]: 2 units: stale import — the interface of Dep is not the one this unit was typed against [stale-import]
@@ -72,7 +72,7 @@ Now the interface changes, and only dep is rebuilt.
   
   1 rule selected · 2 of 4 units judged · 0 findings · 2 not judged (stale-import 2) · 1 facts-only
   $ cmp cold.page warm.page && cmp cold.page nocache.page && cmp cold.page j3.page
-  $ env -u INSIDE_DUNE litany check --no-build --list-units 2>/dev/null | grep import
+  $ env -u INSIDE_DUNE litany check --built --list-units 2>/dev/null | grep import
   skip app/other.ml (stale import — the interface of Dep is not the one this unit was typed against)
   skip app/use.ml (stale import — the interface of Dep is not the one this unit was typed against)
   summary: 4 entries, 2 admitted, 2 skipped (stale-import 2)
@@ -87,7 +87,7 @@ Now the interface changes, and only dep is rebuilt.
 A rebuild brings them back, judged against the new interface.
 
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
-  $ env -u INSIDE_DUNE litany check --no-build --select restricted-dependency
+  $ env -u INSIDE_DUNE litany check --built --select restricted-dependency
   1 rule selected · 4 of 4 units judged · 0 findings · 1 facts-only
 
 An interface whose bytes are damaged. Its stored CRC no longer reads, so
@@ -98,14 +98,14 @@ row could be cached.
 
   $ chmod u+w _build/default/dep/.dep.objs/byte/dep.cmi
   $ printf 'garbage' > _build/default/dep/.dep.objs/byte/dep.cmi
-  $ env -u INSIDE_DUNE litany check --no-build -j 1 > warm.page
+  $ env -u INSIDE_DUNE litany check --built -j 1 > warm.page
   litany: rule "restricted-dependency" is configured but not selected
   [1]
   $ rm -r $LITANY_CACHE_DIR
-  $ env -u INSIDE_DUNE litany check --no-build -j 1 > cold.page
+  $ env -u INSIDE_DUNE litany check --built -j 1 > cold.page
   litany: rule "restricted-dependency" is configured but not selected
   [1]
-  $ env -u INSIDE_DUNE litany check --no-build -j 1 > rewarm.page
+  $ env -u INSIDE_DUNE litany check --built -j 1 > rewarm.page
   litany: rule "restricted-dependency" is configured but not selected
   [1]
   $ cat cold.page
@@ -138,7 +138,7 @@ Util.good. Each main now resolves through its own executable's interfaces.
   >  (forbid Dune__exe.Util.bad (use "Util.good")))
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
-  $ env -u INSIDE_DUNE litany check --no-build --select restricted-dependency
+  $ env -u INSIDE_DUNE litany check --built --select restricted-dependency
   File "e1/main.ml", line 1, characters 19-27:
   1 | let () = print_int Util.bad
                          ^^^^^^^^
@@ -154,9 +154,9 @@ its unit forms reversed, checks to the same bytes.
   $ head -2 fwd.units > rev.units && tail -n +3 fwd.units | sort -r >> rev.units
   $ cmp -s fwd.units rev.units || echo reordered
   reordered
-  $ env -u INSIDE_DUNE litany check --no-build --no-cache --select restricted-dependency --units fwd.units > fwd.page
+  $ env -u INSIDE_DUNE litany check --built --no-cache --select restricted-dependency --units fwd.units > fwd.page
   [1]
-  $ env -u INSIDE_DUNE litany check --no-build --no-cache --select restricted-dependency --units rev.units -j 2 > rev.page
+  $ env -u INSIDE_DUNE litany check --built --no-cache --select restricted-dependency --units rev.units -j 2 > rev.page
   [1]
   $ cmp fwd.page rev.page
   $ cd ..

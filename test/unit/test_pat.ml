@@ -21,11 +21,11 @@ let unit_ =
        Litany.Unit.load
          ~interfaces:(Litany.Naming.Interfaces.v ())
          ~compile_dir:(Option.get (Litany.Adapter.Dune.context_root cmt))
-         ~build_current:true
+         ~vouched:true
          (Litany.Roster.Entry.v ~source ~cmt ())
      with
-     | Ok u -> u
-     | Error sk -> failf "fixture did not load: %a" Litany.Unit.Skip.pp sk)
+    | Ok u -> u
+    | Error sk -> failf "fixture did not load: %a" Litany.Unit.Skip.pp sk)
 
 let exprs u =
   let acc = ref [] in

@@ -106,9 +106,9 @@ for any build that a changed tree breaks.)
   $ cat length.ml
   let is_empty xs = xs = []
 
-The one-pass lanes (--cmt-root, --no-build) never loop — litany cannot
-re-run a build it does not know; one pass, then the converge message.
-(--no-build in the same tree: the artifacts still describe the pre-fix
+The one-pass lanes (--units, --built) never loop — litany cannot re-run a
+build it does not know; one pass, then the converge message. (--built in
+the same tree: the artifacts still describe the pre-fix
 bytes, so the fixed unit now skips stale — the message's very point.)
 
   $ cd ../proj
@@ -116,7 +116,7 @@ bytes, so the fixed unit now skips stale — the message's very point.)
   > let f xs = not (not (xs = []))
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
-  $ env -u INSIDE_DUNE litany check --no-build --fix
+  $ env -u INSIDE_DUNE litany check --built --fix
   fix chain.ml: 1 applied
   pass 1: 1 fix applied (1 file)
   1 fix applied — artifacts are now stale; rebuild and re-run to converge

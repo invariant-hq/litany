@@ -80,9 +80,7 @@ module Entry = struct
   let library e = e.library
   let visibility e = e.visibility
   let declared_kind e = e.kind
-
-  let interface_only e =
-    e.cmt = None && Filename.check_suffix e.source ".mli"
+  let interface_only e = e.cmt = None && Filename.check_suffix e.source ".mli"
 
   (* Kind is a fact of every lane: an adapter that names none still names
      an artifact, and dune's object directory says who owns it. Derived on
@@ -114,17 +112,25 @@ module Entry = struct
     Option.is_some e.library && Option.is_some (kind e)
 end
 
-type t = { entries : Entry.t list; complete : bool; compile_dir : string }
+type t = {
+  entries : Entry.t list;
+  vouched : bool;
+  compile_dir : string;
+  scope : string option;
+}
 
-let v ?(complete = false) ~compile_dir entries =
-  { entries; complete; compile_dir }
+let v ?(vouched = false) ?scope ~compile_dir entries =
+  { entries; vouched; compile_dir; scope }
 
 let entries r = r.entries
-let complete r = r.complete
+let vouched r = r.vouched
+let with_vouched vouched r = { r with vouched }
 let compile_dir r = r.compile_dir
+let scope r = r.scope
 
 let project_capable r =
-  r.complete && List.for_all Entry.has_project_metadata r.entries
+  r.vouched && r.scope = None
+  && List.for_all Entry.has_project_metadata r.entries
 
 let pp ppf r =
   let total = List.length r.entries in
@@ -132,7 +138,6 @@ let pp ppf r =
     List.length (List.filter Entry.has_project_metadata r.entries)
   in
   Format.fprintf ppf
-    "@[roster: %d entries, %s, %d/%d with library+kind, compiled in %s@]"
-    total
-    (if r.complete then "complete" else "incomplete")
+    "@[roster: %d entries, %s, %d/%d with library+kind, compiled in %s@]" total
+    (if r.vouched then "vouched" else "not vouched")
     with_metadata total r.compile_dir

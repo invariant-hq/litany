@@ -11,16 +11,16 @@
     compiler recorded of the bytes it read equals the digest of the bytes on
     disk, and every interface the compiler typed it against is still the one on
     the unit's own load path (the import filter, {!load}). {!type:t} has no
-    other constructor, so a typed finding on unverified code is
-    unrepresentable — this is the whole replacement for evidence bureaucracy,
-    and it holds or fails identically whoever ran the build. A candidate that
-    fails admission is a {!Skip} with an enumerated reason, listed in the
-    summary; silence is never ambiguous.
+    other constructor, so a typed finding on unverified code is unrepresentable
+    — this is the whole replacement for evidence bureaucracy, and it holds or
+    fails identically whoever ran the build. A candidate that fails admission is
+    a {!Skip} with an enumerated reason, listed in the summary; silence is never
+    ambiguous.
 
     The two checks cover the unit's bytes and the interfaces it read. The rest
-    of what typed it — the command line ([-open], flags), the set of modules
-    the build made visible, the preprocessor edge — is the build's to keep
-    current; no local check proves it.
+    of what typed it — the command line ([-open], flags), the set of modules the
+    build made visible, the preprocessor edge — is the build's to keep current;
+    no local check proves it.
 
     Litany 1.0 admits implementation units only: every unit has a typedtree
     {!implementation}; the [.cmti], when present, is a companion whose decode is
@@ -89,14 +89,13 @@ module Skip : sig
             artifact. *)
     | Stale_import of string
         (** The import filter failed on the named compilation unit: the first
-            interface for it along the unit's load path carries another CRC
-            than the one the unit was typed against (or its CRC cannot be
-            read) — the interface changed since. A rebuild refreshes the
-            artifact. *)
+            interface for it along the unit's load path carries another CRC than
+            the one the unit was typed against (or its CRC cannot be read) — the
+            interface changed since. A rebuild refreshes the artifact. *)
     | Missing_import of string
-        (** The import filter failed on the named compilation unit: no
-            directory of the unit's load path holds an interface for it — the
-            artifact moved, or the interface was deleted, since the compile. *)
+        (** The import filter failed on the named compilation unit: no directory
+            of the unit's load path holds an interface for it — the artifact
+            moved, or the interface was deleted, since the compile. *)
     | Wrong_magic of { found : string; expected : string }
         (** The artifact was written by a different compiler version: magic
             [found] where this Litany reads [expected]. Detected before any
@@ -112,10 +111,11 @@ module Skip : sig
             not name — [-pp] in [cmt_args] with no [preprocessed_source], or a
             recorded source name that is not the supplied source's: the Derived
             witness has no anchor. *)
-    | Derived_needs_build
-        (** The unit's witness is Derived and no build-currency condition held:
-            the editable→pp link is the build system's guarantee, and this run
-            had no evidence of it. *)
+    | Unvouched
+        (** The unit was compiled from a preprocessed input and the run is not
+            vouched ({!Roster.vouched}): that the input was made from the
+            current source is the build's guarantee, and nothing local can check
+            it. *)
     | Unreadable of string
         (** The artifact failed to decode after a good magic number —
             truncation, corruption. The string is a one-line detail for the
@@ -141,10 +141,10 @@ module Skip : sig
   val slug : t -> string
   (** [slug sk] is [sk]'s stable machine name — ["stale"], ["wrong-magic"],
       ["stale-import"], ["missing-import"], ["missing-source"],
-      ["missing-artifact"], ["derived-needs-build"], ["unreadable"],
-      ["partial-or-packed"], ["modified-during-run"]. The JSON
-      [reason] vocabulary and the summary grouping key: unlike {!message},
-      parsed by consumers; append-only across releases. *)
+      ["missing-artifact"], ["unvouched"], ["unreadable"],
+      ["partial-or-packed"], ["modified-during-run"]. The JSON [reason]
+      vocabulary and the summary grouping key: unlike {!message}, parsed by
+      consumers; append-only across releases. *)
 
   val rank : t -> int
   (** [rank sk] is [sk]'s declaration-order index — the sort key under which
@@ -175,14 +175,13 @@ type t
 val load :
   interfaces:Naming.Interfaces.t ->
   compile_dir:string ->
-  build_current:bool ->
+  vouched:bool ->
   Roster.Entry.t ->
   (t, Skip.t) result
-(** [load ~interfaces ~compile_dir ~build_current e] joins [e]'s source with
-    its artifact, admitting it under a freshness witness and the import filter
-    or returning the skip that names why not. This is the loader — the one
-    place artifact bytes are read and Marshal-decoded, exactly once per unit
-    per run.
+(** [load ~interfaces ~compile_dir ~vouched e] joins [e]'s source with its
+    artifact, admitting it under a freshness witness and the import filter or
+    returning the skip that names why not. This is the loader — the one place
+    artifact bytes are read and Marshal-decoded, exactly once per unit per run.
 
     Admission, in order: the artifact's magic number is checked before any
     decode ([Skip.Wrong_magic]; the driver may additionally pre-scan magic
@@ -200,30 +199,29 @@ val load :
     ([preprocessed_source] named, or [-pp] in [cmt_args] — the latter without a
     [preprocessed_source] path is [Skip.Missing_artifact], naming the missing pp
     file): the pp file's digest must match ([Skip.Stale] otherwise) {e and}
-    [build_current] must hold ([Skip.Derived_needs_build]). The digest is the
-    compiler's, BLAKE128. Recorded paths
+    [vouched] must hold ([Skip.Unvouched]). The digest is the compiler's,
+    BLAKE128. Recorded paths
     ([cmt_builddir], [cmt_sourcefile]) are never resolved as filesystem paths:
     build-path prefix mapping makes them fictitious in real artifacts, and the
     adapter-supplied paths are the only anchors.
 
-    Last, the {e import filter}: the unit's load path is its own
-    [cmt_loadpath], visible entries then hidden, each relative entry (the empty
-    entry, the compiler's working directory, included) anchored at
-    [compile_dir] — the directory the compiler ran in, a fact the lane
-    supplies ([Roster.compile_dir]); [cmt_builddir] is never read. For each
+    Last, the {e import filter}: the unit's load path is its own [cmt_loadpath],
+    visible entries then hidden, each relative entry (the empty entry, the
+    compiler's working directory, included) anchored at [compile_dir] — the
+    directory the compiler ran in, a fact the lane supplies
+    ([Roster.compile_dir]); [cmt_builddir] is never read. For each
     [(name, Some crc)] of [cmt_imports] the first [name.cmi] along that path
     must exist and carry [crc] ({!Naming.Resolver.check_imports}), else
     [Skip.Missing_import] or [Skip.Stale_import] naming it. Imports without a
-    CRC (alias modules under [-no-alias-deps]) and the unit's own interface
-    (the compiler reads it beside its output, never along the path) are not
-    checked. Interface
-    files are read through [interfaces], the process's store, so a directory
-    or file is read once whatever the number of units naming it.
+    CRC (alias modules under [-no-alias-deps]) and the unit's own interface (the
+    compiler reads it beside its output, never along the path) are not checked.
+    Interface files are read through [interfaces], the process's store, so a
+    directory or file is read once whatever the number of units naming it.
 
-    [build_current] is the driver's judgment that the build system's editable→pp
-    tracking is current, by any of: this run executed the build successfully;
-    the run is inside dune with the check alias among the invoking rule's
-    dependencies; or [--trust-build] was passed.
+    [vouched] is the lane's word that the build which made the artifact
+    succeeded ({!Roster.vouched}): this run executed the build and it exited 0,
+    dune ran litany as an action after its dependencies built, or the caller
+    passed [--built].
 
     The loaded unit's names resolve along that same load path, through the
     interfaces that passed the filter ({!scope}); its {!scope} extends that
@@ -233,13 +231,14 @@ val load :
 
 val interface_only : Roster.Entry.t -> (unit, Skip.t) result option
 (** [interface_only e] is [None] unless [e] is an interface-only module
-    ({!Roster.Entry.interface_only}: an [.mli] source naming no [.cmt]). Such
-    a module is not a unit this release lints (the engine records no row for
-    it: neither judged nor skipped, like a companion interface) when its
-    [.cmti] exists and records the digest of the source's bytes —
-    [Some (Ok ())]. Otherwise it is the skip that names why: [Some (Error Skip.Missing_artifact)] without a [.cmti],
-    [Skip.Stale] when the digest disagrees, and the magic, decode and
-    missing-source skips as in {!load}. *)
+    ({!Roster.Entry.interface_only}: an [.mli] source naming no [.cmt]). Such a
+    module is not a unit this release lints (the engine records no row for it:
+    neither judged nor skipped, like a companion interface) when its [.cmti]
+    exists and records the digest of the source's bytes — [Some (Ok ())].
+    Otherwise it is the skip that names why:
+    [Some (Error Skip.Missing_artifact)] without a [.cmti], [Skip.Stale] when
+    the digest disagrees, and the magic, decode and missing-source skips as in
+    {!load}. *)
 
 (** {1:queries Queries} *)
 
@@ -359,11 +358,11 @@ val parsetree : t -> Parsetree.structure option
 val splice : t -> Typedtree.expression -> string option
 (** [splice u e] is [e]'s original source text, wrapped in parentheses unless it
     is syntactically atomic — suitable for splicing into a fix replacement. The
-    text is [e] as written, annotations included: a type constraint or
-    coercion rides on the typedtree node's [exp_extra] while its [exp_loc]
-    stays the inner expression's, so the slice extends over the outermost
-    one — [(x :> wide)], never the bare [x] whose type the author widened. It
-    is [None] when [u] is preprocessed or when [e]'s location does not slice
+    text is [e] as written, annotations included: a type constraint or coercion
+    rides on the typedtree node's [exp_extra] while its [exp_loc] stays the
+    inner expression's, so the slice extends over the outermost one —
+    [(x :> wide)], never the bare [x] whose type the author widened. It is
+    [None] when [u] is preprocessed or when [e]'s location does not slice
     cleanly out of {!source}; findings then ship without the fix rather than
     with a wrong one. *)
 
@@ -424,10 +423,10 @@ val keeps_comments : t -> Location.t -> string -> bool
     with [text] deletes no comment: every comment of [loc]'s source slice
     ([(* … *)], nesting counted, string and character literals skipped)
     reappears in [text], as many times as it occurred. A fix that splices
-    sub-expressions keeps the comments inside them and loses those in the
-    gaps between them — [if c (* why *) then true else false] rewritten to [c]
-    — so a [Safe] fix replacing more than it splices asks this first and ships
-    no fix when it is [false]. [false] also whenever the slice is unavailable
+    sub-expressions keeps the comments inside them and loses those in the gaps
+    between them — [if c (* why *) then true else false] rewritten to [c] — so a
+    [Safe] fix replacing more than it splices asks this first and ships no fix
+    when it is [false]. [false] also whenever the slice is unavailable
     ({!splice}'s conditions) or either text does not scan (an unterminated
     comment or string). *)
 
@@ -458,11 +457,11 @@ val scope : t -> Naming.Scope.t
     extended with [u]'s intra-unit equivalence (see {!Naming.Scope}). *)
 
 val resolver : t -> Naming.Resolver.t
-(** [resolver u] is [u]'s own resolver: its anchored load path, its imports,
-    and the record of every interface lookup its admission and analysis
-    performed so far ({!Naming.Resolver.reads}) — what [u]'s result depends on
-    beyond its own files. Analysis can add lookups (a rule resolving a name);
-    read them after the unit's analysis is complete. *)
+(** [resolver u] is [u]'s own resolver: its anchored load path, its imports, and
+    the record of every interface lookup its admission and analysis performed so
+    far ({!Naming.Resolver.reads}) — what [u]'s result depends on beyond its own
+    files. Analysis can add lookups (a rule resolving a name); read them after
+    the unit's analysis is complete. *)
 
 (** {1:uses Use index} *)
 

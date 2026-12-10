@@ -111,11 +111,11 @@ let report ?cmti ?kind ?visibility ?(kindless = false) rule ~source ~cmt =
   let rep =
     both_ways (fun ~first_sets ->
         Litany.Engine.run ~first_sets ~rules:[ rule ] ~catalog:[ rule ]
-          ~roster:(Litany.Roster.v ~compile_dir [ entry ])
+          ~roster:(Litany.Roster.v ~vouched:true ~compile_dir [ entry ])
           ~load:
             (Litany.Unit.load
                ~interfaces:(Litany.Naming.Interfaces.v ())
-               ~compile_dir ~build_current:true)
+               ~compile_dir ~vouched:true)
           ())
   in
   (* A fixture that fails admission would read as a clean rule. *)
@@ -251,21 +251,18 @@ let project_entries units =
     units
 
 let project_compile_dir units =
-  match units with
-  | [] -> "."
-  | u :: _ -> compile_dir u.pu_cmt
+  match units with [] -> "." | u :: _ -> compile_dir u.pu_cmt
 
-let project_report ?(complete = true) rules units =
+let project_report ?(vouched = true) rules units =
   assert_all_resolve (audit_resolver ());
   let compile_dir = project_compile_dir units in
   let rep =
     Litany.Engine.run ~rules ~catalog:rules
-      ~roster:
-        (Litany.Roster.v ~complete ~compile_dir (project_entries units))
+      ~roster:(Litany.Roster.v ~vouched ~compile_dir (project_entries units))
       ~load:
         (Litany.Unit.load
            ~interfaces:(Litany.Naming.Interfaces.v ())
-           ~compile_dir ~build_current:true)
+           ~compile_dir ~vouched:true)
       ()
   in
   assert_admitted rep;
@@ -280,8 +277,7 @@ let check_project_marshal rule units =
         List.concat_map
           (fun entry ->
             match
-              Litany.Unit.load ~interfaces ~compile_dir ~build_current:true
-                entry
+              Litany.Unit.load ~interfaces ~compile_dir ~vouched:true entry
             with
             | Ok u -> collect u
             | Error sk ->

@@ -15,19 +15,20 @@
 
 (** {1:exit Exit contract and refusals}
 
-    Three statuses. 0: every selected rule judged every unit the run was asked
-    about, and no finding is open. 1: not clean — an open finding, or something
-    was not judged (a skipped unit, a withheld rule, a rule that raised on a
-    unit, a failed build). 2: litany could not run — bad arguments, a
-    configuration that does not parse, an adapter refusal, an internal error
-    outside a rule. One stated exception: a corrections-lane run that wrote a
-    correction exits 0 ({!type:fix}). The codes live here because they are
-    the driver's results ({!Engine.Report.exit_code} already owns 0/1); the
-    cmdliner-facing mapping (eval-code folding, the documented exits table)
-    stays in [bin/]. *)
+    Three statuses. 0: the run is vouched, every selected rule judged every unit
+    the run was asked about, and no finding is open. 1: not clean — an open
+    finding, something was not judged (a skipped unit, a withheld rule, a rule
+    that raised on a unit, a failed build), or nothing vouches for the build. 2:
+    litany could not run — bad arguments, a configuration that does not parse,
+    an adapter refusal, an internal error outside a rule. One stated exception:
+    a corrections-lane run that wrote a correction exits 0 ({!type:fix}). The
+    codes live here because they are the driver's results
+    ({!Engine.Report.exit_code} already owns 0/1); the cmdliner-facing mapping
+    (eval-code folding, the documented exits table) stays in [bin/]. *)
 
 val exit_ok : int
-(** Exit 0: clean — everything asked was judged and no finding is open. *)
+(** Exit 0: clean — vouched, everything asked was judged, and no finding is
+    open. *)
 
 val exit_unclean : int
 (** Exit 1: not clean — an open finding, or something was not judged. *)
@@ -61,41 +62,41 @@ val under_build : string -> bool
 
 (** {1:cache Result-cache wiring} *)
 
-(** The result-cache wiring: key derivation over {!Cache.Key}'s components,
-    the {!Engine.Unit_cache} adapter, run statistics, and the end-of-run sweep.
+(** The result-cache wiring: key derivation over {!Cache.Key}'s components, the
+    {!Engine.Unit_cache} adapter, run statistics, and the end-of-run sweep.
 
     The cache is advisory and driver-owned. This module computes the digests the
     cache domain refuses to compute itself — cmt, cmti, source, the compiler's
-    input, config, and binary — and decides which entries are keyable at all:
-    an entry without a cmt, or with a named file that cannot be read, is never
+    input, config, and binary — and decides which entries are keyable at all: an
+    entry without a cmt, or with a named file that cannot be read, is never
     cached and simply recomputes. The components are populated as:
 
     - [cmt_digest], [cmti_digest]: BLAKE128 of the artifacts — the cmti is a
       real semantic input: interface-demanding rules ([missing-printer],
-      [suspicious-unused-module-binding]) and the project rules' fact
-      collection read it;
+      [suspicious-unused-module-binding]) and the project rules' fact collection
+      read it;
     - [source_path], [source_digest]: the adapter-supplied source path and the
       BLAKE128 of its bytes — the path is semantic (findings anchor at it;
       ownership compares its basename);
     - [input_digest]: for a preprocessed unit, the BLAKE128 of the built
-      [.pp.ml] the compiler read — so a preprocessed unit is cached and
-      counted like any other;
+      [.pp.ml] the compiler read — so a preprocessed unit is cached and counted
+      like any other;
     - [compile_dir]: the roster's compile directory, against which the unit's
       load path is anchored;
-    - the entry's roster metadata (library, visibility, kind: project facts
-      bake the root policy in and kind-gated rules read the same fields, so
-      flipping a library public must miss) and, when the entry names a
-      readable interface source, its path and digest (the interface text lane
-      — fixing an [.mli] must miss, not replay its findings);
+    - the entry's roster metadata (library, visibility, kind: project facts bake
+      the root policy in and kind-gated rules read the same fields, so flipping
+      a library public must miss) and, when the entry names a readable interface
+      source, its path and digest (the interface text lane — fixing an [.mli]
+      must miss, not replay its findings);
     - [config_fingerprint]: the raw bytes of the workspace [litany] file (or
-      empty); [build_current]: admission consults it, so it keys;
+      empty); [vouched]: admission consults it, so it keys;
     - [selected_rules]: the configured selection's rule names;
     - [binary_digest]: BLAKE128 of the running executable.
 
-    The interfaces a unit read are the last input: a stored payload records
-    them ({!Engine.Unit_cache.reads}), and a load replays it only when
-    {!Naming.Interfaces.recheck} finds every one unchanged along the unit's
-    load path — otherwise it is a miss and the recompute re-stores it. *)
+    The interfaces a unit read are the last input: a stored payload records them
+    ({!Engine.Unit_cache.reads}), and a load replays it only when
+    {!Naming.Interfaces.recheck} finds every one unchanged along the unit's load
+    path — otherwise it is a miss and the recompute re-stores it. *)
 module Result_cache : sig
   type t
   (** The type for one run's cache context: the workspace handle plus the
@@ -119,21 +120,21 @@ module Result_cache : sig
     t ->
     interfaces:Naming.Interfaces.t ->
     compile_dir:string ->
-    build_current:bool ->
+    vouched:bool ->
     snapshots:(string, Source.t) Hashtbl.t ->
     baselines:(string, string) Hashtbl.t ->
     Engine.Unit_cache.t
-  (** [unit_cache t ~interfaces ~compile_dir ~build_current ~snapshots
-      ~baselines] is the engine adapter for one pass over a roster compiled in
-      [compile_dir]; [interfaces] is the pass's interface store, through which
-      stored rows' reads are re-checked. On a hit the driver's [load] never
-      runs, so the adapter fills the driver's per-unit tables itself from the
-      bytes it read to derive the key: the render/revalidation snapshot and the
-      fix-baseline digest (BLAKE128, the loader's). Key derivation is memoized per pass, so [store] never
-      re-digests what [load] digested.
-      Stored bytes that do not decode, or whose recorded interface reads no
-      longer hold, count as a miss, never a hit — they cannot replay, and the
-      recompute re-stores the entry. *)
+  (** [unit_cache t ~interfaces ~compile_dir ~vouched ~snapshots ~baselines] is
+      the engine adapter for one pass over a roster compiled in [compile_dir];
+      [interfaces] is the pass's interface store, through which stored rows'
+      reads are re-checked. On a hit the driver's [load] never runs, so the
+      adapter fills the driver's per-unit tables itself from the bytes it read
+      to derive the key: the render/revalidation snapshot and the fix-baseline
+      digest (BLAKE128, the loader's). Key
+      derivation is memoized per pass, so [store] never re-digests what [load]
+      digested. Stored bytes that do not decode, or whose recorded interface
+      reads no longer hold, count as a miss, never a hit — they cannot replay,
+      and the recompute re-stores the entry. *)
 
   val absorb_counts :
     t -> hits:int -> misses:int -> stores:int -> Cache.Key.t list -> unit
@@ -179,8 +180,8 @@ end
     the same code path, as the cache's warm-vs-cold identity.
 
     A crashed or garbled child loses exactly its shard: the parent reports it on
-    standard error, its entries become skips the page names as not judged,
-    every other shard's results land, and the exit law is the report's own. *)
+    standard error, its entries become skips the page names as not judged, every
+    other shard's results land, and the exit law is the report's own. *)
 module Parallel : sig
   val default_jobs : unit -> int
   (** [default_jobs ()] is the default worker count:
@@ -195,18 +196,16 @@ module Parallel : sig
     catalog:Rule.t list ->
     keep:(path:string -> rule:string -> bool) option ->
     roster:Roster.t ->
-    build_current:bool ->
     (Engine.Report.t * (string, Source.t) Hashtbl.t) option
-  (** [check ~progress ~jobs ~cache ~rules ~catalog ~keep ~roster
-       ~build_current] runs the sharded lane and is the report plus the
-      path→source snapshot table (render excerpts and end-of-run revalidation),
-      or [None] when the lane does not apply ([jobs < 2] after clamping to the
-      entry count) — the caller then runs the serial lane. Children load and
-      store through [cache] exactly as a serial run would; their counters and
-      hit keys are folded back into [cache] for the parent's sweep and stats.
-      Each child reports its finished units to [progress] over one shared
-      non-blocking pipe, which the parent drains while it waits on each shard's
-      result. *)
+  (** [check ~progress ~jobs ~cache ~rules ~catalog ~keep ~roster] runs the
+      sharded lane and is the report plus the path→source snapshot table (render
+      excerpts and end-of-run revalidation), or [None] when the lane does not
+      apply ([jobs < 2] after clamping to the entry count) — the caller then
+      runs the serial lane. Children load and store through [cache] exactly as a
+      serial run would; their counters and hit keys are folded back into [cache]
+      for the parent's sweep and stats. Each child reports its finished units to
+      [progress] over one shared non-blocking pipe, which the parent drains
+      while it waits on each shard's result. *)
 end
 
 (** {1:run The run} *)
@@ -224,20 +223,18 @@ val findings_fingerprint : (string * Finding.t) list -> string
 
 val listing :
   Roster.t ->
-  build_current:bool ->
   build_failed:bool ->
   rules:Rule.t list ->
   keep:(path:string -> rule:string -> bool) option ->
   int
-(** [listing roster ~build_current ~build_failed ~rules ~keep] is the
-    [--list-units] surface and its exit code: load every entry, print units and
-    skips in (source, artifact) order, then the counted summary and the
-    roster's line. The roster line reads [complete] only when the roster is
-    project-capable and no entry was skipped; a project-capable roster with
-    skips reads [incomplete], naming the count. The code is
-    {!exit_unclean} when the build failed or an entry the run would be asked
-    about ({!Engine.asked} over [rules] and [keep]) was skipped — the run would
-    not judge it — and {!exit_ok} otherwise. *)
+(** [listing roster ~build_failed ~rules ~keep] is the [--list-units] surface
+    and its exit code: load every entry, print units and skips in (source,
+    artifact) order, then the counted summary and the roster's line. The roster
+    line reads [complete] only when the roster is project-capable and no entry
+    was skipped; a project-capable roster with skips reads [incomplete], naming
+    the count. The code is {!exit_unclean} when the build failed or an entry the
+    run would be asked about ({!Engine.asked} over [rules] and [keep]) was
+    skipped — the run would not judge it — and {!exit_ok} otherwise. *)
 
 (** The report formats. [Text] is the report page on stdout — the page humans
     read and the page dune's diagnostic parser accepts from a failing action
@@ -278,13 +275,12 @@ type fix = { unsafe : bool; corrections : string option }
 
 val run_check :
   progress:Progress.t ->
-  rebuild:(unit -> (Roster.t * Adapter.Dune.build, Adapter.Dune.error) result)
-  option ->
+  rebuild:
+    (unit -> (Roster.t * Adapter.Dune.build, Adapter.Dune.error) result) option ->
   format:format ->
   jobs:int option ->
   cache:Result_cache.t option ->
   Roster.t ->
-  build_current:bool ->
   build_failed:bool ->
   rules:Rule.t list ->
   catalog:Rule.t list ->
@@ -292,17 +288,17 @@ val run_check :
   fix:fix option ->
   explain_withheld:bool ->
   int
-(** [run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_current
-     ~build_failed ~rules ~catalog ~keep ~fix ~explain_withheld] is the run,
-    and its exit code under {!exit_of}. The run-spanning invariant: each pass
-    is a complete run over a current roster, and a re-run continues
-    converging — nothing carries between invocations but the tree itself.
+(** [run_check ~progress ~rebuild ~format ~jobs ~cache roster ~build_failed
+     ~rules ~catalog ~keep ~fix ~explain_withheld] is the run, and its exit code
+    under {!exit_of}. The run-spanning invariant: each pass is a complete run
+    over a current roster, and a re-run continues converging — nothing carries
+    between invocations but the tree itself.
 
     [build_failed] says the build that produced [roster] failed
     ({!Adapter.Dune.Failed}): the run judges every unit that passes admission,
     marks its report ({!Engine.Report.with_build_failure}) so the page says the
-    build failed and the exit is {!exit_unclean} at best, and does not rebuild
-    — a [--fix] run then applies one pass, like a lane without a build.
+    build failed and the exit is {!exit_unclean} at best, and does not rebuild —
+    a [--fix] run then applies one pass, like a lane without a build.
 
     [progress] is the run's meter ({!Litany.Progress}): the driver counts each
     pass over the roster into it — a [--fix] pass is labelled by its number, a
@@ -318,24 +314,24 @@ val run_check :
 
     [rebuild] is the build capability: how litany re-runs this roster's build,
     when it can (the shell dune adapter lane). A lane converges iff it knows its
-    build — [None] (the walk, unit-file, no-build, and in-action lanes) runs
-    exactly one pass and says so; the illegal converge-without-build combination
-    is unrepresentable.
+    build — [None] (the unit-file, [--built], and in-action lanes) runs exactly
+    one pass and says so; the illegal converge-without-build combination is
+    unrepresentable.
 
     Without [fix]: one engine pass (sharded when the worker count exceeds 1),
     end-of-run revalidation (each admitted source re-read at render; a unit
-    whose bytes changed since analysis is demoted to a modified-during-run
-    skip, not judged), then the report page in [format] — plus the withheld
+    whose bytes changed since analysis is demoted to a modified-during-run skip,
+    not judged), then the report page in [format] — plus the withheld
     explanation when [explain_withheld]. With [fix]: apply the findings' fixes
-    after each pass; with [rebuild] convergence spans builds — rebuild,
-    re-join, re-lint, deferred conflict losers picked up on later passes,
-    capped at 3 passes. Convergence must observe progress: a pass whose
-    finding multiset reproduces an earlier pass's ({!findings_fingerprint})
-    stops the loop with the repeat named — no-progress or oscillating fixes —
-    and never advises a re-run that cannot converge. A post-fix build that
-    fails stops applying fixes: the applied-fix list and the exact stderr line
-    scripts grep for ([files were modified; git diff shows the applied fixes])
-    print, then one last pass judges the roster the failed build left, without
-    fixing, and its page and exit stand. A roster of which nothing was judged
-    is not clean like any other: the page names every cause. An empty roster
-    is the honest empty report, exit 0 unless its build failed. *)
+    after each pass; with [rebuild] convergence spans builds — rebuild, re-join,
+    re-lint, deferred conflict losers picked up on later passes, capped at 3
+    passes. Convergence must observe progress: a pass whose finding multiset
+    reproduces an earlier pass's ({!findings_fingerprint}) stops the loop with
+    the repeat named — no-progress or oscillating fixes — and never advises a
+    re-run that cannot converge. A post-fix build that fails stops applying
+    fixes: the applied-fix list and the exact stderr line scripts grep for
+    ([files were modified; git diff shows the applied fixes]) print, then one
+    last pass judges the roster the failed build left, without fixing, and its
+    page and exit stand. A roster of which nothing was judged is not clean like
+    any other: the page names every cause. An empty roster is the honest empty
+    report, exit 0 unless its build failed. *)

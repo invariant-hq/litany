@@ -23,15 +23,15 @@ val assert_all_resolve : Litany.Naming.Resolver.t -> unit
     arm no fixture exercises is a failing suite, not a silently dead arm. *)
 
 val outside_objs : string -> string
-(** [outside_objs cmt] is the path of a byte copy of [cmt] in a fresh
-    temporary directory outside any dune object directory: an entry naming it
-    carries no stanza kind, declared or derived ({!Litany.Roster.Entry.kind}).
-    The copy admits exactly as the original. *)
+(** [outside_objs cmt] is the path of a byte copy of [cmt] in a fresh temporary
+    directory outside any dune object directory: an entry naming it carries no
+    stanza kind, declared or derived ({!Litany.Roster.Entry.kind}). The copy
+    admits exactly as the original. *)
 
 val compile_dir : string -> string
 (** [compile_dir cmt] is the build context root [cmt] was compiled at
-    ({!Litany.Adapter.Dune.context_root}). Raises [Invalid_argument] when
-    [cmt] lies under no build context. *)
+    ({!Litany.Adapter.Dune.context_root}). Raises [Invalid_argument] when [cmt]
+    lies under no build context. *)
 
 val both_ways :
   (first_sets:bool -> Litany.Engine.Report.t) -> Litany.Engine.Report.t
@@ -52,16 +52,15 @@ val report :
   cmt:string ->
   Litany.Engine.Report.t
 (** [report r ~source ~cmt] runs the engine with [r] as the only selected rule
-    over the single-entry roster joining [source] with [cmt]. The unit loads
-    as dune compiled it: its recorded load path anchored at [cmt]'s build
-    context root ({!compile_dir}); a unit that fails the import filter fails
-    the test. [cmti] names the unit's
-    interface artifact for the suites whose rule reads [Litany.Unit.interface];
-    [kind] sets the roster entry's stanza kind and [visibility] the owning
-    library's visibility, for the suites whose rule gates on them; all default
-    to none. An entry without [kind] still has the kind its artifact's dune
-    object directory names; [kindless] (default [false]) names an
-    {!outside_objs} copy instead, for the unknown-kind run. The run is
+    over the single-entry roster joining [source] with [cmt]. The unit loads as
+    dune compiled it: its recorded load path anchored at [cmt]'s build context
+    root ({!compile_dir}); a unit that fails the import filter fails the test.
+    [cmti] names the unit's interface artifact for the suites whose rule reads
+    [Litany.Unit.interface]; [kind] sets the roster entry's stanza kind and
+    [visibility] the owning library's visibility, for the suites whose rule
+    gates on them; all default to none. An entry without [kind] still has the
+    kind its artifact's dune object directory names; [kindless] (default
+    [false]) names an {!outside_objs} copy instead, for the unknown-kind run. The run is
     checked {!both_ways}. *)
 
 val fire_lines : source:string -> int list
@@ -130,15 +129,15 @@ val project_unit :
     project-capable. *)
 
 val project_report :
-  ?complete:bool ->
+  ?vouched:bool ->
   Litany.Rule.t list ->
   project_unit list ->
   Litany.Engine.Report.t
 (** [project_report rules units] runs the engine with [rules] over the
-    multi-entry roster of [units] — [complete] (default [true]) asserted so the
-    roster is project-capable. The units load as dune compiled them: their
-    recorded load paths anchored at their build context root. A fixture unit
-    that fails admission fails the test. *)
+    multi-entry roster of [units] — [vouched] (default [true]) so the roster is
+    project-capable. The units load as dune compiled them: their recorded load
+    paths anchored at their build context root. A fixture unit that fails
+    admission fails the test. *)
 
 val check_project_marshal : Litany.Rule.t -> project_unit list -> unit
 (** [check_project_marshal r units] loads each unit and runs [r]'s [collect] —

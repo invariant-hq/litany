@@ -3,17 +3,18 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-(* Engine overhead at corpus scale: walk a corpus directory (bench/decode's
-   lane), load every entry, and run the launch catalog over each admitted
+(* Engine overhead at corpus scale: read a built dune workspace's build tree
+   (bench/decode's lane), load every entry, and run the launch catalog over each admitted
    unit — reporting per-unit analyze time and the ratio the plan budgets
    (rule 7: engine overhead, everything but cmt decode, < 30% of runtime).
 
    Plain executable like bench/decode: the corpus is machine-local, so the
    numbers land in doc/m3-notes.md, not a committed baseline. Run:
 
-     dune exec bench/traversal/bench_corpus.exe -- _build/_private/default/.pkg
+     dune exec bench/traversal/bench_corpus.exe -- WORKSPACE
 
-   Optional: [--source-root DIR] (defaults to the corpus dir), [--reps N]
+   WORKSPACE is a dune workspace root built in place; nothing is built.
+   Optional: [--reps N]
    (defaults to 3), [--rules a,b,c] (filter the catalog by rule name — the
    per-substrate cost breakdown). *)
 
@@ -34,12 +35,12 @@ type rep = {
   analyze_ms : float array;  (** sorted, admitted units only *)
 }
 
-let measure ~cmt_root ~source_root ~rules () =
+let measure ~rules () =
   let roster =
-    match Litany.Adapter.Walk.roster ~cmt_root ~source_root with
+    match Litany.Adapter.Dune.read ~root:"." ~context:"_build/default" with
     | Ok r -> r
     | Error e ->
-        Format.eprintf "bench: %a@." Litany.Adapter.Walk.pp_error e;
+        Format.eprintf "bench: %a@." Litany.Adapter.Dune.pp_error e;
         exit 2
   in
   let interfaces = Litany.Naming.Interfaces.v () in
@@ -51,9 +52,7 @@ let measure ~cmt_root ~source_root ~rules () =
   List.iter
     (fun entry ->
       let t0 = Unix.gettimeofday () in
-      match
-        Litany.Unit.load ~interfaces ~compile_dir ~build_current:false entry
-      with
+      match Litany.Unit.load ~interfaces ~compile_dir ~vouched:true entry with
       | Error _ -> load_s := !load_s +. (Unix.gettimeofday () -. t0)
       | Ok u ->
           load_s := !load_s +. (Unix.gettimeofday () -. t0);
@@ -61,7 +60,7 @@ let measure ~cmt_root ~source_root ~rules () =
           let t1 = Unix.gettimeofday () in
           let rep =
             Litany.Engine.run ~rules ~catalog:rules
-              ~roster:(Litany.Roster.v ~compile_dir [ entry ])
+              ~roster:(Litany.Roster.v ~vouched:true ~compile_dir [ entry ])
               ~load:(fun _ -> Ok u)
               ()
           in
@@ -101,13 +100,10 @@ let report i r =
     (percentile 99. r.analyze_ms)
 
 let () =
-  let corpus = ref None and source_root = ref None and reps = ref 3 in
+  let corpus = ref None and reps = ref 3 in
   let selected = ref None in
   let rec parse = function
     | [] -> ()
-    | "--source-root" :: dir :: rest ->
-        source_root := Some dir;
-        parse rest
     | "--reps" :: n :: rest ->
         reps := int_of_string n;
         parse rest
@@ -124,12 +120,10 @@ let () =
   parse (List.tl (Array.to_list Sys.argv));
   match !corpus with
   | None ->
-      prerr_endline
-        "usage: bench_corpus CORPUS_DIR [--source-root DIR] [--reps N] \
-         [--rules a,b,c]";
+      prerr_endline "usage: bench_corpus WORKSPACE [--reps N] [--rules a,b,c]";
       exit 2
-  | Some cmt_root ->
-      let source_root = Option.value !source_root ~default:cmt_root in
+  | Some ws ->
+      Sys.chdir ws;
       let rules =
         match !selected with
         | None -> Litany_rules.all
@@ -138,10 +132,9 @@ let () =
               (fun r -> List.mem (Litany.Rule.name r) names)
               Litany_rules.all
       in
-      Printf.printf "corpus: %s (source root %s, %d rules)\n%!" cmt_root
-        source_root (List.length rules);
+      Printf.printf "corpus: %s (%d rules)\n%!" ws (List.length rules);
       for i = 1 to !reps do
-        report i (measure ~cmt_root ~source_root ~rules ());
+        report i (measure ~rules ());
         flush stdout
       done;
       Printf.printf "heap: top %d MB\n"

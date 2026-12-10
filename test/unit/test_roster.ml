@@ -83,9 +83,10 @@ let entries =
 let rosters =
   group "roster"
     [
-      test "defaults: incomplete" (fun () ->
+      test "defaults: not vouched; the lane vouches" (fun () ->
           let r = Roster.v ~compile_dir:"." [ full "a.ml" ] in
-          is_false (Roster.complete r));
+          is_false (Roster.vouched r);
+          is_true (Roster.vouched (Roster.with_vouched true r)));
       test "entries keep the adapter's order" (fun () ->
           let e1 = full "a.ml" and e2 = full "b.ml" and e3 = full "c.ml" in
           equal (list entry) [ e1; e2; e3 ]
@@ -98,31 +99,34 @@ let rosters =
 let capability =
   group "project_capable"
     [
-      test "complete with full metadata is capable" (fun () ->
+      test "vouched with full metadata is capable" (fun () ->
           is_true
             (Roster.project_capable
-               (Roster.v ~complete:true ~compile_dir:"."
+               (Roster.v ~vouched:true ~compile_dir:"."
                   [ full "a.ml"; full "b.ml" ])));
-      test "an incomplete roster is never capable" (fun () ->
+      test "a roster nothing vouches for is never capable" (fun () ->
           is_false
             (Roster.project_capable
-               (Roster.v ~complete:false ~compile_dir:"." [ full "a.ml" ])));
+               (Roster.v ~vouched:false ~compile_dir:"." [ full "a.ml" ])));
+      test "a subtree's roster is never capable" (fun () ->
+          is_false
+            (Roster.project_capable
+               (Roster.v ~vouched:true ~scope:"lib" ~compile_dir:"."
+                  [ full "a.ml" ])));
       test "one entry without a library breaks capability" (fun () ->
           let bare =
             Roster.Entry.v ~source:"b.ml" ~cmt:"b.cmt" ~kind:Roster.Test ()
           in
           is_false
             (Roster.project_capable
-               (Roster.v ~complete:true ~compile_dir:"."
-                  [ full "a.ml"; bare ])));
+               (Roster.v ~vouched:true ~compile_dir:"." [ full "a.ml"; bare ])));
       test "one entry without a kind breaks capability" (fun () ->
           let bare =
             Roster.Entry.v ~source:"b.ml" ~cmt:"b.cmt" ~library:"lib" ()
           in
           is_false
             (Roster.project_capable
-               (Roster.v ~complete:true ~compile_dir:"."
-                  [ full "a.ml"; bare ])));
+               (Roster.v ~vouched:true ~compile_dir:"." [ full "a.ml"; bare ])));
       test "Unknown visibility never gates capability" (fun () ->
           (* Unknown resolves to Public under root policy; capability only
              needs library and kind. *)
@@ -132,7 +136,7 @@ let capability =
           in
           is_true
             (Roster.project_capable
-               (Roster.v ~complete:true ~compile_dir:"." [ e ])));
+               (Roster.v ~vouched:true ~compile_dir:"." [ e ])));
     ]
 
 let () = run "litany_roster" [ entries; rosters; capability ] |> exit

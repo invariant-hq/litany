@@ -5,8 +5,8 @@
 
 open Cmdliner
 
-(* The stable exit contract: 0 clean, 1 not clean (an open finding or
-   something not judged), 2 could not run — one table, declared on every
+(* The stable exit contract: 0 clean, 1 not clean (an open finding,
+   something not judged, or a run nothing vouches for), 2 could not run — one table, declared on every
    command. The codes themselves live with the driver ([Litany.Driver] —
    its results are these codes); this module re-exports them beside the
    cmdliner-facing mapping below. *)
@@ -18,14 +18,15 @@ let exits =
   [
     Cmd.Exit.info exit_ok
       ~doc:
-        "every selected rule judged every unit the run was asked about, and no \
-         finding is open.";
+        "the run is vouched, every selected rule judged every unit the run was \
+         asked about, and no finding is open.";
     Cmd.Exit.info exit_unclean
       ~doc:
-        "not clean: at least one open finding, or something was not judged (a \
+        "not clean: at least one open finding, something was not judged (a \
          skipped unit, a withheld rule, a rule that raised on a unit, a failed \
-         build). A $(b,--fix) run inside dune that wrote corrections exits 0: \
-         dune processes corrections only from actions that exit 0.";
+         build), or nothing vouches for the build. A $(b,--fix) run inside \
+         dune that wrote corrections exits 0: dune processes corrections only \
+         from actions that exit 0.";
     Cmd.Exit.info exit_refusal
       ~doc:
         "litany could not run: bad arguments, a configuration that does not \
@@ -37,7 +38,6 @@ let exits =
    that escapes to cmdliner is an internal error outside any rule. The
    mapping lives here so the contract has one home. *)
 let code_of_eval = function 124 | 125 -> exit_refusal | code -> code
-
 let refuse = Litany.Driver.refuse
 
 let root =

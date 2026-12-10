@@ -16,12 +16,11 @@
     {b The cache is advisory.} Every semantic input is part of the key — the
     interfaces a unit read are re-checked by the driver before a hit replays
     ({!Key}) — so a stale hit is structurally impossible and a miss only costs
-    recomputation.
-    Accordingly, no function here raises: an IO failure degrades to a miss
-    ({!load}), a dropped write ({!store}), or a partial sweep ({!sweep}) — a
-    broken cache must never break a lint run. A successful {!load} returns
-    exactly the bytes {!store} was given, so a warm result is byte-identical to
-    a cold one by construction.
+    recomputation. Accordingly, no function here raises: an IO failure degrades
+    to a miss ({!load}), a dropped write ({!store}), or a partial sweep
+    ({!sweep}) — a broken cache must never break a lint run. A successful
+    {!load} returns exactly the bytes {!store} was given, so a warm result is
+    byte-identical to a cold one by construction.
 
     {b No mtimes anywhere.} Entry age is tracked by explicit last-read stamps
     stored as file contents; the current time is always an argument. This makes
@@ -50,10 +49,10 @@
 
     A key names one unit's result under one exact configuration of every
     semantic input it can know before the unit is loaded. The components —
-    {!v}'s labeled arguments, and nothing else — determine it; the argument
-    list {e is} the inventory of what the cache keys on. The interfaces a
-    unit read are the one input known only afterwards: the stored payload
-    records them and the driver re-checks them before a hit replays. *)
+    {!v}'s labeled arguments, and nothing else — determine it; the argument list
+    {e is} the inventory of what the cache keys on. The interfaces a unit read
+    are the one input known only afterwards: the stored payload records them and
+    the driver re-checks them before a hit replays. *)
 module Key : sig
   type t
   (** The type for cache keys — a BLAKE128 digest over {!v}'s components. *)
@@ -70,7 +69,7 @@ module Key : sig
     visibility:string ->
     kind:string option ->
     config_fingerprint:string ->
-    build_current:bool ->
+    vouched:bool ->
     selected_rules:string list ->
     binary_digest:string ->
     t
@@ -96,7 +95,7 @@ module Key : sig
       - [visibility] — the owning library's visibility, as the caller spells it;
       - [kind] — the owning stanza's kind, if known, as the caller spells it;
       - [config_fingerprint] — fingerprint of the resolved configuration;
-      - [build_current] — whether the run held a current-build guarantee;
+      - [vouched] — whether the run is vouched ([Roster.vouched]);
       - [selected_rules] — the names of the selected rules, as a {e set}: order
         and duplicates do not affect the key;
       - [binary_digest] — digest of the running Litany executable itself.

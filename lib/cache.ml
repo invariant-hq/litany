@@ -25,9 +25,9 @@ module Key = struct
      own right, framed here rather than at the call site. v3: the compile
      directory (a unit's load path is anchored there) and the compiler's
      input when it is not the source (a preprocessed unit's [.pp.ml]). *)
-  let encode ~cmt_digest ~cmti_digest ~source_path ~source_digest
-      ~input_digest ~compile_dir ~interface_source ~library ~visibility ~kind
-      ~config_fingerprint ~build_current ~selected_rules ~binary_digest =
+  let encode ~cmt_digest ~cmti_digest ~source_path ~source_digest ~input_digest
+      ~compile_dir ~interface_source ~library ~visibility ~kind
+      ~config_fingerprint ~vouched ~selected_rules ~binary_digest =
     let b = Buffer.create 192 in
     let field s =
       Buffer.add_string b (string_of_int (String.length s));
@@ -58,7 +58,7 @@ module Key = struct
     field visibility;
     opt_field kind;
     field config_fingerprint;
-    field (if build_current then "build-current" else "no-build");
+    field (if vouched then "build-current" else "no-build");
     let rules = List.sort_uniq String.compare selected_rules in
     Buffer.add_string b (string_of_int (List.length rules));
     Buffer.add_char b '\n';
@@ -68,12 +68,11 @@ module Key = struct
 
   let v ~cmt_digest ~cmti_digest ~source_path ~source_digest ~input_digest
       ~compile_dir ~interface_source ~library ~visibility ~kind
-      ~config_fingerprint ~build_current ~selected_rules ~binary_digest =
+      ~config_fingerprint ~vouched ~selected_rules ~binary_digest =
     Digest.BLAKE128.string
-      (encode ~cmt_digest ~cmti_digest ~source_path ~source_digest
-         ~input_digest ~compile_dir ~interface_source ~library ~visibility
-         ~kind ~config_fingerprint ~build_current ~selected_rules
-         ~binary_digest)
+      (encode ~cmt_digest ~cmti_digest ~source_path ~source_digest ~input_digest
+         ~compile_dir ~interface_source ~library ~visibility ~kind
+         ~config_fingerprint ~vouched ~selected_rules ~binary_digest)
 
   let to_hex = Digest.BLAKE128.to_hex
   let equal = String.equal

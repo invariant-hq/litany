@@ -74,8 +74,8 @@ let skip_remedy = function
   | Unit.Skip.Missing_source -> "restore the missing sources"
   | Unit.Skip.Missing_artifact -> "build the project, then check again"
   | Unit.Skip.Unreadable _ -> "rebuild to regenerate the artifacts"
-  | Unit.Skip.Derived_needs_build ->
-      "check with the build step so derived sources carry its evidence"
+  | Unit.Skip.Unvouched ->
+      "let litany check build, or pass --built after a build that succeeded"
   | Unit.Skip.Partial_or_packed ->
       "make the unit compile, or point litany at the unpacked units"
 
@@ -278,7 +278,8 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
               Hashtbl.replace groups key (first, path :: paths)
           | None -> Hashtbl.add groups key (sk, [ path ]))
         not_judged;
-      Hashtbl.fold (fun key (sk, paths) acc -> (key, sk, List.rev paths) :: acc)
+      Hashtbl.fold
+        (fun key (sk, paths) acc -> (key, sk, List.rev paths) :: acc)
         groups []
       |> List.sort (fun (k, _, _) (k', _, _) -> compare k k')
       |> List.map (fun ((_, slug, _), sk, paths) ->
@@ -297,10 +298,25 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
       if Engine.Report.build_failed rep then
         [
           ( None,
-            "the build failed — its output is on standard error; units it \
-             did not compile are not judged and project rules did not run \
+            "the build failed — its output is on standard error; units it did \
+             not compile are not judged and project rules did not run \
              [build-failed]",
             [ "Hint: fix the build, then check again" ] );
+        ]
+      else if not (Engine.Report.vouched rep) then
+        (* The run's own cause, with no unit: nothing vouches for the build
+           that made these artifacts, so the run cannot be clean. Unlocated,
+           like the failed build it stands beside: the summary says it too,
+           for a page with nothing else on it. *)
+        [
+          ( None,
+            "nothing vouches for the build that made these artifacts — \
+             preprocessed units and project rules need it, and the run cannot \
+             be clean without it [unvouched]",
+            [
+              "Hint: let litany check build, or pass --built after a build \
+               that succeeded";
+            ] );
         ]
       else []
     in
@@ -370,13 +386,15 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
           (String.concat ", "
              (List.map (fun (slug, n) -> Printf.sprintf "%s %d" slug n) counts))
   in
-  let build = if s.build_failed then " · build failed" else "" in
+  let build =
+    if s.build_failed then " · build failed"
+    else if not s.vouched then " · not vouched"
+    else ""
+  in
   let withheld =
     count s.rules_withheld (word s.rules_withheld "rule" ^ " withheld")
   in
-  let failures =
-    count s.rule_failures (word s.rule_failures "rule failure")
-  in
+  let failures = count s.rule_failures (word s.rule_failures "rule failure") in
   let ignored = count s.ignored "skipped in ignored paths" in
   let facts_only = count s.facts_only "facts-only" in
   let dropped = count s.dropped "dropped" in
@@ -411,8 +429,16 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
        (Engine.Report.project_rules rep)
    with
   | [] -> ()
-  | (_, Engine.Report.Not_capable) :: _ ->
-      add "roster: none (project rules unavailable)"
+  | (_, Engine.Report.Not_capable) :: _ -> (
+      match Engine.Report.scope rep with
+      | _ when not (Engine.Report.vouched rep) ->
+          add "roster: not vouched (project rules unavailable)"
+      | Some dir ->
+          add
+            "roster: project rules withheld (the roster is %s/, not the whole \
+             workspace)"
+            dir
+      | None -> add "roster: none (project rules unavailable)")
   | (_, Engine.Report.Incomplete blocking) :: _ ->
       add "roster: project rules withheld (%s)"
         (String.concat "; "
@@ -624,9 +650,10 @@ let json ppf rep =
      included. *)
   let s = Engine.Summary.of_report rep in
   raw
-    "{\"summary\":{\"schema\":1,\"rules_selected\":%d,\"findings\":%d,\"fixable\":%d,\"units\":%d,\"linted\":%d,\"facts_only\":%d,\"suppressed\":%d,\"not_judged\":%d,\"ignored\":%d,\"rules_withheld\":%d,\"build_failed\":%b,\"skipped\":["
+    "{\"summary\":{\"schema\":1,\"rules_selected\":%d,\"findings\":%d,\"fixable\":%d,\"units\":%d,\"linted\":%d,\"facts_only\":%d,\"suppressed\":%d,\"not_judged\":%d,\"ignored\":%d,\"rules_withheld\":%d,\"build_failed\":%b,\"vouched\":%b,\"skipped\":["
     s.rules_selected s.findings s.fixable s.units s.linted s.facts_only
-    s.suppressed s.not_judged s.ignored s.rules_withheld s.build_failed;
+    s.suppressed s.not_judged s.ignored s.rules_withheld s.build_failed
+    s.vouched;
   (* Every skipped unit with its reason; [ignored] marks the ones under a
      path the configuration ignores — skipped, but never asked about. *)
   List.iteri

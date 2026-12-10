@@ -162,10 +162,8 @@ let honesty =
           equal ~msg:"no project findings when withheld"
             (list (quad string string int string))
             [] (view rep));
-      test "an incomplete roster is unavailable" (fun () ->
-          let rep =
-            Support.project_report ~complete:false [ rule ] (units ())
-          in
+      test "a roster nothing vouches for is unavailable" (fun () ->
+          let rep = Support.project_report ~vouched:false [ rule ] (units ()) in
           no_failures rep;
           equal ~msg:"status" string "unavailable" (status rep);
           equal ~msg:"no findings"

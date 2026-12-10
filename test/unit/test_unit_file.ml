@@ -38,7 +38,7 @@ let entry_repr e =
     Entry.kind e )
 
 let roster_repr r =
-  ( Roster.complete r,
+  ( Roster.vouched r,
     Roster.compile_dir r,
     List.map entry_repr (Roster.entries r) )
 
@@ -50,14 +50,14 @@ let equal_roster ?msg a b = is_true ?msg (roster_repr a = roster_repr b)
    golden tests. *)
 
 let minimal_roster =
-  Roster.v ~complete:true ~compile_dir:"."
+  Roster.v ~compile_dir:"."
     [
       Entry.v ~source:"lib/foo.ml"
         ~cmt:"_build/default/lib/.foo.objs/byte/foo.cmt" ();
     ]
 
 let full_roster =
-  Roster.v ~complete:true ~compile_dir:"_build/default"
+  Roster.v ~compile_dir:"_build/default"
     [
       Entry.v ~source:"lib/a.ml" ~cmt:"_build/default/lib/.a.objs/byte/a.cmt"
         ~cmti:"_build/default/lib/.a.objs/byte/a.cmti"
@@ -71,14 +71,14 @@ let full_roster =
     ]
 
 let partial_roster =
-  Roster.v ~complete:false ~compile_dir:"."
+  Roster.v ~compile_dir:"."
     [
       Entry.v ~source:"lib/iface.mli"
         ~cmti:"_build/default/lib/.i.objs/byte/iface.cmti" ();
     ]
 
 let bytes_roster =
-  Roster.v ~complete:true ~compile_dir:"dirs/\xff\xfe"
+  Roster.v ~compile_dir:"dirs/\xff\xfe"
     [
       Entry.v ~source:"lib/caf\xe9.ml" ~cmt:"lib/caf\xe9.cmt" ();
       Entry.v ~source:"we(ird\n5:).ml" ~cmt:"w.cmt" ();
@@ -95,9 +95,9 @@ let goldens =
 let decode_golden_tests =
   group "decode golden"
     [
-      test "minimal: source and cmt only, complete by default" (fun () ->
+      test "minimal: source and cmt only, never vouched" (fun () ->
           let r = decode_ok (read "golden_minimal.units") in
-          is_true ~msg:"complete" (Roster.complete r);
+          is_false ~msg:"vouched" (Roster.vouched r);
           equal ~msg:"compile dir defaults to ." string "."
             (Roster.compile_dir r);
           match Roster.entries r with
@@ -116,9 +116,10 @@ let decode_golden_tests =
           | es -> failf "expected one entry, got %d" (List.length es));
       test "full: compile-dir and every unit field" (fun () ->
           let r = decode_ok (read "golden_full.units") in
-          is_true ~msg:"complete" (Roster.complete r);
           equal string "_build/default" (Roster.compile_dir r);
-          is_true ~msg:"project capable" (Roster.project_capable r);
+          is_false ~msg:"no file vouches" (Roster.project_capable r);
+          is_true ~msg:"project capable once vouched"
+            (Roster.project_capable (Roster.with_vouched true r));
           match Roster.entries r with
           | [ a; m; t ] ->
               equal string "lib/a.ml" (Entry.source a);
@@ -136,9 +137,8 @@ let decode_golden_tests =
               is_true ~msg:"t unknown" (Entry.visibility t = Roster.Unknown);
               is_true ~msg:"t kind" (Entry.kind t = Some Roster.Test)
           | es -> failf "expected three entries, got %d" (List.length es));
-      test "partial: (complete false) and a cmti-only unit" (fun () ->
+      test "partial: a cmti-only unit" (fun () ->
           let r = decode_ok (read "golden_partial.units") in
-          is_false ~msg:"complete" (Roster.complete r);
           match Roster.entries r with
           | [ e ] ->
               equal string "lib/iface.mli" (Entry.source e);
@@ -153,14 +153,10 @@ let decode_golden_tests =
           equal (list string)
             [ "lib/caf\xe9.ml"; "we(ird\n5:).ml" ]
             (List.map Entry.source (Roster.entries r)));
-      test "a header alone is an empty complete roster" (fun () ->
+      test "a header alone is an empty roster" (fun () ->
           let r = decode_ok header in
-          is_true (Roster.complete r);
           equal string "." (Roster.compile_dir r);
           equal int 0 (List.length (Roster.entries r)));
-      test "(complete true) states the default explicitly" (fun () ->
-          let r = decode_ok (header ^ "(8:complete4:true)\n") in
-          is_true (Roster.complete r));
       test "whitespace between top-level forms is tolerated" (fun () ->
           let r =
             decode_ok
@@ -257,8 +253,7 @@ let error_tests =
       test "unknown form" (fun () ->
           check_err (header ^ "(5:bogus)") ~offset:(String.length header)
             ~reason:
-              "unknown form \"bogus\": expected (unit ...), (complete ...), or \
-               (compile-dir ...)");
+              "unknown form \"bogus\": expected (unit ...) or (compile-dir ...)");
       test "unknown field" (fun () ->
           let prefix = "(4:unit(6:source4:a.ml)(3:cmt5:a.cmt)" in
           check_err
@@ -303,29 +298,27 @@ let error_tests =
             (header ^ "(4:unit(6:source))")
             ~offset:(String.length header + 7)
             ~reason:"expected a two-atom (field value) pair in unit form");
-      test "complete after a unit form" (fun () ->
-          check_err
-            (header ^ unit_a ^ "\n(8:complete5:false)")
-            ~offset:(String.length header + String.length unit_a + 1)
-            ~reason:"(complete ...) must precede unit forms");
       test "compile-dir after a unit form" (fun () ->
           check_err
             (header ^ unit_a ^ "\n(11:compile-dir3:dir)")
             ~offset:(String.length header + String.length unit_a + 1)
             ~reason:"(compile-dir ...) must precede unit forms");
-      test "duplicate complete form" (fun () ->
-          check_err
-            (header ^ "(8:complete5:false)\n(8:complete4:true)")
-            ~offset:(String.length header + 20)
-            ~reason:"duplicate (complete ...) form");
       test "duplicate compile-dir form" (fun () ->
           check_err
             (header ^ "(11:compile-dir1:.)\n(11:compile-dir1:.)")
             ~offset:(String.length header + 20)
             ~reason:"duplicate (compile-dir ...) form");
-      test "malformed complete payload" (fun () ->
-          check_err (header ^ "(8:complete)") ~offset:(String.length header)
-            ~reason:"expected (complete true) or (complete false)");
+      test "the removed completeness form is an error naming it" (fun () ->
+          let removed =
+            "the (complete ...) form was removed: a unit file names artifacts, \
+             and whether the run may rely on the build is litany check --built"
+          in
+          check_err
+            (header ^ "(8:complete5:false)")
+            ~offset:(String.length header) ~reason:removed;
+          check_err
+            (header ^ "(8:complete4:true)")
+            ~offset:(String.length header) ~reason:removed);
       test "compile-dir names exactly one directory" (fun () ->
           check_err
             (header ^ "(11:compile-dir1:a1:b)")
@@ -383,15 +376,14 @@ let with_source source e =
    roster cannot carry them. *)
 let gen_roster =
   let open Gen in
-  let+ complete = bool
-  and+ compile_dir = gen_path
+  let+ compile_dir = gen_path
   and+ entries = list ~size:(int_range 0 6) gen_entry in
   let entries =
     List.mapi
       (fun i e -> with_source (string_of_int i ^ ":" ^ Entry.source e) e)
       entries
   in
-  Roster.v ~complete ~compile_dir entries
+  Roster.v ~compile_dir entries
 
 let property_tests =
   group "round trip"
@@ -406,7 +398,7 @@ let property_tests =
             (Unit_file.encode (decode_ok bytes)));
       test "non-UTF-8 path bytes round-trip losslessly" (fun () ->
           let r =
-            Roster.v ~complete:false ~compile_dir:"\xff\xfe\x00"
+            Roster.v ~compile_dir:"\xff\xfe\x00"
               [
                 Entry.v ~source:"a/\xc3\x28\xa0\xa1.ml" ~cmt:"\x80.cmt"
                   ~library:"caf\xe9" ();

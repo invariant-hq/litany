@@ -117,43 +117,32 @@ let vantage () =
               }
         | _ -> Exec)
 
-(* The roster, whether this run may trust the build system's editable→pp
-   tracking ([build_current] in [Litany.Unit.load]), and whether the build
-   that produced it failed (the dune lane only). A refusal is printed by
+(* The roster, its voucher ([Litany.Roster.vouched]: the build that made
+   the artifacts is known to have succeeded), and whether the build that
+   produced it failed (the dune lane only). A refusal is printed by
    [Cli_common.refuse] and carried out as its exit code. [in_action_ctx] is
    the in-action lane's triple — the real context directory
    (root-relative), the stanza subdir, and, at the sandboxed vantage, the
    corrections mirror (the driver's fix sink; the roster never needs it) —
-   [None] at every other vantage or when an explicit lane flag chose the
-   roster source. *)
-let roster_of_flags ~progress ~in_action_ctx ~root ~cmt_root ~units ~build
-    ~trust_build =
-  match (cmt_root, units) with
-  | Some _, Some _ ->
-      Error
-        (Cli_common.refuse
-           "--cmt-root and --units both name a roster source; pass one")
-  | None, Some file -> (
+   [None] at every other vantage or when [--units] chose the roster
+   source. *)
+let roster_of_flags ~progress ~in_action_ctx ~root ~units ~built =
+  match units with
+  | Some file -> (
       (* The unit-file lane: any build system's roster, no dune spawned, no
          build run — legitimate beside a watch server (the lock arbitrates
-         dune-vs-dune, never litany's reads). [build_current] holds only
-         under --trust-build: without it litany has no evidence of the
-         producer's build, so Derived witnesses skip honestly. *)
+         dune-vs-dune, never litany's reads). Vouched only by the caller's
+         --built: the file says nothing of the build that made it. *)
       match In_channel.with_open_bin file In_channel.input_all with
       | exception Sys_error msg -> Error (Cli_common.refuse "%s" msg)
       | bytes -> (
           match Litany.Adapter.Unit_file.decode bytes with
-          | Ok roster -> Ok (roster, trust_build, false)
+          | Ok roster -> Ok (Litany.Roster.with_vouched built roster, false)
           | Error e ->
               Error
                 (Cli_common.refuse "%s: %a" file
                    Litany.Adapter.Unit_file.pp_error e)))
-  | Some cmt_root, None -> (
-      match Litany.Adapter.Walk.roster ~cmt_root ~source_root:root with
-      | Ok roster -> Ok (roster, trust_build, false)
-      | Error e -> Error (Cli_common.refuse "%a" Litany.Adapter.Walk.pp_error e)
-      )
-  | None, None -> (
+  | None -> (
       match in_action_ctx with
       | Some (context, subdir, _) -> (
           (* The in-action lane: litany check runs as the action of a
@@ -161,16 +150,15 @@ let roster_of_flags ~progress ~in_action_ctx ~root ~cmt_root ~units ~build
              built the artifacts — no dune subprocess ever (spawning dune
              inside dune deadlocks on the lock the parent holds). The
              caller rebased cwd onto the vantage's source root, so the
-             walk covers the enclosing context and findings anchor at
-             real source-tree paths. Build currency is dune's own
-             dependency edge, exactly the [litany unit] judgment: the
-             invoking rule's deps staged these artifacts.
+             build-tree read covers the enclosing context and findings
+             anchor at real source-tree paths. The run is vouched: dune
+             ran this action after its dependencies built.
 
              [context] is always the real build context — at the sandboxed
              vantage too (the 3.23 norm): the sandbox is not a read
              boundary, and its alias deps stage zero artifact files
-             (probed), so the sandbox mirror is never worth walking — the
-             walk reads the real artifacts the deps edge just built,
+             (probed), so the sandbox mirror is never worth reading — the
+             read takes the real artifacts the deps edge just built,
              against the real sources they mirror.
 
              An empty in-action roster is a refusal, never a silent green
@@ -186,11 +174,8 @@ let roster_of_flags ~progress ~in_action_ctx ~root ~cmt_root ~units ~build
                runs"
               context
           in
-          match
-            Litany.Adapter.Walk.roster ~cmt_root:context ~source_root:root
-          with
-          | Error (Litany.Adapter.Walk.Root_missing _) ->
-              Error (empty_context ())
+          match Litany.Adapter.Dune.read ~root ~context with
+          | Error _ -> Error (empty_context ())
           | Ok roster ->
               let roster =
                 if String.equal subdir "" then roster
@@ -200,63 +185,72 @@ let roster_of_flags ~progress ~in_action_ctx ~root ~cmt_root ~units ~build
                      [(alias_rec ...)], so the report covers exactly that
                      subtree — anything wider would depend on unrelated
                      build history (verified: a stale sibling directory
-                     otherwise reads green or bleeds findings). *)
-                  let prefix = subdir ^ "/" in
+                     otherwise reads green or bleeds findings). A stanza's
+                     object directory sits in its own directory, so the
+                     artifact path says which subtree owns the unit. *)
+                  let prefix = context ^ "/" ^ subdir ^ "/" in
+                  let under p =
+                    String.length p > String.length prefix
+                    && String.equal
+                         (String.sub p 0 (String.length prefix))
+                         prefix
+                  in
                   let entries =
                     List.filter
                       (fun e ->
-                        let src = Litany.Roster.Entry.source e in
-                        String.length src > String.length prefix
-                        && String.equal
-                             (String.sub src 0 (String.length prefix))
-                             prefix)
+                        match
+                          (Litany.Roster.Entry.cmt e, Litany.Roster.Entry.cmti e)
+                        with
+                        | Some p, _ | None, Some p -> under p
+                        | None, None -> false)
                       (Litany.Roster.entries roster)
                   in
-                  Litany.Roster.v
-                    ~complete:(Litany.Roster.complete roster)
+                  (* A whole-workspace rule needs the whole workspace: the
+                     scope keeps project rules from running over a
+                     subtree. *)
+                  Litany.Roster.v ~scope:subdir
                     ~compile_dir:(Litany.Roster.compile_dir roster)
                     entries
                 end
               in
               if Litany.Roster.entries roster = [] then Error (empty_context ())
-              else Ok (roster, true, false))
+              else Ok (Litany.Roster.with_vouched true roster, false))
       | None -> (
-          (* The dune-exec cell, decided, not accidental:
-             under INSIDE_DUNE at the shell vantage the dune lane still
-             works. The build step is skipped — driving a build from
-             inside dune is the actual hazard — and the roster read takes
-             no lock at all: it walks the build tree dune already
-             materialized, so it answers identically at [dune exec], beside
-             a watch server, or standalone. [build_current] holds only
-             when this run executed the build, or under --trust-build —
-             otherwise there is no freshness evidence and Derived
-             witnesses skip honestly — a failed build is no evidence
-             either. [--fix] never reaches here (refused up front at the
-             exec vantage). *)
+          (* The dune-exec cell, decided, not accidental: under INSIDE_DUNE
+             at the shell vantage the dune lane still works. The build step
+             is skipped — driving a build from inside dune is the actual
+             hazard — and the roster read takes no lock at all: it reads
+             the build tree dune already materialized, so it answers
+             identically at [dune exec], beside a watch server, or
+             standalone. The run is vouched when this run's build exited
+             0, or by the caller's --built — which also skips the build; a
+             failed build vouches for nothing. [--fix] never reaches here
+             inside dune (refused up front at the exec vantage). *)
           let inside = Cli_common.inside_dune () in
-          let build = build && not inside in
+          let build = (not built) && not inside in
           match Litany.Adapter.Dune.roster ~progress ~build ~root () with
           | Ok (roster, b) ->
-              let built = b = Litany.Adapter.Dune.Succeeded in
-              Ok (roster, built || trust_build, b = Litany.Adapter.Dune.Failed)
+              let roster =
+                if built then Litany.Roster.with_vouched true roster else roster
+              in
+              Ok (roster, b = Litany.Adapter.Dune.Failed)
           | Error e ->
               Error (Cli_common.refuse "%a" Litany.Adapter.Dune.pp_error e)))
 
-let check root cmt_root units no_build trust_build list_units select ignore fix
-    unsafe format_flag jobs_flag cache_dir no_cache cache_stats explain_withheld
-    no_progress =
+let check root units built list_units select ignore fix unsafe format_flag
+    jobs_flag cache_dir no_cache cache_stats explain_withheld no_progress =
   if match jobs_flag with Some n -> n < 1 | None -> false then
     Cli_common.refuse "--jobs must be at least 1"
   else
     let vantage = vantage () in
     match (fix, vantage) with
-    | true, Sandboxed _ when cmt_root <> None || units <> None ->
+    | true, Sandboxed _ when units <> None ->
         (* The sandboxed vantage's --fix is the corrections lane — no
            source is ever written; fixes become [.corrected] files dune
            diffs against the sources and applies on [dune promote]. That
            pairing works by the context mirror: corrected paths must be
            the auto roster's context-relative source paths. An explicit
-           roster (--cmt-root/--units) keeps its own cwd and its own
+           roster (--units) keeps its own cwd and its own
            paths precisely because they were authored against the
            action's directory, so litany cannot mirror its fixes into
            corrections — and a direct write would land in the staged copy
@@ -264,11 +258,10 @@ let check root cmt_root units no_build trust_build list_units select ignore fix
            here. *)
         Cli_common.refuse
           "refusing --fix: this action is sandboxed and the roster is explicit \
-           (--cmt-root/--units), so fixes cannot ride dune's corrections — \
-           litany mirrors only the context it walks itself; drop the roster \
-           flag (with (corrections produce) in the rule, dune shows fixes as \
-           diffs and dune promote applies), or run litany check --fix outside \
-           dune"
+           (--units), so fixes cannot ride dune's corrections — litany mirrors \
+           only the context it reads itself; drop the roster flag (with \
+           (corrections produce) in the rule, dune shows fixes as diffs and \
+           dune promote applies), or run litany check --fix outside dune"
     | true, Action _ ->
         (* Inside dune, litany never writes a source at any dune version
            (maintainer decision, 2026-08-21: the single-writer principle
@@ -303,8 +296,8 @@ let check root cmt_root units no_build trust_build list_units select ignore fix
        vantage ever writes a source: the sandboxed vantage's [--fix]
        proposes dune corrections in the sandbox mirror (carried as the
        triple's third component), and every other in-dune [--fix] refused
-       above. The rebase is the auto lane's alone: an explicit lane flag
-       ([--units]/[--cmt-root]) keeps its own roster AND its own cwd —
+       above. The rebase is the auto lane's alone: an explicit roster
+       ([--units]) keeps its own roster AND its own cwd —
        its relative arguments were authored against the invoking action's
        directory, and rebasing them out from under it would repoint the
        run at a different tree (litany's own cram sandboxes run exactly
@@ -332,16 +325,16 @@ let check root cmt_root units no_build trust_build list_units select ignore fix
         in
         match
           match vantage with
-          | Action { source_root; context; subdir }
-            when cmt_root = None && units = None ->
-              Result.map (fun ctx -> (root, ctx))
+          | Action { source_root; context; subdir } when units = None ->
+              Result.map
+                (fun ctx -> (root, ctx))
                 (rebase source_root (context, subdir, None))
           | Sandboxed { source_root; context; sandbox; subdir }
-            when cmt_root = None && units = None ->
-              Result.map (fun ctx -> (root, ctx))
+            when units = None ->
+              Result.map
+                (fun ctx -> (root, ctx))
                 (rebase source_root (context, subdir, Some sandbox))
-          | (Shell | Exec)
-            when cmt_root = None && units = None && root <> "." -> (
+          | (Shell | Exec) when units = None && root <> "." -> (
               match Sys.chdir root with
               | () -> Ok (".", None)
               | exception Sys_error msg ->
@@ -473,14 +466,13 @@ let check root cmt_root units no_build trust_build list_units select ignore fix
                             in
                             match
                               roster_of_flags ~progress ~in_action_ctx ~root
-                                ~cmt_root ~units ~build:(not no_build)
-                                ~trust_build
+                                ~units ~built
                             with
                             | Error code -> code
-                            | Ok (roster, build_current, build_failed) ->
+                            | Ok (roster, build_failed) ->
                                 if list_units then
-                                  Litany.Driver.listing roster ~build_current
-                                    ~build_failed ~rules ~keep
+                                  Litany.Driver.listing roster ~build_failed
+                                    ~rules ~keep
                                 else begin
                                   let cache =
                                     Litany.Driver.Result_cache.setup ~cache_dir
@@ -497,8 +489,7 @@ let check root cmt_root units no_build trust_build list_units select ignore fix
                              driver's too. *)
                                   let rebuild =
                                     if
-                                      cmt_root = None && units = None
-                                      && (not no_build)
+                                      units = None && (not built)
                                       && not (Cli_common.inside_dune ())
                                     then
                                       Some
@@ -510,8 +501,7 @@ let check root cmt_root units no_build trust_build list_units select ignore fix
                                   let code =
                                     Litany.Driver.run_check ~progress ~rebuild
                                       ~format ~jobs:jobs_flag ~cache roster
-                                      ~build_current ~build_failed ~rules
-                                      ~catalog ~keep
+                                      ~build_failed ~rules ~catalog ~keep
                                       ~fix:
                                         (if fix then
                                            Some
@@ -533,42 +523,29 @@ let check root cmt_root units no_build trust_build list_units select ignore fix
                                   code
                                 end))))))
 
-let cmt_root =
-  let doc =
-    "Walk $(docv) for .cmt artifacts instead of asking dune; sources are \
-     paired under the workspace root. The adapter of last resort: no ownership \
-     metadata, local rules only."
-  in
-  Arg.(value & opt (some string) None & info [ "cmt-root" ] ~docv:"DIR" ~doc)
-
 let units_arg =
   let doc =
     "Take the roster from unit file $(docv) — written by $(b,litany units \
      --save), or emitted by any build system (csexp; see the format's \
      documentation). No dune is spawned and no build runs, so the lane works \
      beside a running watch server; per-unit witnesses still gate every join, \
-     and stale entries are named as not judged. Under $(b,--fix) exactly one \
-     pass runs — rebuild and re-run to converge."
+     and stale entries are named as not judged. The file says nothing of the \
+     build that made its artifacts: add $(b,--built) to vouch for it. Under \
+     $(b,--fix) exactly one pass runs — rebuild and re-run to converge."
   in
   Arg.(value & opt (some string) None & info [ "units" ] ~docv:"FILE" ~doc)
 
-let no_build =
+let built_arg =
   let doc =
-    "Do not run $(b,dune build @check) first; units whose artifacts are stale \
-     or missing are named as not judged (exit 1)."
+    "Do not build: state that the build that made the artifacts succeeded. The \
+     run is then vouched, as after a $(b,dune build @check) litany ran itself: \
+     units compiled from a preprocessed input are judged, project rules may \
+     run, and the run may exit 0. Without it, a run that did not build \
+     ($(b,--units), or inside $(b,dune exec)) is not vouched and never exits \
+     0. Per-unit digest witnesses still gate every join, so an edited unit \
+     stays not judged."
   in
-  Arg.(value & flag & info [ "no-build" ] ~doc)
-
-let trust_build_arg =
-  let doc =
-    "Assert that the build system's editable-to-preprocessed tracking is \
-     current, so units the compiler read from a built pp file join under their \
-     Derived witness instead of skipping derived-needs-build. For rosters \
-     whose build litany did not run itself ($(b,--units), $(b,--cmt-root), \
-     $(b,--no-build)); per-unit digest witnesses still gate every join, so a \
-     genuinely stale unit stays a skip."
-  in
-  Arg.(value & flag & info [ "trust-build" ] ~doc)
+  Arg.(value & flag & info [ "built" ] ~doc)
 
 let list_units =
   let doc =
@@ -585,13 +562,12 @@ let select_arg =
      outside the pedantic and restriction groups — not the full catalog: \
      nursery rules stay off under every group and set except $(b,nursery), \
      pedantic rules are true but rarely acted on, and restriction rules are \
-     house policies meant to be cherry-picked by name (a bare \
-     $(b,restriction) warns), so the full-catalog audit is $(b,--select \
+     house policies meant to be cherry-picked by name (a bare $(b,restriction) \
+     warns), so the full-catalog audit is $(b,--select \
      all,pedantic,restriction,nursery). The summary line's leading count says \
      how many rules a run selected. Repeatable, comma-separated. Precedence \
-     against \
-     $(b,--ignore) is specificity: an exact rule name outranks a group or \
-     tier, which outranks all/default; at equal specificity $(b,--ignore) \
+     against $(b,--ignore) is specificity: an exact rule name outranks a group \
+     or tier, which outranks all/default; at equal specificity $(b,--ignore) \
      wins. A given $(b,--select) replaces the config file's select and extend \
      lists together; an absent flag leaves them in force. Default: \
      $(b,default) — the stable correctness, suspicious, and perf rules."
@@ -613,13 +589,13 @@ let fix_arg =
      re-checked against the admission-time witness before writing, the result \
      must reparse, and writes are atomic. Under the dune adapter convergence \
      spans builds — litany rebuilds, re-joins, and re-lints until clean, \
-     applying deferred conflict losers, capped at 3 passes. Under \
-     $(b,--cmt-root) or $(b,--no-build) exactly one pass runs — rebuild and \
-     re-run to converge. Inside a dune action litany never writes a source: \
-     the one in-dune fix transport is dune's corrections — $(b,(lang dune \
-     3.23)) with $(b,(corrections produce)) on the rule — where one pass runs \
-     per build, no source is written, the build fails showing each fix as a \
-     diff, and $(b,dune promote) applies them (without the field dune discards \
+     applying deferred conflict losers, capped at 3 passes. Under $(b,--units) \
+     or $(b,--built) exactly one pass runs — rebuild and re-run to converge. \
+     Inside a dune action litany never writes a source: the one in-dune fix \
+     transport is dune's corrections — $(b,(lang dune 3.23)) with \
+     $(b,(corrections produce)) on the rule — where one pass runs per build, \
+     no source is written, the build fails showing each fix as a diff, and \
+     $(b,dune promote) applies them (without the field dune discards \
      corrections silently, so the run's note always names it); at any other \
      in-dune vantage $(b,--fix) refuses toward that stanza or the terminal. \
      Findings hidden by [@litany.allow]/[@litany.expect] are never fixed."
@@ -707,17 +683,18 @@ let man =
     `P
       "By default the workspace's dune supplies the roster ($(b,dune build \
        @check), then a lock-free read of the build tree — no $(b,dune \
-       describe), so the check runs beside a watch server). $(b,--cmt-root) \
-       walks a \
-       directory of prebuilt artifacts instead, and $(b,--units) consumes a \
-       unit file from $(b,litany units --save) or any other build system — no \
-       dune spawned, no build run. $(b,--list-units) prints the admission \
-       listing without running rules. $(b,--format) selects the report surface \
-       (text, json, github).";
+       describe), so the check runs beside a watch server); the run is vouched \
+       when that build exits 0. $(b,--built) skips the build and vouches for \
+       it in the caller's name, and $(b,--units) consumes a unit file from \
+       $(b,litany units --save) or any other build system — no dune spawned, \
+       no build run, vouched only with $(b,--built). A run nothing vouches for \
+       never exits 0. $(b,--list-units) prints the admission listing without \
+       running rules. $(b,--format) selects the report surface (text, json, \
+       github).";
     `P
       "Run as a dune action — one user-written rule, typically $(b,(rule \
        (alias lint) (deps (alias_rec check)) (action (run litany check)))) — \
-       no dune is spawned: litany detects the action vantage, walks the \
+       no dune is spawned: litany detects the action vantage, reads the \
        enclosing build context for the artifacts the rule's deps just built, \
        and pairs them with the real source tree, so findings anchor at source \
        paths and — the report page being the grammar dune's diagnostic parser \
@@ -769,7 +746,7 @@ let cmd =
   in
   Cmd.v info
     Term.(
-      const check $ Cli_common.root $ cmt_root $ units_arg $ no_build
-      $ trust_build_arg $ list_units $ select_arg $ ignore_arg $ fix_arg
-      $ unsafe_arg $ format_arg $ jobs_arg $ cache_dir_arg $ no_cache_arg
-      $ cache_stats_arg $ explain_withheld_arg $ no_progress_arg)
+      const check $ Cli_common.root $ units_arg $ built_arg $ list_units
+      $ select_arg $ ignore_arg $ fix_arg $ unsafe_arg $ format_arg $ jobs_arg
+      $ cache_dir_arg $ no_cache_arg $ cache_stats_arg $ explain_withheld_arg
+      $ no_progress_arg)

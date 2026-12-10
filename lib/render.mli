@@ -61,21 +61,23 @@ val text :
     and [`Applied 0] prints "0 fixes applied": a fix pass that applied nothing
     must say so; [`Proposed n] is the corrections lane's same count with
     "proposed" for "applied" — fixes became dune corrections, and the page must
-    not claim a source write the tree never saw), skips with reasons, facts-only
-    counts, and the dropped, degraded, and suppressed-finding counts when
-    non-zero (suppressed findings themselves are never rendered:
-    [Engine.Report.suppressed] retains them) — then roster lines when project
-    rules were blocked ([Engine.Report.project_rules]: the run-level blocks —
-    not-capable, incomplete, ambiguous — hold for every rule and print once; a
-    collect failure blocks one rule and prints per rule) and when kind-gated
-    rules were structurally silent ([Engine.Report.withheld_rules], one line
-    each), per-unit degradations, per-unit informational notes
-    ([Engine.Report.notes]), and rule failures. Every count on the summary line
-    is [Engine.Summary] — the same aggregation the json trailer serializes.
-    Dune's parser folds everything after the last severity line into the last
-    finding's message, so the last diagnostic an editor shows carries the
-    summary and roster lines with it; the terminal and dune's own console print
-    the page verbatim.
+    not claim a source write the tree never saw), [build failed] or
+    [not vouched] when the run has no voucher (the page then also carries an
+    unlocated not-judged report of cause [build-failed] or [unvouched]), skips
+    with reasons, facts-only counts, and the dropped, degraded, and
+    suppressed-finding counts when non-zero (suppressed findings themselves are
+    never rendered: [Engine.Report.suppressed] retains them) — then roster lines
+    when project rules were blocked ([Engine.Report.project_rules]: the
+    run-level blocks — not-capable, incomplete, ambiguous — hold for every rule
+    and print once; a collect failure blocks one rule and prints per rule) and
+    when kind-gated rules were structurally silent
+    ([Engine.Report.withheld_rules], one line each), per-unit degradations,
+    per-unit informational notes ([Engine.Report.notes]), and rule failures.
+    Every count on the summary line is [Engine.Summary] — the same aggregation
+    the json trailer serializes. Dune's parser folds everything after the last
+    severity line into the last finding's message, so the last diagnostic an
+    editor shows carries the summary and roster lines with it; the terminal and
+    dune's own console print the page verbatim.
 
     [source_of_path] supplies a unit's source for excerpts, consulted with
     [Unit.path] values as carried by the findings — [None] degrades that finding
@@ -101,15 +103,17 @@ val json : Format.formatter -> Engine.Report.t -> unit
 (** [json ppf rep] formats [rep] as JSON Lines: one finding object per line in
     report order, then one trailer object
     [{"summary": {schema, rules_selected, findings, fixable, units, linted,
-     facts_only, suppressed, skipped: [{path, reason}], failures: [{rule, path,
-     message}], degraded: [{path, note}], notes: [{path, note}], dropped,
-     roster, exit}}] — [schema] is the machine channel's version, [1] (additive
-    keys do not bump it; a change to an existing key's meaning does). The scalar
-    counts are [Engine.Summary], serialized field-for-field — the same
-    aggregation the text page prints, so the machine channel carries the whole
-    truth set: [rules_selected] the selection denominator, [units] the linted
-    and facts-only units with the [linted]/[facts_only] split beside it,
-    [suppressed] the directive-hidden count. [skipped] lists each skipped unit
+     facts_only, suppressed, not_judged, ignored, rules_withheld, build_failed,
+     vouched, skipped: [{path, reason}], failures: [{rule, path, message}],
+     degraded: [{path, note}], notes: [{path, note}], dropped, roster, exit}}] —
+    [schema] is the machine channel's version, [1] (additive keys do not bump
+    it; a change to an existing key's meaning does). The scalar counts are
+    [Engine.Summary], serialized field-for-field — the same aggregation the text
+    page prints, so the machine channel carries the whole truth set:
+    [rules_selected] the selection denominator, [units] the linted and
+    facts-only units with the [linted]/[facts_only] split beside it,
+    [suppressed] the directive-hidden count, [vouched] whether anything vouches
+    for the build that made the artifacts. [skipped] lists each skipped unit
     with its reason slug ([Unit.Skip.slug] — the summary vocabulary: [stale],
     [wrong-magic], …); [failures] is the isolated rule failures
     ([Engine.Report.failures]) — the records the exit-3 law rides on, so a

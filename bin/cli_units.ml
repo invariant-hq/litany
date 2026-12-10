@@ -49,8 +49,6 @@ let dump roster =
     Buffer.add_char buf ')'
   in
   Buffer.add_string buf "(litany-units 1)\n";
-  if not (Litany.Roster.complete roster) then
-    Buffer.add_string buf "(complete false)\n";
   (match Litany.Roster.compile_dir roster with
   | "." -> ()
   | dir ->
@@ -81,29 +79,18 @@ let dump roster =
 (* {1 The command} *)
 
 (* The roster, and whether the build that produced it failed: a failed
-   build still yields the build tree's roster, marked incomplete, and the
-   command is then not clean (exit 1) after it has dumped or saved it. *)
-let roster_of_flags ~root ~cmt_root ~build =
-  match cmt_root with
-  | Some cmt_root -> (
-      match Litany.Adapter.Walk.roster ~cmt_root ~source_root:root with
-      | Ok roster -> Ok (roster, false)
-      | Error e -> Error (Cli_common.refuse "%a" Litany.Adapter.Walk.pp_error e)
-      )
-  | None -> (
-      if Cli_common.inside_dune () then
-        Error
-          (Cli_common.refuse
-             "refusing to spawn dune from inside a dune action (INSIDE_DUNE is \
-              set).@ Pass --cmt-root DIR to enumerate prebuilt artifacts.")
-      else
-        match Litany.Adapter.Dune.roster ~build ~root () with
-        | Ok (roster, b) -> Ok (roster, b = Litany.Adapter.Dune.Failed)
-        | Error e ->
-            Error (Cli_common.refuse "%a" Litany.Adapter.Dune.pp_error e))
+   build still yields the build tree's roster, and the command is then not
+   clean (exit 1) after it has dumped or saved it. Inside dune no build is
+   spawned (spawning dune inside dune deadlocks on the lock the parent
+   holds): the tree is read as it stands. *)
+let roster ~root =
+  let build = not (Cli_common.inside_dune ()) in
+  match Litany.Adapter.Dune.roster ~build ~root () with
+  | Ok (roster, b) -> Ok (roster, b = Litany.Adapter.Dune.Failed)
+  | Error e -> Error (Cli_common.refuse "%a" Litany.Adapter.Dune.pp_error e)
 
-let units root cmt_root no_build save do_dump =
-  match roster_of_flags ~root ~cmt_root ~build:(not no_build) with
+let units root save do_dump =
+  match roster ~root with
   | Error code -> code
   | Ok (roster, build_failed) -> (
       (* [--dump] is the default action: a bare [litany units] shows the
@@ -145,37 +132,23 @@ let dump_arg =
   in
   Arg.(value & flag & info [ "dump" ] ~doc)
 
-let cmt_root =
-  let doc =
-    "Enumerate the .cmt artifacts under $(docv) instead of asking dune; \
-     sources are paired under the workspace root. No ownership metadata: the \
-     resulting file carries no library/kind fields."
-  in
-  Arg.(value & opt (some string) None & info [ "cmt-root" ] ~docv:"DIR" ~doc)
-
-let no_build =
-  let doc =
-    "Do not run $(b,dune build @check) first; entries for stale artifacts \
-     surface as skips when the file is consumed."
-  in
-  Arg.(value & flag & info [ "no-build" ] ~doc)
-
 let man =
   [
     `S Manpage.s_description;
     `P
-      "$(iname) enumerates the workspace's units the same way $(b,litany \
-       check) does — dune by default, $(b,--cmt-root) for a bare artifact walk \
-       — and serializes the roster: $(b,--save FILE) writes the canonical unit \
-       file (csexp; atoms are length-prefixed raw bytes, so any filename \
-       round-trips), $(b,--dump) pretty-prints it for humans.";
+      "$(iname) builds the workspace and enumerates its units the same way \
+       $(b,litany check) does, then serializes the roster: $(b,--save FILE) \
+       writes the canonical unit file (csexp; atoms are length-prefixed raw \
+       bytes, so any filename round-trips), $(b,--dump) pretty-prints it for \
+       humans.";
     `P
       "The saved file is the one interface any build system can target: \
        $(b,litany check --units FILE) consumes it from any producer, dune not \
        required. Capture one while a watch server is stopped, then lint beside \
-       the running server: $(b,litany check --no-build --units FILE). Per-unit \
-       witnesses still gate every join — a stale or wrong file costs skips, \
-       never findings.";
+       the running server: $(b,litany check --units FILE --built), where \
+       $(b,--built) vouches that the build which made the artifacts succeeded. \
+       Per-unit witnesses still gate every join — a stale or wrong file costs \
+       skips, never findings.";
   ]
 
 let cmd =
@@ -183,6 +156,4 @@ let cmd =
     Cmd.info "units" ~doc:"Save or dump the workspace's unit roster." ~man
       ~exits:Cli_common.exits
   in
-  Cmd.v info
-    Term.(
-      const units $ Cli_common.root $ cmt_root $ no_build $ save_arg $ dump_arg)
+  Cmd.v info Term.(const units $ Cli_common.root $ save_arg $ dump_arg)

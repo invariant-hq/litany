@@ -5,9 +5,10 @@ and an unknown token is a refusal with a suggestion, before anything runs.
 
 (Under a GitHub Actions job litany check auto-selects the github report
 format; this cram pins the text page, so the selector is unset for the
-whole session.)
+whole session. The cram itself runs under dune; INSIDE_DUNE is unset so
+litany sees the terminal vantage of the nested project.)
 
-  $ unset GITHUB_ACTIONS
+  $ unset GITHUB_ACTIONS INSIDE_DUNE
 
   $ cp -RL ../fixture proj && chmod -R u+w proj && cd proj
   $ cat > dune-project <<'EOP'
@@ -15,7 +16,7 @@ whole session.)
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
 
-  $ litany check --cmt-root _build/default --select style
+  $ litany check --built --select style
   File "negneg.ml", line 1, characters 16-27:
   1 | let flipped x = not (not x)
                       ^^^^^^^^^^^
@@ -25,7 +26,7 @@ whole session.)
   25 rules selected · 6 of 6 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
   [1]
 
-  $ litany check --cmt-root _build/default --select needless-list-length
+  $ litany check --built --select needless-list-length
   File "length.ml", line 1, characters 18-36:
   1 | let is_empty xs = List.length xs = 0
                         ^^^^^^^^^^^^^^^^^^
@@ -35,7 +36,7 @@ whole session.)
   1 rule selected · 6 of 6 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
   [1]
 
-  $ litany check --cmt-root _build/default --ignore needless-list-length
+  $ litany check --built --ignore needless-list-length
   File "funcmp.ml", line 3, characters 13-24:
   3 | let broken = compare f g
                    ^^^^^^^^^^^
@@ -49,7 +50,7 @@ whole session.)
   27 rules selected · 6 of 6 units judged · 2 findings · 1 facts-only
   [1]
 
-  $ litany check --cmt-root _build/default --select styel
+  $ litany check --built --select styel
   litany: unknown rule or group "styel" (did you mean "style"?)
   [2]
 
@@ -57,11 +58,11 @@ The audit rules print as rule names in output but are engine hygiene, not
 selection vocabulary: pasting one into --ignore refuses honestly instead
 of claiming the name is unknown.
 
-  $ litany check --cmt-root _build/default --ignore unused-allow
+  $ litany check --built --ignore unused-allow
   litany: "unused-allow" is engine-owned hygiene, not a selectable rule
   [2]
 
-  $ litany check --cmt-root _build/default --select all --ignore perf,style
+  $ litany check --built --select all --ignore perf,style
   File "funcmp.ml", line 3, characters 13-24:
   3 | let broken = compare f g
                    ^^^^^^^^^^^
@@ -86,7 +87,7 @@ run, so absence proves nothing).
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
 
-  $ litany check --cmt-root _build/default
+  $ litany check --built
   File "allowed.ml", line 2, characters 20-38:
   2 | let also_empty xs = List.length xs = 0
                           ^^^^^^^^^^^^^^^^^^
@@ -102,10 +103,10 @@ run, so absence proves nothing).
   28 rules selected · 2 of 2 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 facts-only · 1 suppressed
   [1]
 
-  $ litany check --cmt-root _build/default --ignore needless-list-length
+  $ litany check --built --ignore needless-list-length
   27 rules selected · 2 of 2 units judged · 0 findings · 1 facts-only
 
 Byte-determinism: the same run twice is the same page.
 
-  $ litany check --cmt-root _build/default > first.out 2>&1; litany check --cmt-root _build/default > second.out 2>&1; cmp first.out second.out && echo deterministic
+  $ litany check --built > first.out 2>&1; litany check --built > second.out 2>&1; cmp first.out second.out && echo deterministic
   deterministic

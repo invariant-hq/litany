@@ -45,19 +45,19 @@ let ppflag_cmt =
   "fixtures/unit/pp/.fix_ppflag.objs/byte/fix_ppflag__Wit_ppflag.cmt"
 
 let read_file path = In_channel.with_open_bin path In_channel.input_all
+
 (* The fixtures were compiled at the build context root the suite runs
    beneath. *)
 let compile_dir = Option.get (Litany.Adapter.Dune.context_root direct_cmt)
 
-let load ?(build_current = false) ?(interfaces = Litany.Naming.Interfaces.v ())
-    entry =
-  Unit.load ~interfaces ~compile_dir ~build_current entry
+let load ?(vouched = false) ?(interfaces = Litany.Naming.Interfaces.v ()) entry
+    =
+  Unit.load ~interfaces ~compile_dir ~vouched entry
 
-let require_load ?build_current ?interfaces entry =
-  require_ok ~pp:Unit.Skip.pp (load ?build_current ?interfaces entry)
+let require_load ?vouched ?interfaces entry =
+  require_ok ~pp:Unit.Skip.pp (load ?vouched ?interfaces entry)
 
-let require_skip ?build_current entry =
-  require_error (load ?build_current entry)
+let require_skip ?vouched entry = require_error (load ?vouched entry)
 
 (* A file with chosen bytes, deleted on all outcomes. *)
 let with_bytes name setup fn =
@@ -240,7 +240,7 @@ let message_tests =
               Unit.Skip.Stale;
               Unit.Skip.Missing_source;
               Unit.Skip.Missing_artifact;
-              Unit.Skip.Derived_needs_build;
+              Unit.Skip.Unvouched;
               Unit.Skip.Unreadable "detail";
               Unit.Skip.Partial_or_packed;
               Unit.Skip.Modified_during_run;
@@ -261,9 +261,9 @@ let derived_tests =
                ~recorded:(Digest.BLAKE128.string (read_file pp_built))
                (read_file pp_built));
           is_false (String.equal (read_file pp_built) (read_file pp_source)));
-      test "joins Derived when the pp digest matches and the build is current"
+      test "joins Derived when the pp digest matches and the run is vouched"
         (fun () ->
-          let u = require_load ~build_current:true (derived_entry ()) in
+          let u = require_load ~vouched:true (derived_entry ()) in
           let w = Unit.witness u in
           is_true (Unit.Witness.kind w = Unit.Witness.Derived);
           equal string pp_built (Unit.Witness.anchor w);
@@ -271,9 +271,9 @@ let derived_tests =
             (Digest.BLAKE128.string (read_file pp_source))
             (Unit.Witness.source_digest w);
           is_true (Unit.preprocessed u));
-      test "skips derived-needs-build without build currency" (fun () ->
-          equal skip_t Unit.Skip.Derived_needs_build
-            (require_skip ~build_current:false (derived_entry ())));
+      test "skips unvouched without a voucher" (fun () ->
+          equal skip_t Unit.Skip.Unvouched
+            (require_skip ~vouched:false (derived_entry ())));
       test "a pp unit without a named pp source has no Derived anchor"
         (fun () ->
           (* fix_pp carries no -pp in cmt_args (dune compiled the built file
@@ -285,21 +285,20 @@ let derived_tests =
             (require_skip (Entry.v ~source:pp_source ~cmt:pp_cmt ())));
       test "a pp file with the wrong digest is stale" (fun () ->
           equal skip_t Unit.Skip.Stale
-            (require_skip ~build_current:true
-               (derived_entry ~pp:direct_source ())));
+            (require_skip ~vouched:true (derived_entry ~pp:direct_source ())));
       test "a missing pp file is missing-artifact" (fun () ->
           equal skip_t Unit.Skip.Missing_artifact
-            (require_skip ~build_current:true
+            (require_skip ~vouched:true
                (derived_entry ~pp:"fixtures/unit/pp/absent.pp.ml" ())));
       test "-pp in cmt_args without a pp path is missing-artifact" (fun () ->
           equal skip_t Unit.Skip.Missing_artifact
-            (require_skip ~build_current:true
+            (require_skip ~vouched:true
                (Entry.v ~source:ppflag_source ~cmt:ppflag_cmt ())));
       test "-pp in cmt_args joins Derived through a named pp file" (fun () ->
           (* ocamlc -pp digests the editable source itself, so the editable
              file doubles as the pp anchor here. *)
           let u =
-            require_load ~build_current:true
+            require_load ~vouched:true
               (Entry.v ~source:ppflag_source ~cmt:ppflag_cmt
                  ~preprocessed_source:ppflag_source ())
           in
@@ -446,7 +445,7 @@ let splice_tests =
           is_true ~msg:"42 stays bare" (List.mem "42" spliced);
           is_true ~msg:"1 + 2 is wrapped" (List.mem "(1 + 2)" spliced));
       test "preprocessed units never slice" (fun () ->
-          let u = require_load ~build_current:true (derived_entry ()) in
+          let u = require_load ~vouched:true (derived_entry ()) in
           List.iter
             (fun (item : Typedtree.structure_item) ->
               match item.str_desc with
@@ -528,10 +527,7 @@ let scope_tests =
   group "Scope"
     [
       test "the loaded scope resolves canonical names" (fun () ->
-          let u =
-            require_load
-              (Entry.v ~source:mli_source ~cmt:mli_cmt ())
-          in
+          let u = require_load (Entry.v ~source:mli_source ~cmt:mli_cmt ()) in
           let r = Unit.resolver u in
           let shout = name "Fix_wit.Wit_mli.shout" in
           match Litany.Naming.Resolver.resolve r shout with
@@ -539,10 +535,7 @@ let scope_tests =
           | uid :: _ ->
               is_true (Litany.Naming.Scope.matches (Unit.scope u) shout uid));
       test "the loaded scope carries the intra-unit bridge" (fun () ->
-          let u =
-            require_load
-              (Entry.v ~source:mli_source ~cmt:mli_cmt ())
-          in
+          let u = require_load (Entry.v ~source:mli_source ~cmt:mli_cmt ()) in
           let r = Unit.resolver u in
           let shout = name "Fix_wit.Wit_mli.shout" in
           let canonical =
@@ -582,10 +575,7 @@ let scope_tests =
              a both-sides-same-unit filter would refuse it and the unit's
              own uses would never match — the hole the def-side filter
              closes. *)
-          let u =
-            require_load
-              (Entry.v ~source:incl_source ~cmt:incl_cmt ())
-          in
+          let u = require_load (Entry.v ~source:incl_source ~cmt:incl_cmt ()) in
           let r = Unit.resolver u in
           let v = name "Fix_wit.Wit_incl.v" in
           let intra_use = use_site (harvest incl_cmt) "v" in
@@ -983,10 +973,7 @@ let deps_tests =
       test "cross-unit value uses join by declaration uid" (fun () ->
           (* wit_user calls Wit_mli.shout: the dep row carries the interface
              uid the resolver walks to — the item-level join key. *)
-          let u =
-            require_load
-              (Entry.v ~source:user_source ~cmt:user_cmt ())
-          in
+          let u = require_load (Entry.v ~source:user_source ~cmt:user_cmt ()) in
           let r = Unit.resolver u in
           is_true
             (has_dep u "Fix_wit__Wit_mli"
@@ -1130,7 +1117,7 @@ let generated_tests =
             Entry.v ~source:pp_source ~cmt:pp_cmt ~preprocessed_source:pp_built
               ()
           in
-          let u = require_load ~build_current:true entry in
+          let u = require_load ~vouched:true entry in
           equal (option string) None (Unit.generated u));
       test "a quoted directive line classifies — named, never anonymous"
         (fun () ->

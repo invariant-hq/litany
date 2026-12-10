@@ -3,8 +3,8 @@ one pass, digest-verified against the admission-time witness, atomic write.
 The summary drops the "run litany check --fix" remedy while --fix runs.
 
 Cram commands run as a sandboxed dune action (INSIDE_DUNE set, cwd
-inside _build/.sandbox). With an explicit roster (--cmt-root/--units)
---fix refuses at this vantage: a direct write would land in the staged
+inside _build/.sandbox). With an explicit roster (--units) --fix refuses
+at this vantage: a direct write would land in the staged
 copy and be discarded with the sandbox, and an explicit roster's paths
 cannot ride dune's corrections flow (that pairing is the auto roster's
 context mirror — the build-integration manual's lane). Pin the refusal
@@ -22,8 +22,9 @@ whole session.)
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
 
-  $ litany check --cmt-root _build/default --fix
-  litany: refusing --fix: this action is sandboxed and the roster is explicit (--cmt-root/--units), so fixes cannot ride dune's corrections — litany mirrors only the context it walks itself; drop the roster flag (with (corrections produce) in the rule, dune shows fixes as diffs and dune promote applies), or run litany check --fix outside dune
+  $ litany units --save proj.units
+  $ litany check --units proj.units --built --fix
+  litany: refusing --fix: this action is sandboxed and the roster is explicit (--units), so fixes cannot ride dune's corrections — litany mirrors only the context it reads itself; drop the roster flag (with (corrections produce) in the rule, dune shows fixes as diffs and dune promote applies), or run litany check --fix outside dune
   [2]
   $ cat length.ml
   let is_empty xs = List.length xs = 0
@@ -31,7 +32,7 @@ whole session.)
 The applying runs below simulate the user's shell with env -u INSIDE_DUNE
 (litany treats any value as set, so INSIDE_DUNE= would not be an unset).
 
-  $ env -u INSIDE_DUNE litany check --cmt-root _build/default --fix
+  $ env -u INSIDE_DUNE litany check --built --fix
   fix length.ml: 1 applied
   pass 1: 1 fix applied (1 file)
   1 fix applied — artifacts are now stale; rebuild and re-run to converge
@@ -60,7 +61,7 @@ The artifact is now stale by construction — convergence spans builds (M6);
 a plain re-run skips the fixed unit rather than lint bytes the compiler
 never saw.
 
-  $ litany check --cmt-root _build/default 2>&1 | grep "rules selected"
+  $ env -u INSIDE_DUNE litany check --built 2>&1 | grep "rules selected"
   28 rules selected · 5 of 6 units judged · 2 findings · 1 not judged (stale 1) · 1 facts-only
 
 Byte-determinism: two fresh copies fix to identical bytes with identical
@@ -68,7 +69,7 @@ pages.
 
   $ cd .. && cp -RL ../fixture proj2 && chmod -R u+w proj2 && cp -RL ../fixture proj3 && chmod -R u+w proj3
   $ for p in proj2 proj3; do printf '(lang dune 3.20)\n' > $p/dune-project && (cd $p && env -u INSIDE_DUNE dune build --root . @check 2>/dev/null); done
-  $ (cd proj2 && env -u INSIDE_DUNE litany check --cmt-root _build/default --fix) > fix2.out 2>&1; (cd proj3 && env -u INSIDE_DUNE litany check --cmt-root _build/default --fix) > fix3.out 2>&1; cmp fix2.out fix3.out && cmp proj2/length.ml proj3/length.ml && echo deterministic
+  $ (cd proj2 && env -u INSIDE_DUNE litany check --built --fix) > fix2.out 2>&1; (cd proj3 && env -u INSIDE_DUNE litany check --built --fix) > fix3.out 2>&1; cmp fix2.out fix3.out && cmp proj2/length.ml proj3/length.ml && echo deterministic
   deterministic
 
 Suppression and fixes: an allow'd finding is never fixed — its line keeps
@@ -80,7 +81,7 @@ deletion fix and --fix removes the attribute.
   > (lang dune 3.20)
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
-  $ env -u INSIDE_DUNE litany check --cmt-root _build/default --fix
+  $ env -u INSIDE_DUNE litany check --built --fix
   fix allowed.ml: 2 applied
   pass 1: 2 fixes applied (1 file)
   2 fixes applied — artifacts are now stale; rebuild and re-run to converge
@@ -103,15 +104,16 @@ deletion fix and --fix removes the attribute.
   let also_empty xs = xs = []
   let fine = 1
 
---fix never writes into a build tree: findings can anchor there when the
-walk root covers _build (a generated unit's only source is its build-tree
-copy), and fixing them would mutate dune's cache at best and corrupt it at
-worst. The write is refused, loudly, and the file keeps its bytes. Here the
-compiler ran in the walked directory itself, so the walk admits the unit.
+--fix never writes into a build tree: findings can anchor there when a
+unit file names a build-tree source, and fixing them would mutate dune's
+cache at best and corrupt it at worst. The write is refused, loudly, and
+the file keeps its bytes. Here the compiler ran in the project directory
+itself, the unit file's default compile directory.
 
   $ cd .. && mkdir -p projb/_build/default && cp ../fixture/length.ml projb/_build/default/ && chmod -R u+w projb && cd projb
   $ ocamlc -bin-annot -c _build/default/length.ml
-  $ env -u INSIDE_DUNE litany check --cmt-root . --fix 2>&1 | grep -E "^fix |rules selected"
+  $ printf '(12:litany-units1:1)\n(4:unit(6:source24:_build/default/length.ml)(3:cmt25:_build/default/length.cmt))\n' > b.units
+  $ env -u INSIDE_DUNE litany check --units b.units --built --fix 2>&1 | grep -E "^fix |rules selected"
   fix _build/default/length.ml: refused — build-tree path (litany never writes into _build)
   28 rules selected · 1 of 1 unit judged · 1 finding (1 fixable) · 0 fixes applied · 1 rule withheld
   $ cat _build/default/length.ml

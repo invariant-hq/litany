@@ -109,7 +109,7 @@ blocked which rule. The stale unit and the two withheld rules were not
 judged: exit 1.
 
   $ echo "(* edited after the build *)" >> island_top.ml
-  $ env -u INSIDE_DUNE litany check --no-build --select unused-export,dead-code --explain-withheld
+  $ env -u INSIDE_DUNE litany check --built --select unused-export,dead-code --explain-withheld
   File "island_top.ml", line 1:
   Warning 0 [not-judged]: stale — the source changed since the compiler read it [stale]
     Hint: build, then check again
