@@ -11,9 +11,9 @@ whole session.)
 
 An unwrapped library plus an executable root: alpha is used by the
 executable (its spare export is conservatively shielded by that unit-level
-reference), lone is referenced by nobody (its kept export carries a
-[@litany.root] annotation), and island_top -> island_leaf is the dead
-island no root reaches. Every library is public, its exports roots, so
+reference), lone is referenced by nobody (its kept export carries an allow
+for dead-code, which makes it a root), and island_top -> island_leaf is the
+dead island no root reaches. Every library is public, its exports roots, so
 the workspace says (closed-world true) to make them candidates.
 
   $ mkdir proj && cd proj
@@ -40,7 +40,7 @@ the workspace says (closed-world true) to make them candidates.
   > EOP
   $ cat > lone.mli <<'EOP'
   > val alone : int
-  > val kept : int [@@litany.root "external consumers"]
+  > val kept : int [@@litany.allow "dead-code: external consumers"]
   > EOP
   $ cat > lone.ml <<'EOP'
   > let alone = 1

@@ -64,9 +64,9 @@ val text :
     not claim a source write the tree never saw), [build failed] or
     [not vouched] when the run has no voucher (the page then also carries an
     unlocated not-judged report of cause [build-failed] or [unvouched]), skips
-    with reasons, facts-only counts, and the dropped, degraded, and
-    suppressed-finding counts when non-zero (suppressed findings themselves are
-    never rendered: [Engine.Report.suppressed] retains them) — then roster lines
+    with reasons, facts-only counts, and the dropped, degraded, and accepted
+    counts when non-zero (accepted findings, those an [allow] hides, are never
+    rendered here: [Engine.Report.suppressed] retains them) — then roster lines
     when project rules were blocked ([Engine.Report.project_rules]: the
     run-level blocks — not-capable, incomplete, ambiguous — hold for every rule
     and print once; a collect failure blocks one rule and prints per rule) and
@@ -105,14 +105,17 @@ val json : Format.formatter -> Engine.Report.t -> unit
     [{"summary": {schema, rules_selected, findings, fixable, units, linted,
      facts_only, suppressed, not_judged, ignored, rules_withheld, build_failed,
      vouched, skipped: [{path, reason}], failures: [{rule, path, message}],
-     degraded: [{path, note}], notes: [{path, note}], dropped, roster, exit}}] —
+     degraded: [{path, note}], notes: [{path, note}], accepted: [{rule,
+     file, line, col, end_line, end_col, message, reason}], dropped, roster,
+     exit}}] —
     [schema] is the machine channel's version, [1] (additive keys do not bump
     it; a change to an existing key's meaning does). The scalar counts are
     [Engine.Summary], serialized field-for-field — the same aggregation the text
     page prints, so the machine channel carries the whole truth set:
     [rules_selected] the selection denominator, [units] the linted and
     facts-only units with the [linted]/[facts_only] split beside it,
-    [suppressed] the directive-hidden count, [vouched] whether anything vouches
+    [suppressed] the directive-hidden count ([accepted] lists those findings,
+    each with its [allow]'s reason), [vouched] whether anything vouches
     for the build that made the artifacts. [skipped] lists each skipped unit
     with its reason slug ([Unit.Skip.slug] — the summary vocabulary: [stale],
     [wrong-magic], …); [failures] is the isolated rule failures

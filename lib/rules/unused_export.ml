@@ -23,8 +23,8 @@ users are themselves alive (that judgment is `dead-code`'s).
 
 Roots are never candidates: exports of libraries (every library is
 public) — external consumers exist outside every universe litany can
-enumerate%s — and declarations annotated with the item attribute
-`[@@litany.root "reason"]`.
+enumerate%s — and declarations carrying an allow for `dead-code`
+(`[@@litany.allow "dead-code: reason"]`).
 Executables and tests have no interface surface, so their values are
 never candidates (`dead-code` covers them). Value declarations only:
 types and modules have no always-on cross-unit use signal, so the rule

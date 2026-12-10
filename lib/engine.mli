@@ -80,37 +80,38 @@
 
     {b Suppression and audit.} After the emit contract, findings are filtered
     against the unit's attribute directives ([Suppress]):
-    [[\@litany.allow "rule: reason"]] hides matching findings in its scope,
-    [[\@litany.expect "rule: reason"]] hides them and requires at least one.
-    Matching is byte-span containment against the engine's own pre-PPX parse —
-    the same demand-gated parse everything else shares, additionally demanded
-    only when the source can spell a directive ([Suppress.spelled]); in a unit
-    whose source does not parse, attribute suppression is unavailable and the
-    unit is counted degraded. The innermost covering directive wins and each
-    hidden finding is retained with its reason ({!Report.suppressed}), never
-    rendered by a default view. Text-rule ([Rule.source]) findings are never
+    [[\@litany.allow "rule: reason"]] hides matching findings in its scope
+    ([[\@litany.expect …]], deprecated, reads exactly as [allow]). Matching is
+    byte-span containment against the engine's own pre-PPX parse — the same
+    demand-gated parse everything else shares, additionally demanded only when
+    the source can spell a directive ([Suppress.spelled]); in a unit whose
+    source does not parse, attribute suppression is unavailable and the unit is
+    counted degraded. The innermost covering directive wins and each hidden
+    finding is retained with its reason ({!Report.suppressed}), never rendered
+    by a default view. Text-rule ([Rule.source]) findings are never
     attribute-suppressed — configuration selects their reports.
 
-    Hygiene is engine-owned: the two audit rules [unused-allow] and
-    [unfulfilled-expect] report directives that hid nothing, as ordinary warning
-    findings anchored at the attribute, in the total order and the exit code. A
-    well-formed allow whose rule ran and matched nothing carries a [Safe]
-    deletion fix removing the attribute ([Suppress.Directive.deletion]); an
-    unfulfilled expect wants the finding back, not the attribute gone, and ships
-    none. Audits are gated on the named rule having run on that unit — named in
-    [rules], locally dispatched, and not failed there; a directive naming a rule
-    that is known (in [run]'s [catalog]) but did not run is silently inert,
-    because absence of a finding is only evidence when the rule looked. A
-    directive that can never match — unknown rule name (with a did-you-mean
-    hint), an engine-owned audit name, a text rule (selected or not), a
-    malformed payload — is audited unconditionally: that is a syntactic fact,
-    not an absence claim. An offset-inconsistent finding (kept line-anchored
-    under (c)) is matched by no directive — the offsets a directive's scope
-    would test are the ones the emit contract distrusts — so its covering
-    directive audits rather than silently claiming it. Audit findings answer to
-    no directive (nothing suppresses the auditors), and no rule may take their
-    names. Tombstone aliases ([Rule.meta]'s [renamed_from]) match with a
-    per-unit rename note ({!Report.notes}).
+    Hygiene is engine-owned: the audit rule [unused-allow] reports directives
+    that hid nothing, as ordinary warning findings anchored at the attribute, in
+    the total order and the exit code. A well-formed allow whose rule ran and
+    matched nothing carries an [Unsafe] deletion fix removing the attribute
+    ([Suppress.Directive.deletion]): a rule that regresses must not have its
+    acceptances erased by [--fix] alone. Audits are gated on the named rule
+    having run on that unit — named in [rules], locally dispatched, and not
+    failed there; a directive naming a rule that is known (in [run]'s [catalog])
+    but did not run is silently inert, because absence of a finding is only
+    evidence when the rule looked. A directive that can never match — unknown
+    rule name (with a did-you-mean hint), an engine-owned audit name, a text
+    rule (selected or not), a malformed payload, the retired [[\@\@litany.root]]
+    — is audited unconditionally, in the unit's paired interface too
+    ([Suppress.interface_malformed]; no directive there matches a finding): that
+    is a syntactic fact, not an absence claim. An offset-inconsistent finding
+    (kept line-anchored under (c)) is matched by no directive — the offsets a
+    directive's scope would test are the ones the emit contract distrusts — so
+    its covering directive audits rather than silently claiming it. Audit
+    findings answer to no directive (nothing suppresses the auditors), and no
+    rule may take their names. Tombstone aliases ([Rule.meta]'s [renamed_from])
+    match with a per-unit rename note ({!Report.notes}).
 
     {b Rule failure isolation.} A callback that raises fails that rule on that
     unit only: that cell (unit × rule) is not judged and is reported as a bug in
@@ -219,29 +220,23 @@ module Report : sig
       from it. *)
 
   val suppressed : t -> (string * Finding.t * string) list
-  (** [suppressed rep] is the findings hidden by [allow]/[expect] directives —
-      (rule name, finding, reason) triples in the findings' total order,
-      deduplicated like {!findings}. Each passed the emit contract and was then
-      claimed by its innermost covering directive; the claiming directive's kind
-      is carried on the row, so {!expected} is a filter of this list. Default
-      views do not render them (the text renderer counts them in the summary
-      line). *)
-
-  val expected : t -> (string * Finding.t * string) list
-  (** [expected rep] is the subset of {!suppressed} claimed by [expect]
-      directives — same triples, same total order. The one consumer is the rule
-      suites' golden helper, which applies these findings' fixes to produce the
-      [.fixed] golden (the sole exception to "[--fix] never touches a suppressed
-      or expected finding"); default views render nothing from it. *)
+  (** [suppressed rep] is the findings hidden by [allow] directives — the
+      accepted findings: (rule name, finding, reason) triples in the findings'
+      total order, deduplicated like {!findings}. Each passed the emit contract
+      and was then claimed by its innermost covering directive. The text
+      renderer counts them in the summary line; the JSON renderer lists each
+      with its reason. *)
 
   val notes : t -> (string * string) list
   (** [notes rep] is the informational per-unit notes — (unit path, note) pairs
       in roster order, deduplicated per unit: the generated-unit
       reclassification markers, the tombstone rename warnings from suppression
       attributes naming a [Rule.renamed_from] alias, and the inert-directive
-      notes from suppression attributes naming a project rule (project findings
-      answer to configuration only in this release — the directive matches
-      nothing and its audit is withheld, so the note is the enumerated silence).
+      notes from suppression attributes naming a project rule other than
+      [dead-code] (project findings answer to configuration only in this release
+      — the directive matches nothing and its audit is withheld, so the note is
+      the enumerated silence; the dead-code collector reads an allow for
+      [dead-code] on a declaration as a root).
       A note is neither a finding nor a degradation; summaries list them. *)
 
   val project_rules : t -> (string * project_block option) list
@@ -453,7 +448,7 @@ end
 
 val audit_rules : string list
 (** [audit_rules] is the engine-owned audit rule names —
-    [["unused-allow"; "unfulfilled-expect"]]. No catalog rule or alias may claim
+    [["unused-allow"]]. No catalog rule or alias may claim
     them ({!run} raises [Invalid_argument]), no directive suppresses their
     findings, and they are not selection vocabulary — drivers use this list to
     refuse [--select]/[--ignore] of an audit name with an honest message instead
@@ -486,7 +481,7 @@ val run :
     options resolve in the driver ([Rule.select]). Duplicate rule names are a
     programmer error: raises [Invalid_argument] before any unit loads, as does a
     rule (or tombstone alias) in [rules] or [catalog] claiming an engine-owned
-    audit name ([unused-allow], [unfulfilled-expect]). Checked in that order:
+    audit name ([unused-allow]). Checked in that order:
     the duplicate check over [rules] first, then audit-name claims over
     [catalog] then [rules], each rule's name before its aliases — a set with
     both defects reports the duplicate.
@@ -501,7 +496,9 @@ val run :
     inert with its audit withheld too, but never silently: project findings
     answer to configuration only in this release, and the directive is named in
     a per-unit note ({!Report.notes}) so the withheld audit does not read as a
-    working suppression. A name in neither is unknown and audited
+    working suppression. An allow for [dead-code] is the exception: the
+    dead-code collector reads it on a declaration as a root, and no note names
+    it. A name in neither is unknown and audited
     unconditionally with a did-you-mean hint over the catalog's names and
     aliases. The label is required because no default is safe to guess: a
     catalog narrower than what the driver knows mislabels known-rule directives

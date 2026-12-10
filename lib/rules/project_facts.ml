@@ -46,18 +46,47 @@ let shield_targets unit_name =
   done;
   !acc
 
-(* {1 The [@litany.root] scan}
+(* {1 The root scan}
 
-   Spans of declarations carrying a [[@litany.root]] attribute, from the
-   substrate the export rows were sourced from — the interface typedtree when
-   {!Litany.Unit.exports} read the interface, the implementation otherwise —
-   so containment joins export locs against the same coordinate space.
-   Literal sub-signatures/-structures recurse, matching the exports'
-   [Mty_signature]-only recursion; an annotated module roots its members by
-   containment. *)
+   Spans of declarations carrying an [allow] for [dead-code] (or its
+   deprecated spelling [expect]), from the substrate the export rows were
+   sourced from — the interface typedtree when {!Litany.Unit.exports} read
+   the interface, the implementation otherwise — so containment joins export
+   locs against the same coordinate space. Literal sub-signatures/-structures
+   recurse, matching the exports' [Mty_signature]-only recursion; an
+   annotated module roots its members by containment. The payload is read by
+   the engine's grammar ("rule: reason", reason mandatory); a malformed one
+   roots nothing, and the engine reports it. *)
 
 let is_root_attr (a : Parsetree.attribute) =
-  String.equal a.Parsetree.attr_name.Location.txt "litany.root"
+  let payload =
+    match a.attr_payload with
+    | Parsetree.PStr
+        [
+          {
+            pstr_desc =
+              Parsetree.Pstr_eval
+                ( {
+                    pexp_desc =
+                      Parsetree.Pexp_constant
+                        { pconst_desc = Parsetree.Pconst_string (s, _, _); _ };
+                    _;
+                  },
+                  _ );
+            _;
+          };
+        ] ->
+        Some s
+    | _ -> None
+  in
+  match (a.attr_name.txt, payload) with
+  | ("litany.allow" | "litany.expect"), Some s -> (
+      match String.index_opt s ':' with
+      | None -> false
+      | Some i ->
+          String.equal (String.trim (String.sub s 0 i)) "dead-code"
+          && String.trim (String.sub s (i + 1) (String.length s - i - 1)) <> "")
+  | _ -> false
 
 let has_root attrs = List.exists is_root_attr attrs
 

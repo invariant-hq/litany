@@ -32,7 +32,8 @@ type decl = {
           file) is carried as recorded and renders location-only. *)
   root : bool;
       (** Explicit root: a library export (every library is public) under the
-          open-world default, or a [[\@litany.root]]-annotated declaration. *)
+          open-world default, or a declaration carrying an allow for
+          [dead-code]. *)
   used_internally : bool;
       (** The unit's own implementation references the declaration ([uses]
           joined through [implementations] for interface UIDs). *)
@@ -63,7 +64,8 @@ type t =
 val collect : closed_world:bool -> Litany.Unit.t -> t list
 (** [collect ~closed_world u] is [u]'s facts: one {!Unit_node}, a {!Decl} per
     exported value, and one use fact per [deps] row. [closed_world] drops the
-    public-library-exports-are-roots default ([@litany.root] still roots).
+    public-library-exports-are-roots default (an allow for [dead-code] still
+    roots).
     Deterministic: exports are signature-ordered, deps sorted, per
     [Litany.Unit]. *)
 

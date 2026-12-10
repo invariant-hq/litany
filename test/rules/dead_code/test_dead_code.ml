@@ -85,7 +85,7 @@ let findings =
            provisional-dead cases, reported whole), and the executable's own
            dead export. Silent, pinned by absence: entry (used by the root),
            spare (the conservative unit-level shield — dcx_root references
-           Dcx_used), rooted_keep ([@litany.root]), live_helper (the
+           Dcx_used), rooted_keep (an allow for dead-code), live_helper (the
            executable's own top level runs it). *)
           let rep = Support.project_report [ rule ] (units ()) in
           no_failures rep;

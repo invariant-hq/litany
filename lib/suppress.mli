@@ -3,26 +3,27 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-(** Attribute suppression: the [allow]/[expect] directives one unit's pre-PPX
-    parse declares.
+(** Attribute suppression: the [allow] directives one unit's pre-PPX parse
+    declares.
 
     A policy is compiled from the engine's own parse of the editable source
     ([Unit.parsetree] — never a second parse): every
-    [[\@litany.allow "rule: reason"]] and [[\@litany.expect "rule: reason"]]
-    attribute becomes a {!Directive.t} scoped to the byte span of the node it is
-    attached to, the floating forms ([[\@\@\@litany.allow …]]) scope to the rest
-    of the file, and every [litany.]-namespaced attribute that fails the payload
-    grammar becomes a {!Malformed.t}. Matching is byte-span containment
-    ([Span.includes]) against finding spans, so suppression works even when a
-    PPX rewrites the node away — the directive lives in the source the user
-    edits, not in the expanded tree.
+    [[\@litany.allow "rule: reason"]] attribute becomes a {!Directive.t} scoped
+    to the byte span of the node it is attached to, the floating forms
+    ([[\@\@\@litany.allow …]]) scope to the rest of the file, and every
+    [litany.]-namespaced attribute that fails the payload grammar becomes a
+    {!Malformed.t}. [[\@litany.expect "rule: reason"]] is the deprecated
+    spelling of [allow] and reads exactly as it; [[\@\@litany.root]] is
+    retired and always a {!Malformed.t} naming its replacement. Matching is
+    byte-span containment ([Span.includes]) against finding spans, so
+    suppression works even when a PPX rewrites the node away — the directive
+    lives in the source the user edits, not in the expanded tree.
 
     The module is pure syntax: it parses payloads and computes scopes, and knows
     nothing of rule registries. Whether a directive's rule name is known,
     selected, renamed, engine-owned, or attribute-suppressible at all is the
     engine's judgment, made through the [rule] predicate of {!covering} and over
-    {!directives} when it emits the audit findings ([unused-allow],
-    [unfulfilled-expect]).
+    {!directives} when it emits the audit findings ([unused-allow]).
 
     {b Payload grammar.} One string literal, ["rule-name: reason"]: a rule name,
     a colon, and a mandatory reason. Horizontal whitespace around both parts is
@@ -57,17 +58,9 @@
 
 (** Valid directives. *)
 module Directive : sig
-  (** The type for directive kinds — the promise the attribute makes. *)
-  type kind =
-    | Allow  (** Hide matching findings. *)
-    | Expect  (** Hide matching findings and require at least one. *)
-
   type t
-  (** The type for directives: one well-formed [allow]/[expect] attribute, its
-      payload parsed and its scope computed. *)
-
-  val kind : t -> kind
-  (** [kind d] is [d]'s kind. *)
+  (** The type for directives: one well-formed [allow] attribute, its payload
+      parsed and its scope computed. *)
 
   val rule : t -> string
   (** [rule d] is the rule name exactly as written in the payload — resolution
@@ -94,8 +87,9 @@ module Directive : sig
       the attribute alone on its line, over the line's ending too (LF or CRLF,
       or to end of file), so a directive on its own line deletes the whole line
       and a trailing one leaves no trailing blanks behind. The engine builds the
-      [unused-allow] audit's deletion fix from it; deleting an attribute never
-      changes program behavior, so the fix is safe by construction. *)
+      [unused-allow] audit's deletion fix from it. The fix is unsafe: a
+      directive that matches nothing may name a rule that regressed, and its
+      deletion would erase the acceptance silently. *)
 
   val pp : Format.formatter -> t -> unit
   (** [pp ppf d] formats [d] for debugging. The output is not stable. *)
@@ -108,8 +102,12 @@ module Malformed : sig
   (** The type for rejection reasons. *)
   type problem =
     | Unknown_name of string
-        (** A [litany.]-namespaced attribute that is neither [litany.allow] nor
-            [litany.expect] — the carried string is the written name. *)
+        (** A [litany.]-namespaced attribute that is neither [litany.allow],
+            [litany.expect] nor [litany.root] — the carried string is the
+            written name. *)
+    | Root
+        (** [litany.root], retired: an [allow] for [dead-code] on the
+            declaration replaces it. *)
     | Not_a_string  (** The payload is not a single string literal. *)
     | Missing_colon  (** No [':'] separates rule name and reason. *)
     | Missing_rule  (** Nothing before the [':']. *)
@@ -119,11 +117,6 @@ module Malformed : sig
 
   type t
   (** The type for malformed declarations. *)
-
-  val kind : t -> Directive.kind option
-  (** [kind m] is the kind the attribute's name declared, or [None] for
-      {!Unknown_name} — the engine reports a kind-less malformation under the
-      [allow] audit. *)
 
   val problem : t -> problem
   (** [problem m] is why the declaration was rejected. *)
@@ -155,6 +148,14 @@ val of_structure : source_length:int -> Parsetree.structure -> t
     to it (a [source_length] shorter than a floating attribute is clamped so the
     scope stays a valid span; the match then finds nothing and the audit
     surfaces it). Attributes outside [litany.]'s namespace are ignored. *)
+
+val interface_malformed : Typedtree.signature -> Malformed.t list
+(** [interface_malformed sg] is the malformed [litany.] attributes of the
+    interface [sg], in source order, by the same grammar as {!of_structure}.
+    The engine matches no directive written in an interface (no finding there
+    answers to one; the dead-code collector reads an [allow] for [dead-code]
+    there itself), but a malformed or retired attribute is reported wherever it
+    is written. Spans are byte offsets in the interface source. *)
 
 val directives : t -> Directive.t list
 (** [directives p] is the valid directives in source order of their attributes.

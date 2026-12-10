@@ -65,5 +65,5 @@ directory, which names it: the kind-gated rules run, nothing is withheld.
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
   $ litany unit inv --cmt $CMT --source inv.ml 2>&1; echo "exit=$?"
-  28 rules selected · 1 of 1 unit judged · 0 findings · 1 suppressed
+  28 rules selected · 1 of 1 unit judged · 0 findings · 1 accepted
   exit=0

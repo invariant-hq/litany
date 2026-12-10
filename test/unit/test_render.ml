@@ -197,7 +197,7 @@ let golden_tests =
             \  hint: spell it 42\n\n\
              1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding\n"
             (render (report ~rules:[ hinted ] [ entry_a () ])));
-      test "suppressed findings count in the summary; notes follow it"
+      test "accepted findings count in the summary; notes follow it"
         (fun () ->
           let aliased =
             Rule.expr
@@ -217,7 +217,7 @@ let golden_tests =
           in
           equal string
             "1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 0 findings \
-             \xc2\xb7 1 suppressed\n\
+             \xc2\xb7 1 accepted\n\
              note fixtures/engine/allow/ali.ml: suppression attribute names \
              \"old-flag-int\"; the rule is now \"flag-int\" \xe2\x80\x94 \
              update the attribute\n"

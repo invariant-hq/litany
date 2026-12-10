@@ -65,7 +65,8 @@ module Decl : sig
   (** [v ~uid ~owner ~root] is the declaration [uid], owned by the compilation
       unit named [owner], live a priori iff [root]. Roots are explicit and
       computed by the caller — public-library exports, executable entry modules,
-      [[@litany.root]] annotations — the solver never infers one. *)
+      declarations carrying an allow for [dead-code] — the solver never infers
+      one. *)
 
   val uid : t -> Uid.t
   (** [uid decl] is the declaration's identity. *)

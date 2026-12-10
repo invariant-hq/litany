@@ -72,10 +72,10 @@ let cor02 =
   let ( <> ) (_ : int list) (_ : int list) = false in
   if List.length xs > 0 (* FIRE *) then xs <> [] else false
 
-(* An expected finding's fix still lands in the golden: the rule suites
-   are the sole place expected findings' fixes apply. *)
+(* An accepted finding's fix still lands in the golden: the rule suites
+   are the sole place accepted findings' fixes apply. *)
 let expected_empty ys = ys = []
-[@@litany.expect "needless-list-length: golden-leg pin"]
+[@@litany.allow "needless-list-length: golden-leg pin"]
 
 (* Adopted from the prior implementation's suite: the prefix
    spelling is the same typedtree shape as the infix one — the prior

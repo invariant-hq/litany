@@ -6,7 +6,7 @@
 (* Engine-end-to-end suite for the unused-export project rule, over a
    compiled multi-unit fixture workspace: one unwrapped library (mli-backed
    units, an mli-side include re-export, a module ascription, a
-   [@litany.root] annotation) plus one executable. Every library is public,
+   dead-code allow) plus one executable. Every library is public,
    so the suite runs the rule closed-world to make the library's exports
    candidates; [open_rule] is the default. *)
 
@@ -85,7 +85,7 @@ let findings =
            absence: uexp_api.unused (unit-level shield — uexp_main
            references Uexp_api), uexp_incl.v / the include's origin (used by
            uexp_main under the foreign interface identity), kept
-           ([@litany.root]), and every export of the executable (it has
+           (an allow for dead-code), and every export of the executable (it has
            none). *)
           let rep = Support.project_report [ rule ] (units ()) in
           no_failures rep;

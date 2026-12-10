@@ -85,9 +85,6 @@ let report_lines rep =
       (fun (r, f, reason) -> "suppressed " ^ finding_line r f ^ " " ^ reason)
       (R.suppressed rep)
   @ List.map
-      (fun (r, f, reason) -> "expected " ^ finding_line r f ^ " " ^ reason)
-      (R.expected rep)
-  @ List.map
       (fun (f : R.failure) -> "failure " ^ f.rule ^ ": " ^ f.message)
       (R.failures rep)
   @ List.map (fun (p, n) -> "note " ^ p ^ ": " ^ n) (R.notes rep)
@@ -185,11 +182,11 @@ let check_fixed ?(unsafe = false) rule ~source ~cmt ~golden =
        (fun (f : Litany.Engine.Report.failure) -> f.rule ^ ": " ^ f.message)
        (Litany.Engine.Report.failures rep));
   equal ~msg:"dropped findings" int 0 (Litany.Engine.Report.dropped rep);
-  (* Kept findings plus expected findings: the suites are the sole place
-     expected findings' fixes apply, producing the [.fixed] golden. *)
+  (* Kept findings plus accepted ones: the suites are the sole place an
+     accepted finding's fix applies, producing the [.fixed] golden. *)
   let findings =
     Litany.Engine.Report.findings rep
-    @ List.map (fun (r, f, _) -> (r, f)) (Litany.Engine.Report.expected rep)
+    @ List.map (fun (r, f, _) -> (r, f)) (Litany.Engine.Report.suppressed rep)
   in
   if Litany.Rule.fix rule = Litany.Rule.Always then
     List.iter

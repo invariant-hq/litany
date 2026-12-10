@@ -73,8 +73,9 @@ pages.
   deterministic
 
 Suppression and fixes: an allow'd finding is never fixed — its line keeps
-its bytes — while the stale allow's own unused-allow audit carries the
-deletion fix and --fix removes the attribute.
+its bytes — while the stale allow's own unused-allow audit carries an
+unsafe deletion fix, so --fix alone keeps the attribute (a rule that
+regressed must not erase its acceptances).
 
   $ cp -RL ../fixture_allow proja && chmod -R u+w proja && cd proja
   $ cat > dune-project <<'EOP'
@@ -82,9 +83,9 @@ deletion fix and --fix removes the attribute.
   > EOP
   $ env -u INSIDE_DUNE dune build --root . @check 2>/dev/null
   $ env -u INSIDE_DUNE litany check --built --fix
-  fix allowed.ml: 2 applied
-  pass 1: 2 fixes applied (1 file)
-  2 fixes applied — artifacts are now stale; rebuild and re-run to converge
+  fix allowed.ml: 1 applied, 1 more with --unsafe
+  pass 1: 1 fix applied (1 file)
+  1 fix applied — artifacts are now stale; rebuild and re-run to converge
   File "allowed.ml", line 2, characters 20-38:
   2 | let also_empty xs = List.length xs = 0
                           ^^^^^^^^^^^^^^^^^^
@@ -95,14 +96,14 @@ deletion fix and --fix removes the attribute.
   3 | let fine = 1 [@@litany.allow "needless-list-length: stale"]
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Warning 0 [unused-allow]: allow "needless-list-length" matched no finding
-    fix (safe): delete the unused allow
+    fix (unsafe): delete the unused allow
   
-  28 rules selected · 2 of 2 units judged · 2 findings (2 fixable) · 2 fixes applied · 1 facts-only · 1 suppressed
+  28 rules selected · 2 of 2 units judged · 2 findings (2 fixable) · 1 fix applied · 1 facts-only · 1 accepted
   [1]
   $ cat allowed.ml
   let is_empty xs = (List.length xs = 0) [@litany.allow "needless-list-length: benchmark helper"]
   let also_empty xs = xs = []
-  let fine = 1
+  let fine = 1 [@@litany.allow "needless-list-length: stale"]
 
 --fix never writes into a build tree: findings can anchor there when a
 unit file names a build-tree source, and fixing them would mutate dune's

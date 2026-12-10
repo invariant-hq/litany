@@ -33,7 +33,7 @@ happen to be named `pp` deliberately do not fire. Recorded false
 negatives: types declared in submodule signatures and interface types
 satisfied by an `include` in the implementation. An `equal` that
 exists only to feed a container functor is the accepted Pedantic
-price — `[@litany.expect]` covers it. No fix: naming and placing a
+price — `[@litany.allow]` covers it. No fix: naming and placing a
 printer is authorship.
 
 References: merlint E415 "Missing pretty printer".|}

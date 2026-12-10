@@ -24,7 +24,8 @@ analysis cannot see.
 
 Roots are explicit, computed from roster metadata: exports of
 libraries (every library is public)%s, the top level of executables and
-tests, and `[@litany.root "reason"]` annotations. Granularity is the
+tests, and declarations carrying `[@@litany.allow "dead-code: reason"]`
+(what such a declaration uses stays alive too). Granularity is the
 export row: value declarations only, and intra-unit dependencies are
 conservative — a live unit keeps every export its own implementation
 references alive, so a value used only by a dead sibling of a live

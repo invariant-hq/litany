@@ -4,17 +4,13 @@
   ---------------------------------------------------------------------------*)
 
 module Directive = struct
-  type kind = Allow | Expect
-
   type t = {
-    kind : kind;
     rule : string;
     reason : string;
     scope : Span.t;
     span : Span.t;
   }
 
-  let kind d = d.kind
   let rule d = d.rule
   let reason d = d.reason
   let scope d = d.scope
@@ -48,69 +44,57 @@ module Directive = struct
     | None -> Span.v ~start:left ~stop
 
   let pp ppf d =
-    Format.fprintf ppf "%s %S: %S at %a over %a"
-      (match d.kind with Allow -> "allow" | Expect -> "expect")
-      d.rule d.reason Span.pp d.span Span.pp d.scope
+    Format.fprintf ppf "allow %S: %S at %a over %a" d.rule d.reason Span.pp
+      d.span Span.pp d.scope
 end
 
-let reserved =
-  [ ("litany.allow", Directive.Allow); ("litany.expect", Directive.Expect) ]
+(* [litany.expect] is the deprecated spelling of [litany.allow], read
+   exactly as it: same matching, same audit. *)
+let reserved = [ "litany.allow"; "litany.expect" ]
 
 module Malformed = struct
   type problem =
     | Unknown_name of string
+    | Root
     | Not_a_string
     | Missing_colon
     | Missing_rule
     | Missing_reason
     | Invalid_reason
 
-  type t = { kind : Directive.kind option; problem : problem; span : Span.t }
+  type t = { problem : problem; span : Span.t }
 
-  let kind m = m.kind
   let problem m = m.problem
   let span m = m.span
 
   let message m =
-    let kind_word =
-      match m.kind with
-      | Some Directive.Allow | None -> "allow"
-      | Some Directive.Expect -> "expect"
-    in
     match m.problem with
     | Unknown_name name ->
         (* The whole did-you-mean — the near-miss policy, not just the
            edit-distance metric — is [Suggest]; never re-spell it
            with a local filter. *)
         let suggestion =
-          match Suggest.suggest ~candidates:(List.map fst reserved) name with
+          match Suggest.suggest ~candidates:[ "litany.allow" ] name with
           | None -> ""
           | Some r -> Printf.sprintf " (did you mean %S?)" r
         in
         Printf.sprintf "unknown attribute %S%s" name suggestion
+    | Root ->
+        "litany.root is retired \xe2\x80\x94 write [@@litany.allow \
+         \"dead-code: reason\"] on the declaration"
     | Not_a_string ->
-        Printf.sprintf
-          "malformed %s payload \xe2\x80\x94 expected one string literal \
-           \"rule-name: reason\""
-          kind_word
+        "malformed allow payload \xe2\x80\x94 expected one string literal \
+         \"rule-name: reason\""
     | Missing_colon ->
-        Printf.sprintf
-          "malformed %s payload \xe2\x80\x94 missing \":\" (expected \
-           \"rule-name: reason\")"
-          kind_word
+        "malformed allow payload \xe2\x80\x94 missing \":\" (expected \
+         \"rule-name: reason\")"
     | Missing_rule ->
-        Printf.sprintf
-          "malformed %s payload \xe2\x80\x94 missing rule name before \":\""
-          kind_word
+        "malformed allow payload \xe2\x80\x94 missing rule name before \":\""
     | Missing_reason ->
-        Printf.sprintf
-          "malformed %s payload \xe2\x80\x94 a reason is mandatory after \":\""
-          kind_word
+        "malformed allow payload \xe2\x80\x94 a reason is mandatory after \":\""
     | Invalid_reason ->
-        Printf.sprintf
-          "malformed %s payload \xe2\x80\x94 the reason must be one non-empty \
-           line"
-          kind_word
+        "malformed allow payload \xe2\x80\x94 the reason must be one non-empty \
+         line"
 
   let pp ppf m = Format.fprintf ppf "%s at %a" (message m) Span.pp m.span
 end
@@ -199,23 +183,18 @@ let record c (attr : Parsetree.attribute) ~scope =
   | None -> ()
   | Some span -> (
       let name = attr.attr_name.txt in
-      match List.assoc_opt name reserved with
-      | None ->
-          c.bad <-
-            { Malformed.kind = None; problem = Unknown_name name; span }
-            :: c.bad
-      | Some kind -> (
-          let fail problem =
-            c.bad <- { Malformed.kind = Some kind; problem; span } :: c.bad
-          in
-          match payload_string attr.attr_payload with
-          | None -> fail Malformed.Not_a_string
-          | Some s -> (
-              match parse_payload s with
-              | Error problem -> fail problem
-              | Ok (rule, reason) ->
-                  c.dirs <-
-                    { Directive.kind; rule; reason; scope; span } :: c.dirs)))
+      let fail problem = c.bad <- { Malformed.problem; span } :: c.bad in
+      if String.equal name "litany.root" then fail Malformed.Root
+      else if not (List.mem name reserved) then
+        fail (Malformed.Unknown_name name)
+      else
+        match payload_string attr.attr_payload with
+        | None -> fail Malformed.Not_a_string
+        | Some s -> (
+            match parse_payload s with
+            | Error problem -> fail problem
+            | Ok (rule, reason) ->
+                c.dirs <- { Directive.rule; reason; scope; span } :: c.dirs))
 
 let is_litany (attr : Parsetree.attribute) =
   let name = attr.attr_name.txt in
@@ -359,6 +338,41 @@ let of_structure ~source_length tree =
     malformed =
       List.sort (fun a b -> by_span a.Malformed.span b.Malformed.span) c.bad;
   }
+
+(* The interface's attributes come from its typed tree: the engine never
+   parses an interface, and no finding there answers to a directive, so only
+   the malformed (and the retired) are wanted. *)
+let interface_malformed (sg : Typedtree.signature) =
+  let c =
+    { dirs = []; bad = []; claimed = Hashtbl.create 1; source_length = 0 }
+  in
+  let d = Tast_iterator.default_iterator in
+  let check (attr : Parsetree.attribute) =
+    if is_litany attr then
+      match span_of_loc attr.attr_loc with
+      | None -> ()
+      | Some sp -> record c attr ~scope:sp
+  in
+  (* The hooks are [attributes] (the default one calls the default
+     [attribute] directly, never the iterator's) and [signature_item] (the
+     default skips a floating [Tsig_attribute]). *)
+  let it =
+    {
+      d with
+      Tast_iterator.attributes =
+        (fun sub attrs ->
+          List.iter check attrs;
+          d.attributes sub attrs);
+      signature_item =
+        (fun sub (si : Typedtree.signature_item) ->
+          (match si.sig_desc with
+          | Typedtree.Tsig_attribute attr -> check attr
+          | _ -> ());
+          d.signature_item sub si);
+    }
+  in
+  it.signature it sg;
+  List.sort (fun a b -> Span.compare a.Malformed.span b.Malformed.span) c.bad
 
 (* {1 Matching} *)
 

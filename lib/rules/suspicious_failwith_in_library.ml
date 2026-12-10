@@ -24,7 +24,7 @@ style established libraries practice, and the same reference-level
 check would flag them. A rule that cannot prove the defect and flags
 the practice is house policy by definition, so it sits in the
 `restriction` tier: off even under `--select all`, cherry-picked by a
-workspace whose libraries speak typed errors, with `[@litany.expect]`
+workspace whose libraries speak typed errors, with `[@litany.allow]`
 as the justification trail for the trampolines it cannot see.
 
 Fires once per resolved reference to `Stdlib.failwith` — aliasing a
@@ -38,7 +38,7 @@ no kind is deliberately silent — a metadata-gated rule degrades to
 silence, never to guessing. A locally shadowed `failwith` resolves to a
 local declaration and never fires. Any enclosing `try` exempts,
 whatever its handler matches — a recorded false negative in the safe
-direction. Cross-function trampolines take one `[@litany.expect]`. No
+direction. Cross-function trampolines take one `[@litany.allow]`. No
 fix: the replacement error path is a design decision.
 
 References: Clippy `panic` (restriction); Ruff `TRY002`; zanuda

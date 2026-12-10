@@ -11,9 +11,10 @@
     from the explicit roots — and reports every exported value outside the
     closure, dead islands (mutually recursive included) whole. Roots: library
     exports (every library is public) unless [closed-world], the top level of
-    executables and tests, [[\@litany.root]] annotations. Value rows only;
-    intra-unit granularity is conservative (a live unit keeps its
-    internally-referenced exports alive — recorded false-negative direction).
+    executables and tests, declarations carrying an allow for [dead-code].
+    Value rows only; intra-unit granularity is conservative (a live unit keeps
+    its internally-referenced exports alive — recorded false-negative
+    direction).
     Withheld (with the blockers named) whenever any roster unit is a fact-skip,
     and blocked by the engine (the duplicates named) when two distinct units
     share one compilation unit name — unit names key cross-module identity, and

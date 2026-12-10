@@ -1,2 +1,2 @@
 val alone : int (* FIRE *)
-val kept : int [@@litany.root "external consumers exist"]
+val kept : int [@@litany.allow "dead-code: external consumers exist"]

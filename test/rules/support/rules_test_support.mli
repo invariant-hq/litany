@@ -37,7 +37,7 @@ val both_ways :
   (first_sets:bool -> Litany.Engine.Report.t) -> Litany.Engine.Report.t
 (** [both_ways run] is [run ~first_sets:true], after checking that
     [run ~first_sets:false] reports the same findings, suppressions,
-    expectations, failures, notes and drop count ([Litany.Engine.run
+    failures, notes and drop count ([Litany.Engine.run
     ~first_sets], [Litany.Rule.expr ?first]): a first set that misses a head
     silences its rule there rather than failing, so every fixture runs both
     ways. {!report} runs this way. *)
@@ -91,12 +91,12 @@ val check_fixed :
   unit
 (** [check_fixed r ~source ~cmt ~golden] asserts the fix round-trip over the
     engine end to end: no rule failures and nothing dropped; an [Always] promise
-    puts a fix on every kept and expected finding; the fixes of the kept {e and}
-    expected findings — the rule suites are the sole place expected findings'
-    fixes apply — plan without conflicts (a conflict is a fixture defect: split
-    the fixture); and patching [source]'s bytes with the selected fixes yields
-    exactly [golden]'s bytes. Pure planning and patching ({!Litany.Apply.plan},
-    {!Litany.Apply.patch}) — no file is written. The golden's own compilation is
+    puts a fix on every kept and accepted finding; the fixes of the kept {e and}
+    accepted ([allow]-hidden) findings — the rule suites are the sole place
+    accepted findings' fixes apply — plan without conflicts (a conflict is a
+    fixture defect: split the fixture); and patching [source]'s bytes with the
+    selected fixes yields exactly [golden]'s bytes. Pure planning and patching
+    ({!Litany.Apply.plan}, {!Litany.Apply.patch}) — no file is written. The golden's own compilation is
     each fixture's plain dune rule: the fixture directory copies the golden to a
     module of its own and builds it, and the suite depends on the resulting cmt,
     so [dune runtest] proves Safe is a compiled golden, not a vibe.

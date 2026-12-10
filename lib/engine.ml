@@ -30,10 +30,8 @@ module Report = struct
         (** The generated marker: [Some why] is a facts-only unit. *)
     kept : (string * Finding.t) list;  (** (rule name, finding). *)
     audits : (string * Finding.t) list;
-    suppressed : (Suppress.Directive.kind * string * string * Finding.t) list;
-        (** (directive kind, rule, reason, finding), emission order — the claim
-            is typed at the source, so [expected] is a filter, never a second
-            list. *)
+    suppressed : (string * string * Finding.t) list;
+        (** (rule, reason, finding), emission order. *)
     notes : string list;
     dropped : int;
     degradations : degradation list;
@@ -55,7 +53,7 @@ module Report = struct
      [iter_findings] stays allocation-free per call. Demoting rebuilds them. *)
   type view = {
     v_findings : (string * Rule.Severity.t * Finding.t) list;
-    v_suppressed : (Suppress.Directive.kind * string * string * Finding.t) list;
+    v_suppressed : (string * string * Finding.t) list;
   }
 
   type t = {
@@ -104,9 +102,9 @@ module Report = struct
 
   let compare_reported (r1, _, f1) (r2, _, f2) = compare_keyed r1 f1 r2 f2
 
-  let compare_suppressed (k1, r1, why1, f1) (k2, r2, why2, f2) =
+  let compare_suppressed (r1, why1, f1) (r2, why2, f2) =
     let c = compare_keyed r1 f1 r2 f2 in
-    if c <> 0 then c else compare (k1, why1) (k2, why2)
+    if c <> 0 then c else String.compare why1 why2
 
   (* Two roster entries for one source path — two artifact copies of
      one unit — emit identical rows; sorting makes the copies adjacent and an
@@ -278,14 +276,7 @@ module Report = struct
 
   let suppressed rep =
     List.map
-      (fun (_, rule, reason, f) -> (rule, f, reason))
-      (Lazy.force rep.view).v_suppressed
-
-  let expected rep =
-    List.filter_map
-      (function
-        | Suppress.Directive.Expect, rule, reason, f -> Some (rule, f, reason)
-        | Suppress.Directive.Allow, _, _, _ -> None)
+      (fun (rule, reason, f) -> (rule, f, reason))
       (Lazy.force rep.view).v_suppressed
 
   let degradation_message = function
@@ -408,7 +399,7 @@ module Report = struct
                       audits = List.filter (fun (_, f) -> elsewhere f) c.audits;
                       suppressed =
                         List.filter
-                          (fun (_, _, _, f) -> elsewhere f)
+                          (fun (_, _, f) -> elsewhere f)
                           c.suppressed;
                     } ))
           rep.rows
@@ -697,9 +688,8 @@ let inline_regions text =
    gated audits are live for it. *)
 
 let audit_allow = "unused-allow"
-let audit_expect = "unfulfilled-expect"
-let audit_rules = [ audit_allow; audit_expect ]
-let engine_owned n = String.equal n audit_allow || String.equal n audit_expect
+let audit_rules = [ audit_allow ]
+let engine_owned n = String.equal n audit_allow
 
 type rule_status =
   | Runs  (** Selected and locally dispatched: matching and audits live. *)
@@ -791,10 +781,8 @@ type unit_result = {
       (** (rule, offset-consistent, finding), emission order — the bool is the
           emit contract's consistency verdict, carried so suppression never
           matches the offsets the contract distrusts. *)
-  unit_suppressed :
-    (Suppress.Directive.kind * string * string * Finding.t) list;
-      (** (directive kind, rule, reason, finding), emission order — the claim is
-          typed at the source; [expect]'s subset is a filter downstream. *)
+  unit_suppressed : (string * string * Finding.t) list;
+      (** (rule, reason, finding), emission order. *)
   unit_audits : (string * Finding.t) list;
       (** (audit rule, finding), attribute order. *)
   unit_notes : string list;  (** Deduplicated, attribute order. *)
@@ -1456,25 +1444,18 @@ let analyze ~kinds ~suppress u =
            stale attribute (widened over adjacent blanks — whole line when it
            owns one). Directive spans come from the pre-PPX parse of the
            editable source, so the coordinates are editable-source bytes even
-           in preprocessed units and [Safe] stands; deleting an attribute
-           never changes behavior. *)
+           in preprocessed units. Unsafe: an allow that matches nothing may
+           name a rule that regressed, and [--fix] alone must not erase the
+           acceptance with it. *)
         let deletion_fix d =
-          Fix.v Fix.Safe ~title:"delete the unused allow"
+          Fix.v Fix.Unsafe ~title:"delete the unused allow"
             [ { Fix.span = D.deletion ~source:text d; text = "" } ]
-        in
-        let audit_name = function
-          | D.Allow -> audit_allow
-          | D.Expect -> audit_expect
         in
         List.iter
           (fun d ->
-            let name = audit_name (D.kind d) in
-            let word =
-              match D.kind d with D.Allow -> "allow" | D.Expect -> "expect"
-            in
             match suppress.resolve (D.rule d) with
             | Engine_owned ->
-                audit_at name (D.span d)
+                audit_at audit_allow (D.span d)
                   (Printf.sprintf "%S is engine-owned and cannot be suppressed"
                      (D.rule d))
             | Unknown hint ->
@@ -1483,7 +1464,7 @@ let analyze ~kinds ~suppress u =
                   | Some c -> Printf.sprintf " (did you mean %S?)" c
                   | None -> ""
                 in
-                audit_at name (D.span d)
+                audit_at audit_allow (D.span d)
                   (Printf.sprintf "unknown rule %S%s" (D.rule d) hint)
             | Known { canonical; alias; status } -> (
                 if alias then
@@ -1495,9 +1476,14 @@ let analyze ~kinds ~suppress u =
                     :: !notes;
                 match status with
                 | Text ->
-                    audit_at name (D.span d)
+                    audit_at audit_allow (D.span d)
                       (Printf.sprintf
                          "text rule %S is not attribute-suppressible" canonical)
+                | Project when String.equal canonical "dead-code" ->
+                    (* Not inert: the dead-code collector reads an allow for
+                       [dead-code] on a declaration as a root of its
+                       reachability (RFC 0002, section 8). *)
+                    ()
                 | Project ->
                     (* ALT-PROJ-06 minimum: the directive is inert — project
                        findings never answer to attributes in this release —
@@ -1513,25 +1499,13 @@ let analyze ~kinds ~suppress u =
                 | Runs ->
                     if Hashtbl.mem failed canonical || consumed d then ()
                     else
-                      let fix =
-                        match D.kind d with
-                        | D.Allow -> Some (deletion_fix d)
-                        | D.Expect -> None
-                        (* an unfulfilled expect wants the finding back, not
-                           the attribute gone — no fix *)
-                      in
-                      audit_at ?fix name (D.span d)
-                        (Printf.sprintf "%s %S matched no finding" word
+                      audit_at ~fix:(deletion_fix d) audit_allow (D.span d)
+                        (Printf.sprintf "allow %S matched no finding"
                            canonical)))
           (Suppress.directives p);
         List.iter
           (fun m ->
-            let name =
-              match Suppress.Malformed.kind m with
-              | Some D.Expect -> audit_expect
-              | Some D.Allow | None -> audit_allow
-            in
-            audit_at name
+            audit_at audit_allow
               (Suppress.Malformed.span m)
               (Suppress.Malformed.message m))
           (Suppress.malformed p);
@@ -1544,15 +1518,34 @@ let analyze ~kinds ~suppress u =
         let claimed = List.rev !hidden in
         ( kept,
           List.map
-            (fun (d, rname, f) -> (D.kind d, rname, D.reason d, f))
+            (fun (d, rname, f) -> (rname, D.reason d, f))
             claimed,
           List.rev !audits,
           dedup (List.rev !notes) )
   in
+  (* The paired interface: no directive there matches a finding, but a
+     malformed or retired [litany.] attribute is reported where it is
+     written, anchored in the interface source. The cmti is decoded only
+     when the interface source can spell one. *)
+  let intf_audits =
+    match Unit.interface_source u with
+    | Some isrc when Suppress.spelled (Source.contents isrc) -> (
+        match Unit.interface u with
+        | None -> []
+        | Some sg ->
+            List.filter_map
+              (fun m ->
+                Option.map
+                  (fun loc ->
+                    (audit_allow, Finding.v ~loc (Suppress.Malformed.message m)))
+                  (Source.location isrc (Suppress.Malformed.span m)))
+              (Suppress.interface_malformed sg))
+    | _ -> []
+  in
   {
     kept;
     unit_suppressed;
-    unit_audits;
+    unit_audits = unit_audits @ intf_audits;
     unit_notes;
     unit_dropped = !dropped;
     unit_degraded = !parse_demand_failed;
@@ -1582,11 +1575,12 @@ let analyze ~kinds ~suppress u =
    seam). v4: the row records the unit's load path and the interface
    lookups it performed, so a cached row can be re-checked against the
    interfaces on disk before it replays. v5: findings carry a hint, and
-   fixes are proven text. The cache key's binary digest
-   already invalidates across the schema change; the version line is the
-   same defense for any other byte source. *)
+   fixes are proven text. v6: suppressions lose their kind (one
+   attribute). The cache key's binary digest already invalidates across the
+   schema change; the version line is the same defense for any other byte
+   source. *)
 
-let payload_magic = "litany-unit-payload-v5\n"
+let payload_magic = "litany-unit-payload-v6\n"
 
 let encode_payload (c : Report.contribution) =
   payload_magic ^ Marshal.to_string c []

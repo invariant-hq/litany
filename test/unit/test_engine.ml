@@ -800,7 +800,7 @@ let suppressed_t = list (quad string int int string)
 let suppression_tests =
   group "suppression"
     [
-      test "allow and a fulfilled expect hide; stale directives audit"
+      test "allow and expect (read as allow) hide; stale directives audit"
         (fun () ->
           let rep = run ~rules:[ flag_int () ] [ allow_entry alw_source ] in
           let unused =
@@ -816,17 +816,14 @@ let suppression_tests =
                 fst (where alw_source "42"),
                 snd (where alw_source "42") );
               ("unused-allow", alw_source, fst unused, snd unused);
-              ( "unfulfilled-expect",
-                alw_source,
-                fst unfulfilled,
-                snd unfulfilled );
+              ("unused-allow", alw_source, fst unfulfilled, snd unfulfilled);
             ]
             (shape rep);
           equal (list string)
             [
               "int constant";
               "allow \"flag-int\" matched no finding";
-              "expect \"flag-int\" matched no finding";
+              "allow \"flag-int\" matched no finding";
             ]
             (messages rep);
           (* The typedtree's span for a parenthesized expression includes
@@ -934,9 +931,7 @@ let suppression_tests =
           raises_match
             (function Invalid_argument _ -> true | _ -> false)
             (fun () ->
-              run
-                ~catalog:[ flag_int ~name:"unfulfilled-expect" () ]
-                ~rules:[] []
+              run ~catalog:[ flag_int ~name:"unused-allow" () ] ~rules:[] []
               |> ignore));
       test "a floating directive covers the rest of the file" (fun () ->
           let rep = run ~rules:[ flag_int () ] [ allow_entry flo_source ] in
@@ -1049,8 +1044,8 @@ let suppression_tests =
               "mangled";
               "allow \"flag-int\" matched no finding";
               "allow \"flag-int\" matched no finding";
-              "expect \"flag-int\" matched no finding";
-              "expect \"flag-int\" matched no finding";
+              "allow \"flag-int\" matched no finding";
+              "allow \"flag-int\" matched no finding";
             ]
             (messages rep);
           equal int 1 (Report.exit_code rep));
@@ -1089,12 +1084,12 @@ let suppression_tests =
                (Report.suppressed rep)));
     ]
 
-(* {1 Fix channel: audit fixes and the expected subset} *)
+(* {1 Fix channel: audit fixes} *)
 
 let fix_channel_tests =
   group "fix channel"
     [
-      test "a stale allow's audit carries the safe deletion fix" (fun () ->
+      test "a stale allow's audit carries the unsafe deletion fix" (fun () ->
           let rep = run ~rules:[ flag_int () ] [ allow_entry alw_source ] in
           let audit =
             List.find (fun (r, _) -> r = "unused-allow") (Report.findings rep)
@@ -1102,7 +1097,8 @@ let fix_channel_tests =
           match Finding.fix (snd audit) with
           | None -> failf "unused-allow shipped no fix"
           | Some fx ->
-              is_true ~msg:"safe" (Litany.Fix.applicability fx = Litany.Fix.Safe);
+              is_true ~msg:"unsafe"
+                (Litany.Fix.applicability fx = Litany.Fix.Unsafe);
               equal string "delete the unused allow" (Litany.Fix.title fx);
               (* One deletion edit: the attribute span widened over the
                  blank before it — editable-source coordinates. *)
@@ -1116,28 +1112,24 @@ let fix_channel_tests =
                    (fun (e : Litany.Fix.edit) ->
                      (Litany.Span.start e.span, Litany.Span.stop e.span, e.text))
                    (Litany.Fix.edits fx)));
-      test "an unfulfilled expect ships no fix" (fun () ->
+      test "a stale expect's audit is an unused allow's, fix included"
+        (fun () ->
           let rep = run ~rules:[ flag_int () ] [ allow_entry alw_source ] in
+          let at =
+            fst (where alw_source {|[@litany.expect "flag-int: silent"]|})
+          in
           let audit =
             List.find
-              (fun (r, _) -> r = "unfulfilled-expect")
+              (fun (r, f) ->
+                r = "unused-allow"
+                && (Finding.loc f).Location.loc_start.pos_cnum = at)
               (Report.findings rep)
           in
-          is_none (Finding.fix (snd audit)));
-      test "expected is the expect-claimed subset of suppressed" (fun () ->
-          let rep = run ~rules:[ flag_int () ] [ allow_entry alw_source ] in
-          let shape l =
-            List.map
-              (fun (rule, f, reason) ->
-                ((Finding.loc f).Location.loc_start.pos_cnum, rule, reason))
-              l
-          in
-          let d43 = {|(43 [@litany.expect "flag-int: fires"])|} in
-          equal
-            (list (triple int string string))
-            [ (fst (where alw_source d43), "flag-int", "fires") ]
-            (shape (Report.expected rep));
-          equal int 2 (List.length (Report.suppressed rep)));
+          match Finding.fix (snd audit) with
+          | None -> failf "the stale expect's audit shipped no fix"
+          | Some fx ->
+              is_true ~msg:"unsafe"
+                (Litany.Fix.applicability fx = Litany.Fix.Unsafe));
     ]
 
 let report_tests =

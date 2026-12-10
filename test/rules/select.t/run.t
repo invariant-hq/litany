@@ -98,9 +98,9 @@ run, so absence proves nothing).
   3 | let fine = 1 [@@litany.allow "needless-list-length: stale"]
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Warning 0 [unused-allow]: allow "needless-list-length" matched no finding
-    fix (safe): delete the unused allow
+    fix (unsafe): delete the unused allow
   
-  28 rules selected · 2 of 2 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 facts-only · 1 suppressed
+  28 rules selected · 2 of 2 units judged · 2 findings (2 fixable — run `litany check --fix`) · 1 facts-only · 1 accepted
   [1]
 
   $ litany check --built --ignore needless-list-length

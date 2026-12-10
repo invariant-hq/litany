@@ -598,7 +598,7 @@ let fix_arg =
      $(b,dune promote) applies them (without the field dune discards \
      corrections silently, so the run's note always names it); at any other \
      in-dune vantage $(b,--fix) refuses toward that stanza or the terminal. \
-     Findings hidden by [@litany.allow]/[@litany.expect] are never fixed."
+     Findings hidden by [@litany.allow] are never fixed."
   in
   Arg.(value & flag & info [ "fix" ] ~doc)
 
@@ -714,10 +714,9 @@ let man =
       "$(b,--select) and $(b,--ignore) choose the rules before analysis — an \
        unselected rule is not run at all. To silence one finding, annotate the \
        code instead: [@litany.allow \"rule-name: reason\"] on the construct \
-       (floating [@@@litany.allow ...] covers the rest of the file), and \
-       [@litany.expect ...] to also require the finding. A directive that \
-       hides nothing while its rule ran is itself a finding (unused-allow, \
-       unfulfilled-expect).";
+       (floating [@@@litany.allow ...] covers the rest of the file); the \
+       reason is mandatory. A directive that hides nothing while its rule \
+       ran is itself a finding (unused-allow).";
   ]
 
 let explain_withheld_arg =

@@ -120,7 +120,7 @@ let man =
     `P
       "The default rule set runs; the workspace $(b,litany) file is not read — \
        a build rule must mean the same thing on every checkout. Attribute \
-       suppression ([@litany.allow]/[@litany.expect]) works as everywhere.";
+       suppression ([@litany.allow]) works as everywhere.";
   ]
 
 let cmd =

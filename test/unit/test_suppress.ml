@@ -45,6 +45,7 @@ let one_malformed src =
 
 let problem_name = function
   | M.Unknown_name n -> "unknown-name:" ^ n
+  | M.Root -> "root"
   | M.Not_a_string -> "not-a-string"
   | M.Missing_colon -> "missing-colon"
   | M.Missing_rule -> "missing-rule"
@@ -58,17 +59,20 @@ let payload_tests =
           let d =
             one_directive {|let a = (1 [@litany.allow "flag-int: reason"])|}
           in
-          is_true (D.kind d = D.Allow);
           equal string "flag-int" (D.rule d);
           equal string "reason" (D.reason d));
-      test "expect is the other kind" (fun () ->
-          let d = one_directive {|let a = (1 [@litany.expect "r: fires"])|} in
-          is_true (D.kind d = D.Expect));
+      test "expect, deprecated, reads exactly as allow" (fun () ->
+          let src = {|let a = (1 [@litany.expect "r: fires"])|} in
+          let d = one_directive src in
+          equal string "r" (D.rule d);
+          equal string "fires" (D.reason d);
+          equal span_t
+            (find src "(1 [@litany.expect \"r: fires\"])")
+            (D.scope d));
       test "blanks around the dot still spell the attribute id" (fun () ->
           let d =
             one_directive {|let a = (1 [@litany . allow "flag-int: spaced"])|}
           in
-          is_true (D.kind d = D.Allow);
           equal string "flag-int" (D.rule d));
       test "trims horizontal whitespace around rule and reason" (fun () ->
           let d =
@@ -82,7 +86,6 @@ let payload_tests =
             one_malformed {|let a = (1 [@litany.allow "no colon here"])|}
           in
           equal string "missing-colon" (problem_name (M.problem m));
-          is_true (M.kind m = Some D.Allow);
           equal string
             "malformed allow payload \xe2\x80\x94 missing \":\" (expected \
              \"rule-name: reason\")"
@@ -95,7 +98,10 @@ let payload_tests =
             one_malformed {|let a = (1 [@litany.expect "flag-int:  "])|}
           in
           equal string "missing-reason" (problem_name (M.problem m));
-          is_true (M.kind m = Some D.Expect));
+          equal string
+            "malformed allow payload \xe2\x80\x94 a reason is mandatory after \
+             \":\""
+            (M.message m));
       test "a reason spanning lines is invalid" (fun () ->
           let m =
             one_malformed "let a = (1 [@litany.allow \"r: two\\nlines\"])"
@@ -109,14 +115,20 @@ let payload_tests =
       test "an unknown litany attribute suggests the nearest reserved name"
         (fun () ->
           let m = one_malformed {|let a = (1 [@litany.alow "r: x"])|} in
-          is_true (M.kind m = None);
           equal string
             "unknown attribute \"litany.alow\" (did you mean \"litany.allow\"?)"
             (M.message m));
-      test "an unknown litany attribute far from both names gets no hint"
+      test "an unknown litany attribute far from allow gets no hint"
         (fun () ->
-          let m = one_malformed {|let a = (1 [@litany.root "r: x"])|} in
-          equal string "unknown attribute \"litany.root\"" (M.message m));
+          let m = one_malformed {|let a = (1 [@litany.frobnicate "r: x"])|} in
+          equal string "unknown attribute \"litany.frobnicate\"" (M.message m));
+      test "litany.root is retired and names its replacement" (fun () ->
+          let m = one_malformed {|let a = 1 [@@litany.root "kept"]|} in
+          equal string "root" (problem_name (M.problem m));
+          equal string
+            "litany.root is retired \xe2\x80\x94 write [@@litany.allow \
+             \"dead-code: reason\"] on the declaration"
+            (M.message m));
       test "attributes outside the litany namespace are ignored" (fun () ->
           let p =
             policy {|let[@inline] a = (1 [@warning "-a"]) [@@deprecated]|}
@@ -314,8 +326,7 @@ let check_policy_spans src =
 
 (* A directive's observable shape, for the determinism comparison. *)
 let directive_repr d =
-  ( (match D.kind d with D.Allow -> "allow" | D.Expect -> "expect"),
-    D.rule d,
+  ( D.rule d,
     D.reason d,
     (Span.start (D.span d), Span.stop (D.span d)),
     (Span.start (D.scope d), Span.stop (D.scope d)) )

@@ -399,7 +399,7 @@ let text ?(color = false) ?(fixes = `Hint) ?(notes_detail = false)
   let facts_only = count s.facts_only "facts-only" in
   let dropped = count s.dropped "dropped" in
   let degraded = count s.degraded "degraded" in
-  let suppressed = count s.suppressed "suppressed" in
+  let suppressed = count s.suppressed "accepted" in
   (* The selection denominator opens the line: "0 findings" means nothing
      without how many rules looked; then how many units were judged out of
      how many the run was asked about, and every cause of what was not
@@ -699,6 +699,25 @@ let json ppf rep =
       str note;
       Buffer.add_char buf '}')
     (Engine.Report.notes rep);
+  (* Each accepted finding with the reason its [allow] gives: the count
+     above is [suppressed]; these are its rows. *)
+  Buffer.add_string buf "],\"accepted\":[";
+  List.iteri
+    (fun i (rule, f, reason) ->
+      let loc = Finding.loc f in
+      if i > 0 then Buffer.add_char buf ',';
+      Buffer.add_string buf "{\"rule\":";
+      str rule;
+      Buffer.add_char buf ',';
+      bytes_field "file" loc.Location.loc_start.pos_fname;
+      Buffer.add_char buf ',';
+      loc_fields loc;
+      Buffer.add_string buf ",\"message\":";
+      str (Finding.message f);
+      Buffer.add_string buf ",\"reason\":";
+      str reason;
+      Buffer.add_char buf '}')
+    (Engine.Report.suppressed rep);
   raw "],\"dropped\":%d,\"roster\":[" s.dropped;
   (* One object per selected project rule — the disposition algebra,
      structured: [state] is [ran] or the block's kind, with the block's own

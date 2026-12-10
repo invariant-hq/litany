@@ -30,7 +30,7 @@ them in test code, the sampled remainder contract-true). A partial
 eliminator is a finding only where the house has banned the idiom in
 favor of total spellings, so the rule is house policy in the
 `restriction` tier — off even under `--select all`, cherry-picked by
-exact name, with `[@litany.expect]` as the per-call justification
+exact name, with `[@litany.allow]` as the per-call justification
 trail.
 
 Fires once per reference that resolves to a listed `Stdlib` declaration

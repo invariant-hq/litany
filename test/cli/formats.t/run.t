@@ -55,7 +55,7 @@ summary trailer. CI reads the trailer; bots read the fix edits.
 
   $ env -u INSIDE_DUNE litany check --built --format json; echo "exit=$?"
   {"rule":"needless-list-length","severity":"warning","file":"length.ml","line":1,"col":18,"end_line":1,"end_col":36,"message":"comparison through List.length is a needless emptiness test","fix":{"title":"compare with []","replacement":"xs = []","applicability":"safe","edits":[{"start":18,"stop":36,"text":"xs = []"}]}}
-  {"summary":{"schema":1,"rules_selected":28,"findings":1,"fixable":1,"units":3,"linted":2,"facts_only":1,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"vouched":true,"skipped":[],"failures":[],"degraded":[],"notes":[{"path":"_build/default/fmtlib.ml-gen","note":"generated (path ends in .ml-gen) — facts-only"}],"dropped":0,"roster":[],"withheld":[],"exit":1}}
+  {"summary":{"schema":1,"rules_selected":28,"findings":1,"fixable":1,"units":3,"linted":2,"facts_only":1,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"vouched":true,"skipped":[],"failures":[],"degraded":[],"notes":[{"path":"_build/default/fmtlib.ml-gen","note":"generated (path ends in .ml-gen) — facts-only"}],"accepted":[],"dropped":0,"roster":[],"withheld":[],"exit":1}}
   exit=1
 
 github: workflow annotations — 1-based columns, the fix appended to the
@@ -101,5 +101,5 @@ json the trailer alone — exit 0.
   $ env -u INSIDE_DUNE litany check --built --format github --ignore needless-list-length; echo "exit=$?"
   exit=0
   $ env -u INSIDE_DUNE litany check --built --format json --ignore needless-list-length; echo "exit=$?"
-  {"summary":{"schema":1,"rules_selected":27,"findings":0,"fixable":0,"units":3,"linted":2,"facts_only":1,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"vouched":true,"skipped":[],"failures":[],"degraded":[],"notes":[{"path":"_build/default/fmtlib.ml-gen","note":"generated (path ends in .ml-gen) — facts-only"}],"dropped":0,"roster":[],"withheld":[],"exit":0}}
+  {"summary":{"schema":1,"rules_selected":27,"findings":0,"fixable":0,"units":3,"linted":2,"facts_only":1,"suppressed":0,"not_judged":0,"ignored":0,"rules_withheld":0,"build_failed":false,"vouched":true,"skipped":[],"failures":[],"degraded":[],"notes":[{"path":"_build/default/fmtlib.ml-gen","note":"generated (path ends in .ml-gen) — facts-only"}],"accepted":[],"dropped":0,"roster":[],"withheld":[],"exit":0}}
   exit=0
