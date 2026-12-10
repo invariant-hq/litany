@@ -166,9 +166,10 @@ each rule's exact claim and its recorded conservatisms.
 
 A root is never a candidate. The roots are:
 
-- exports of public (or unknown-visibility) libraries — external
-  consumers exist outside any universe litany can enumerate. `(closed-world
-  true)` in the config file removes this default; see
+- exports of libraries — every library is public, with or without a
+  `public_name`: external consumers exist outside any universe litany can
+  enumerate. `(closed-world true)` in the config file removes this
+  default; see
   [configuration.md](configuration.md);
 - the top level of executables and tests;
 - declarations annotated with a reason:
@@ -188,7 +189,7 @@ emitted over a partial universe. The summary names the blockers, and
 rules were not judged, so the run is not clean (exit 1):
 
 ```
-$ litany check --no-build --select unused-export,dead-code --explain-withheld
+$ litany check --built --select unused-export,dead-code --explain-withheld
 File "lib/legacy.ml", line 1:
 Warning 0 [not-judged]: stale — the source changed since the compiler read it [stale]
   Hint: build, then check again
@@ -207,8 +208,10 @@ $ litany check --select unused-export,dead-code --explain-withheld | tail -1
 withheld: nothing — dead-code, unused-export ran over the complete universe
 ```
 
-Lanes without a full roster — the artifact walk, or a unit file without
-ownership metadata — never run project rules; the admission listing says
+A run that is not vouched — a unit file read without `--built`, a build
+that failed — never runs project rules, and neither does a unit file
+without ownership metadata; the admission listing says
+`roster: not vouched (project rules unavailable)` or
 `roster: none (project rules unavailable)`. See
 [build-integration.md](build-integration.md).
 

@@ -41,11 +41,12 @@ The standing corpus lanes: litany's own tree (the dogfood lane); the
 `.pkg` dependency store (~180 packages — litany's own dependency closure
 as dune builds it); and a large application codebase.
 
-The practiced run shape: `litany check --root DIR --cmt-root DIR
---no-build --select all,pedantic,restriction,nursery` — the full-catalog
-audit spelling, not `all`, because nursery, pedantic, and restriction
-rules are the ones needing evidence — read-only over the corpus's
-existing artifacts, run twice to confirm byte-identical output. Every
+The practiced run shape: `litany check --root DIR --built --select
+all,pedantic,restriction,nursery` after the corpus is built in place (a
+corpus dune does not build is a unit file: `--units FILE --built`) — the
+full-catalog audit spelling, not `all`, because nursery, pedantic, and
+restriction rules are the ones needing evidence — read-only over the
+corpus's existing artifacts, run twice to confirm byte-identical output. Every
 finding batch is triaged; the records travel in git history, and a
 nursery rule graduates only on a reviewed corpus record (see
 [rule-authoring.md](rule-authoring.md), The lifecycle). Changes to the

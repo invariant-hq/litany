@@ -47,16 +47,20 @@ $ echo $?
 ```
 
 What happened: litany ran `dune build @check` (which compiles every
-`.cmt`/`.cmti` without linking, incrementally), asked dune for the
-workspace layout once, admitted every unit whose artifact matches its
-source, and ran the default rule set.
+`.cmt`/`.cmti` without linking, incrementally), read the artifacts it
+left in `_build`, admitted every unit whose artifact matches its source,
+and ran the default rule set. The build exited 0, so the run is
+*vouched*: litany may rely on the build that made the artifacts, which
+preprocessed units and the whole-workspace rules need, and without which
+no run is clean.
 
-`--no-build` skips the build step. A source edited since the last build
-is then not judged, and the page says so, by cause, with the remedy; the
+`--built` skips the build step: it is your word that the build you just
+ran succeeded, and it vouches in its place. A source edited since that
+build is not judged, and the page says so, by cause, with the remedy; the
 exit is 1:
 
 ```
-$ litany check --no-build
+$ litany check --built
 File "lib/inventory.ml", line 1:
 Warning 0 [not-judged]: stale — the source changed since the compiler read it [stale]
   Hint: build, then check again

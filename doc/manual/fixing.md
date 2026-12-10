@@ -53,8 +53,8 @@ run. The pass lines count the unsafe subset.
 
 ### One-pass lanes
 
-Under `--units`, `--cmt-root`, or `--no-build`, litany cannot re-run a
-build it does not know, so exactly one pass runs and the run says so:
+Under `--units` or `--built`, litany cannot re-run a build it does not
+know, so exactly one pass runs and the run says so:
 
 ```
 N fixes applied — artifacts are now stale; rebuild and re-run to converge
@@ -138,14 +138,14 @@ $ echo $?
 2
 ```
 
-And a sandboxed dune action whose roster is explicit
-(`--cmt-root`/`--units`) refuses: a direct write would land in the
+And a sandboxed dune action whose roster is explicit (`--units`)
+refuses: a direct write would land in the
 staged copy dune discards, and an explicit roster's paths — authored
 against the action's own directory — cannot be mirrored into dune
 corrections, which pair by the build context litany walks itself:
 
 ```
-litany: refusing --fix: this action is sandboxed and the roster is explicit (--cmt-root/--units), so fixes cannot ride dune's corrections — litany mirrors only the context it walks itself; drop the roster flag (with (corrections produce) in the rule, dune shows fixes as diffs and dune promote applies), or run litany check --fix outside dune
+litany: refusing --fix: this action is sandboxed and the roster is explicit (--units), so fixes cannot ride dune's corrections — litany mirrors only the context it reads itself; drop the roster flag (with (corrections produce) in the rule, dune shows fixes as diffs and dune promote applies), or run litany check --fix outside dune
 $ echo $?
 2
 ```
@@ -162,6 +162,6 @@ read-only check reads the real build context normally
 | --- | --- | --- |
 | `litany check` | none; fixable counted in summary | 0 clean · 1 not clean (findings or something not judged) · 2 could not run |
 | `litany check --fix` (dune lane) | safe (+unsafe with `--unsafe`), ≤3 build/relint passes | 0 tree clean · 1 findings remain, something not judged, a fixer bug, or a post-fix build failure (the stderr line above says the tree was modified) · 2 could not run |
-| `--fix` with `--units`/`--cmt-root`/`--no-build` | one pass, then "rebuild and re-run to converge" | as above |
+| `--fix` with `--units`/`--built` | one pass, then "rebuild and re-run to converge" | as above |
 | `--fix` inside a sandboxed dune action (lang 3.23, the corrections rule) | one pass, no source writes — fixes become dune corrections | 0 whenever corrections were written (dune drops corrections from failing actions; the diffs fail the build and `dune promote` applies) · otherwise as above |
 | `--fix` at any other in-dune vantage | refused — in-dune fixing is the corrections rule or the terminal | 2 |

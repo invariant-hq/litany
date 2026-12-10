@@ -4,13 +4,33 @@ Every lane feeds the same core, and the same digest admission gates every
 join: a stale artifact makes its unit not judged in every lane — named,
 and the run is not clean — never a stale finding.
 
-| Lane | Command | Needs dune | Project metadata |
+Each lane also says whether the run is *vouched*: whether litany may rely
+on the build that made the artifacts. A preprocessed unit is judged only
+in a vouched run (nothing local can check that its `.pp.ml` was made from
+the current source; otherwise it is not judged, cause `unvouched`),
+whole-workspace rules run only in one, and a run that is not vouched is
+never clean: exit 0 needs it, and the page says so in one line.
+
+| Lane | Command | Needs dune | Vouched |
 | --- | --- | --- | --- |
-| dune (default) | `litany check` | yes, spawned | full roster |
-| in the build | `litany check` as a rule's action (one user-written stanza) | is a dune rule | none — context walk, local rules only |
-| one unit | `litany unit` | any build system's rule | argv is the roster |
-| unit file | `litany check --units FILE` | no | whatever the file supplies |
-| artifact walk | `litany check --cmt-root DIR` | no | none — local rules only; stanza kind from dune object directories |
+| dune (default) | `litany check` | yes, spawned | when the build exits 0 |
+| dune, already built | `litany check --built` | no | yes — the caller's word that the build succeeded |
+| in the build | `litany check` as a rule's action (one user-written stanza) | is a dune rule | yes — dune ran it after its deps built |
+| one unit | `litany unit` | any build system's rule | yes |
+| unit file | `litany check --units FILE` | no | only with `--built` |
+
+Every lane reads the units the build left: the dune lanes walk the build
+context's artifacts, each unit's library and kind named by its object
+directory (`.NAME.objs` a library, `.NAME.eobjs` an executable or test);
+a unit file names its own. Each artifact names the file its compiler read,
+and litany pairs the unit with the source you edit from that path alone:
+the same path in the source tree; else, for a preprocessed `x.pp.ml`, the
+`x.ml` it was made from; else, for a `copy_files#` copy, the file its
+`# 1 "PATH"` header names when that file has the copy's own name — an edit
+to it since the build makes the unit stale, like any edited source.
+Anything else — a plain `copy_files` copy, a rule's output — is
+generated: its facts count, and no finding is reported at its `_build`
+path.
 
 ## In the build: findings in your editor
 
@@ -161,12 +181,12 @@ symptom is exactly that: a fix rule that builds green while `1 fix
 proposed` keeps printing. If you see it, the rule is missing
 `(corrections produce)`.
 
-**Honest limits.** The in-action roster is an artifact walk of the build
-context, not a full roster: project (cross-module) rules —
-`unused-export`, `dead-code` — withhold there, exactly as under
-`--cmt-root`. Run `litany check` from the terminal or CI, where litany
-drives the build and assembles the full roster, for the cross-module
-claims.
+**Honest limits.** A rule in a subdirectory's `dune` file reports that
+subtree only; the cross-module rules — `unused-export`, `dead-code` — make
+a claim about the whole workspace, so there they are withheld, not run
+over the part (`roster: project rules withheld (the roster is lib/, not
+the whole workspace)`, exit 1). Run them from a rule at the workspace
+root, or from the terminal or CI.
 
 ## `litany unit`: one unit, inside the build
 
@@ -200,8 +220,8 @@ because a one-unit gate that silently skipped would read as clean.
 The argv names no stanza kind, but kind is a fact of every lane: an
 artifact under dune's `.NAME.objs` directory belongs to a library, one
 under `.NAME.eobjs` to an executable or test stanza, and the kind-gated
-rules gate on that — as they do in an in-dune `litany check` rule and
-under `--cmt-root`. A clean unit exits 0 with the default set.
+rules gate on that — as they do in an in-dune `litany check` rule. A clean
+unit exits 0 with the default set.
 
 The unit is checked against the interfaces it was compiled against, found
 the way its compiler found them: along the load path the artifact records,
@@ -221,7 +241,7 @@ can emit its own roster as one:
 
 ```
 $ litany units --save litany.units
-$ litany check --no-build --units litany.units
+$ litany check --units litany.units --built
 File "lib/inventory.ml", line 5, characters 17-40:
 5 | let check t = if List.length t.stock = 0 then restock t else t
                      ^^^^^^^^^^^^^^^^^^^^^^^
@@ -239,14 +259,28 @@ format:
 $ litany units
 (litany-units 1)
 (compile-dir _build/default)
-(unit (source lib/inventory.ml) (cmt _build/default/lib/.inventory.objs/byte/inventory.cmt) (library inventory) (public false) (kind lib))
+(unit (cmt _build/default/lib/.inventory.objs/byte/inventory.cmt) (library inventory) (kind lib))
 ```
 
 `litany check --units FILE` consumes one from any producer — Bazel, Make,
 or nix rules emit it themselves. No dune is spawned and no build runs:
 this is the lane for foreign build systems (the default dune lane already
 works beside a running watch server on its own). Per-unit witnesses still
-gate every join; a stale or wrong file costs skips, never findings.
+gate every join; a stale or wrong file costs skips, never findings. The
+file says nothing of the build that made its artifacts, so the run is
+vouched only when you pass `--built` — your word that the build
+succeeded. Without it preprocessed units are not judged, whole-workspace
+rules do not run, and the run is not clean:
+
+```
+$ litany check --units litany.units
+Warning 0 [not-judged]: nothing vouches for the build that made these artifacts — preprocessed units and project rules need it, and the run cannot be clean without it [unvouched]
+  Hint: let litany check build, or pass --built after a build that succeeded
+
+27 rules selected · 1 of 1 unit judged · not vouched · 0 findings
+$ echo $?
+1
+```
 
 ### Format, for producers
 
@@ -254,19 +288,20 @@ Canonical s-expressions (csexp: atoms are length-prefixed raw bytes, so
 any path round-trips; `--save` writes csexp, one form per line). In order:
 
 1. `(litany-units 1)` — required header.
-2. `(complete false)` — optional; state it when the file is not the
-   producer's whole universe (project rules need completeness).
-3. `(compile-dir <dir>)` — optional; the directory the compiler ran in,
+2. `(compile-dir <dir>)` — optional; the directory the compiler ran in,
    relative to where litany runs, like every path in the file. Each unit's
    recorded load path is anchored there to find the interfaces it was
    compiled against (a unit whose interfaces cannot be found, or have
    changed, is skipped as `missing import` or `stale import`). Defaults to
    `.`, the compile-in-place case; dune's is `_build/default`.
-4. One `(unit ...)` form per unit. Fields, all `(key value)` atom pairs,
-   in canonical order `source cmt cmti pp-source library public kind`:
-   `source` plus at least one of `cmt`/`cmti` are required; `pp-source`
-   names the built preprocessed file for units the compiler read through a
-   preprocessor; `public` is `true`/`false`; `kind` is `lib`/`exe`/`test`.
+3. One `(unit ...)` form per unit. Fields, all `(key value)` atom pairs,
+   in canonical order `source cmt cmti intf-source library kind`: at least
+   one of `cmt`/`cmti` is required. `source` states the file findings
+   anchor in; without it the artifact decides, by the pairing above. A
+   stated source whose name differs from the file the compiler read (`x.ml`
+   for `x.pp.ml`) is the one that file was made from, so the unit is judged
+   only under `--built`. `intf-source` names the unit's `.mli`; `kind` is
+   `lib`/`exe`/`test`.
    A unit without `kind` whose `cmt` (else `cmti`) path runs through a dune
    object directory takes the kind that directory names (`.NAME.objs` a
    library, `.NAME.eobjs` an executable). One whose path names no object
@@ -275,29 +310,17 @@ any path round-trips; `--save` writes csexp, one form per line). In order:
    which makes the run not clean (exit 1). Supply `kind` to have them run.
 
 The schema is closed: unknown forms or fields, duplicates, and duplicate
-`source` values are errors, refused with a byte offset. A unit file that
-supplies `library`/`public`/`kind` for every unit is a full roster.
+`source` values are errors, refused with a byte offset. Forms of earlier
+releases are refused naming them: `(complete ...)` (say `--built`
+instead), `pp-source` (the artifact names the preprocessed file) and
+`public` (every library is public; see `closed-world` in
+[configuration.md](configuration.md)). A unit file that supplies
+`library` and `kind` for every unit, read under `--built`, is a full
+roster.
 
-## Artifact walk
-
-```
-$ litany check --cmt-root _build/default
-```
-
-Pairs `.cmt` artifacts under DIR with sources under the workspace root by
-the digest witness alone. DIR must be the directory the compiler ran in —
-for dune the context root, `_build/default`, not the workspace root — since
-each unit's recorded load path is anchored there; artifacts walked from
-elsewhere (copied out of the build tree, or a dune tree walked from its
-root) find none of their interfaces and are not judged (`missing
-import`). No library ownership metadata, so local rules only; the
-admission listing says `roster: none (project rules unavailable)`. Stanza
-kind comes from the artifacts' dune object directories (`.NAME.objs` a
-library, `.NAME.eobjs` an executable), so kind-gated rules run over a dune
-build tree. A store whose artifacts sit in no object directory carries no
-kind: the summary then enumerates the selected kind-gated rules, one line
-each, so their zero findings never read as a clean corpus, and the run is
-not clean:
+A file none of whose units has a kind withholds the kind-gated rules: the
+summary enumerates them, one line each, so their zero findings never read
+as a clean corpus, and the run is not clean:
 
 ```
 roster: restricted-global-mutable-state withheld (kind-gated; no unit in this lane carries a stanza kind)
@@ -309,9 +332,9 @@ is not judged, and the page names both versions; a store whose artifacts
 read as clean in CI:
 
 ```
-$ litany check --cmt-root store-5.4
+$ litany check --units store.units --built
 Warning 0 [not-judged]: 2 units: built by OCaml 5.4; this litany reads 5.5 [wrong-magic]
-  lib/a.ml, lib/b.ml
+  store/a.cmt, store/b.cmt
   Hint: install litany in the switch that built these artifacts
 
 27 rules selected · 0 of 2 units judged · 0 findings · 2 not judged (wrong-magic 2)
@@ -324,12 +347,12 @@ the per-unit reasons either way.
 
 `litany check` caches per-unit results by default, so an unchanged unit
 replays instead of re-analyzing. The key covers everything that can
-change a unit's result: the artifact and source digests (a preprocessed
-unit's built `.pp.ml` too), the directory its compiler ran in, the unit's
-roster metadata and interface source, the `litany` file, build currency,
-the selected rules, and the litany binary itself; the compiled interfaces
-the unit was resolved against are recorded with the result and re-checked
-before it replays. A changed component is
+change a unit's result: the artifact digests, the directory its compiler
+ran in, the unit's roster entry, the `litany` file, the voucher, the
+selected rules, and the litany binary itself. The files the unit was
+paired with — its compiler input, its source and interface — and the
+compiled interfaces it was resolved against are recorded with the result
+and re-checked before it replays. A changed component is
 a miss and a recompute — never a stale replay — and a corrupt entry
 counts as a miss and heals on the next store. Output never varies with
 cache state: pages are byte-identical warm or cold.
@@ -349,8 +372,7 @@ $ litany check --cache-stats 2>&1 | tail -1
 litany: cache: 1 hits, 0 misses, 0 stored, 0 evicted
 ```
 
-A unit the compiler read through a preprocessor recomputes every run: its
-built `pp` file is not a key component. Every run ends with a sweep —
+Every run ends with a sweep —
 entries unread for 30 days are evicted, and cache directories of deleted
 workspaces are collected. There is no clean command; the sweep is the
 maintenance, and `rm -r` on the cache directory is always safe.
@@ -461,7 +483,6 @@ let () =
         let code =
           Litany.Driver.run_check ~progress ~rebuild:(Some rebuild)
             ~format:Litany.Driver.Text ~jobs:None ~cache roster
-            ~build_current:(build = Litany.Adapter.Dune.Succeeded)
             ~build_failed:(build = Litany.Adapter.Dune.Failed)
             ~rules ~catalog:rules ~keep:None ~fix:None ~explain_withheld:false
         in
@@ -490,10 +511,11 @@ Flags, selection, the config file, and the other subcommands are the stock
 `bin/`'s value-add; none of them is required. `Litany.Driver.run_check` is
 the whole run — the engine pass, the admission listing's skips, the report
 page, the exit code under the 0/1/2 contract — and each argument shown is
-the stock binary's default. To lint an artifact store without dune, swap
-the roster call for `Litany.Adapter.Walk.roster ~cmt_root ~source_root`
-and pass `~rebuild:None ~build_current:false ~build_failed:false` — the walk lane runs one
-pass over existing artifacts. For the
+the stock binary's default. To lint artifacts without dune, swap the
+roster call for a unit file's (`Litany.Adapter.Unit_file.decode`, then
+`Litany.Roster.with_vouched true` if the build that made them succeeded)
+and pass `~rebuild:None ~build_failed:false` — that lane runs one pass
+over existing artifacts. For the
 full CLI instead, copy `bin/` from the litany tree: the catalog is spelled
 at exactly one site (`Cli_common.catalog`), so the copy's whole delta is
 that line.

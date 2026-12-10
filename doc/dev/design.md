@@ -80,19 +80,39 @@ Each law is a demand plus the failure it prevents.
 The core consumes units and an optional roster; it spawns nothing and knows
 no build system.
 
+**Pairing.** The compiler's input is `compile_dir/cmt_sourcefile`, the path
+on its command line resolved against the directory it ran in
+(`cmt_builddir` is never read). The unit's *origin* — the file the user
+edits, where findings anchor and fixes write — follows from that path
+alone: the entry's stated source when a unit file states one; else the
+same relative path under the source root; else `x.ml` for an input
+`x.pp.ml`; else, when the input's first line is `# 1 "PATH"` and `PATH`
+has the input's basename, `PATH` (dune's `copy_files#`; the tree and the
+export rows are shifted by the header's length, so their positions are the
+origin's; a copy whose rest is not exactly `PATH`'s bytes is stale). A
+directive naming another file (`lexer.mll`, `x.cppo.ml`, a `.mly`) is a
+generator's. An input that pairs with nothing is *generated*: facts only, reported at its
+`_build` path. No adapter pairs a unit with a source, and no `dune` file is
+read.
+
 **Witnesses.** *Direct*: the digest the compiler recorded of the file it
 read (`cmt_source_digest`, the 16-byte BLAKE128 digest) equals the
-digest of the source-tree file the user edits.
-`cmt_builddir`/`cmt_sourcefile` are never resolved as filesystem paths;
-`_build` copies are never the anchor, except for generated units whose only
-source is in `_build`. *Derived* (preprocessed units, where the compiler
-read `<m>.pp.ml`): the digest matches the built pp file **and** build
-currency holds — this run executed the build, or the run is inside dune
-with the artifact a dependency of the invoking rule. Otherwise the unit
-skips with `derived witness requires a build`. The editable source's digest
-is captured at join time either way; it is the write baseline for fixes. A
+digest of the origin. *Copied*: it equals the digest of the copy, whose
+remaining bytes are the origin's. *Derived* (the input was made from the
+origin: a `.pp.ml`): it equals the digest of the input **and** the run is
+vouched — the build that made the input is known to have succeeded.
+Otherwise the unit is not judged, cause `unvouched`. The origin's digest is
+captured at join time either way; it is the write baseline for fixes. A
 unit is *preprocessed* iff its witness is Derived or its `cmt_args` carry
 `-pp`/`-ppx`; fixes there downgrade Safe → Unsafe.
+
+**The voucher.** A run is *vouched* when litany may rely on the build that
+made its artifacts: `litany check` whose build exited 0, `--built` (the
+caller's word), the in-action lane (dune ran the action after its deps
+built), `litany unit`; a unit file only with `--built`. Preprocessed units
+are judged only when vouched, project rules run only when vouched and every
+unit asked about was judged, and exit 0 requires it — the page says so in
+one `[unvouched]` line otherwise.
 
 **The unit carries its world.** The witness covers the unit's bytes; the
 *import filter* covers the interfaces it was typed against. A unit's load
@@ -102,8 +122,7 @@ compiler's working directory) anchored at the directory the compiler ran
 in. The artifact does not record that directory (`cmt_builddir` is
 fictitious under dune, and the recorded `-o` is never read as a path), so
 the lane states it: dune's context root `_build/<ctx>` (dune runs every
-compile there), the `--cmt-root` directory, a unit file's `(compile-dir
-DIR)` form (default `.`), and for `litany unit` the innermost
+compile there), a unit file's `(compile-dir DIR)` form (default `.`), and for `litany unit` the innermost
 `_build/<ctx>` ancestor of the artifact, else the working directory. For
 every `(name, Some crc)` of `cmt_imports` — the unit's own interface aside:
 the compiler writes or reads it beside its output, never along the path —
@@ -116,7 +135,7 @@ the preprocessor edge — stays the build's to keep current.
 
 **Skips.** A unit that fails admission is a skip with an enumerated reason
 (stale, stale or missing import, missing source or artifact, wrong magic,
-unreadable or corrupt artifact, derived-needs-build). A skipped unit the
+unreadable or corrupt artifact, partial or packed, unvouched). A skipped unit the
 run was asked about — one outside the paths the configuration ignores — is
 *not judged*: the page names it by cause and the run is not clean (exit
 1); a skip under an ignored path is only counted. The magic number is
@@ -133,44 +152,43 @@ import filter runs over a `.cmti`.
 unrepresentable.
 
 **Outcomes.** Per-unit outcomes are three: *linted* (findings + facts);
-*facts-only* (generated units — ocamllex, menhir, `(rule)` outputs — join
-fine, produce no findings in files the user cannot edit, and still run
+*facts-only* (generated units — ocamllex, menhir, `(rule)` outputs, plain
+copies — join fine, produce no findings in files the user cannot edit, and still run
 project-rule `collect` so the universe stays complete); *fact-skip*.
-Generated-unit classification reads named markers from the admitted bytes
-themselves — a `.ml-gen` path (dune-generated alias modules), or a line
+Generated-unit classification reads named markers — an input that pairs
+with no origin, a `.ml-gen` path (dune-generated alias modules), or a line
 directive naming an `.mll`/`.mly` file — never content heuristics, so
 every reclassification is auditable; line directives naming `.ml` files
 (cppo, ppx) mark hand-written, editable sources that keep linting. This
 stands in until build systems declare producers through the roster.
 
-**Roster.** The trusted enumeration that unlocks project rules: the
-complete unit list, per-unit library/visibility/kind, and the directory the
-compiler ran in. Lanes without one run local rules only. Stanza kind is a
-fact of every lane: where an adapter declares none, it is read from the
-artifact's dune object directory (`.NAME.objs` a library, `.NAME.eobjs`
-the executable family), so kind-gated rules run wherever the artifacts sit
-in a dune tree. Unknown visibility defaults to
-public (a root), never to dead-code candidate.
+**Roster.** The enumeration of the units: their artifacts, optionally a
+stated source, per-unit library and kind, the directory the compiler ran
+in, and the voucher. A vouched roster whose every unit carries library and
+kind unlocks project rules; completeness is what a vouched run means.
+Stanza kind is a fact of every lane: where an adapter declares none, it is
+read from the artifact's dune object directory (`.NAME.objs` a library,
+`.NAME.eobjs` the executable family), so kind-gated rules run wherever the
+artifacts sit in a dune tree. Every library is public: its exports are
+roots unless the configuration says `(closed-world true)`.
 
 ## Adapters
 
 The unit-list-plus-roster value has one serialization, the **unit file**:
 csexp, `(litany-units 1)` header, one closed-schema `(unit ...)` form per
-unit, with only `source` and `cmt`/`cmti` required. Csexp because paths are
+unit, with only `cmt`/`cmti` required. Csexp because paths are
 bytes (atoms are length-prefixed raw bytes; JSON would force an escaping
 convention) and because it is the ecosystem's machine format. The adapters:
 
-- **dune** (built in, the default): spawn `dune build @check`, then one
-  `dune describe workspace` — two subprocesses per check pass. The roster
-  is the describe reply unioned with an artifact walk of the build
-  directory (test-stanza artifacts do not appear in describe); library
-  visibility comes from a tolerant scan of `dune` files for
-  `(public_name ...)`.
+- **dune** (built in, the default): spawn `dune build @check` — one
+  subprocess per check pass, vouched when it exits 0 — then walk the
+  default context's artifacts. Each unit's library and kind come from its
+  object directory's name; nothing else is read. `--built` skips the build
+  and vouches by the caller's word.
 - **unit file** (`litany check --units FILE`): any build system emits the
-  file from its own rules; no dune, no build. Legitimate beside a watch
-  server — the lock arbitrates dune-vs-dune, never litany's reads.
-- **artifact walk** (`--cmt-root DIR`): pairs artifacts with sources by the
-  Direct witness alone; no roster, local rules only.
+  file from its own rules; no dune, no build, vouched only with `--built`.
+  Legitimate beside a watch server — the lock arbitrates dune-vs-dune,
+  never litany's reads.
 - **in the build** (a user-written dune rule running `litany check`):
   litany detects the in-action vantage from where cwd actually is — a
   dune action runs inside its build context (`_build/<ctx>/...`), a
@@ -181,9 +199,8 @@ convention) and because it is the ecosystem's machine format. The adapters:
   pairs artifacts against the source tree the context mirrors — no dune
   subprocess ever: dune holds its own lock while an action runs. The
   rule's `(deps (alias_rec check))` edge is both the build and the
-  freshness evidence (build currency holds, as for `litany unit` under
-  `%{cmt:...}`); the walk asserts no completeness, so project rules
-  withhold in-action. A sandboxed action (the dune 3.23 norm — every
+  freshness evidence: the run is vouched, as for `litany unit` under
+  `%{cmt:...}`. A sandboxed action (the dune 3.23 norm — every
   user rule is sandboxed there) stages no artifacts for alias deps
   (probed: the mirror holds only the directory skeleton), and the
   sandbox is not a read boundary, so the sandboxed vantage walks the
@@ -344,8 +361,7 @@ Every write is Law-8-guarded — re-check the join-time digest at write,
 verify the result reparses before writing (a failed reparse writes
 nothing), atomic temp+rename — and that guard, not an ownership rule, is
 what keeps writes honest. `--fix` writes the real sources directly at
-the terminal lanes (the shell dune adapter, `--units`, `--cmt-root`,
-`--no-build`): the digest guard arbitrates litany-vs-editor, the lock
+the terminal lanes (the shell dune adapter, `--units`, `--built`): the digest guard arbitrates litany-vs-editor, the lock
 arbitrates dune-vs-dune. Inside dune litany never writes a source, at
 any dune version. The refusing vantages are detected from where cwd
 actually is (never guessed from `INSIDE_DUNE`'s value): a `dune exec`
@@ -384,7 +400,7 @@ whether the invoking stanza carries `(corrections produce)` (probed: no
 environment difference), and without the field dune discards leftover
 `.corrected` files silently — a green build with the fixes dropped — so
 the proposal note always names the field. A sandboxed action with an
-explicit roster (`--cmt-root`/`--units`) still refuses `--fix`: those
+explicit roster (`--units`) still refuses `--fix`: those
 paths are authored against the action's own directory and cannot be
 mirrored into the context-relative pairing corrections require, while a
 direct write would land in the discarded staged copy.
@@ -393,8 +409,8 @@ Because typed findings derive from cmts, a fixed file's artifacts are stale
 by construction, so **convergence spans builds**: `--fix` re-runs the
 build, re-joins, re-lints, and applies deferred overlap losers
 (deterministic order: span, then rule name), capped at 3 passes. One-pass
-lanes say so per lane: `--units`, `--cmt-root`, and `--no-build` say
-"rebuild and re-run to converge"; the corrections lane — where litany
+lanes say so per lane: `--units` and `--built` say "rebuild and re-run to
+converge"; the corrections lane — where litany
 cannot rebuild, but the enclosing build is the loop — converges through
 `dune promote`: promotion stales the artifacts, the next build re-runs
 the rule and re-lints (a watch server converges unprompted). Convergence
@@ -475,10 +491,11 @@ Rows marked `—` are non-failures, shown for contrast.
 |---|---|---|
 | Build fails (an error, or another dune holding the lock) | not judged | dune's captured output on stderr; every unit that still admits is judged, the rest named; a `[build-failed]` report; project rules do not run |
 | Build succeeds | — | nothing: dune's output is captured and dropped |
-| Stale artifact (`--no-build`) | not judged | `stale — the source changed since the compiler read it`, with the rebuild remedy |
+| Stale artifact (`--built`, `--units`) | not judged | `stale — the source changed since the compiler read it`, with the rebuild remedy |
 | Unreadable/corrupt artifact | not judged | unreadable artifact, rebuild remedy |
 | cmt magic mismatch | not judged | one report per foreign magic naming both versions, with the install-in-this-switch remedy |
-| Preprocessed unit without build currency | not judged | `derived witness requires a build` — build first, or pass `--trust-build` |
+| Preprocessed unit in a run nothing vouches for | not judged | `unvouched` — let `litany check` build, or pass `--built` after a build that succeeded |
+| A run nothing vouches for (a unit file without `--built`, a failed build) | not judged | one `[unvouched]` line; project rules do not run; never exit 0 |
 | Kind-gated rule over a roster with no stanza kind (a unit file without `kind` whose artifacts sit in no dune object directory) | not judged | the `roster:` withheld line; supply `kind` |
 | PPX-generated code | — | nothing: unowned locations are dropped and counted |
 | PPX output committed to the source (`[@@deriving_inline]` … `[@@@end]`) | — | nothing: findings starting there are dropped and counted |
@@ -488,7 +505,7 @@ Rows marked `—` are non-failures, shown for contrast.
 | Fix conflict | — | loser deferred to the next build-and-relint pass; leftovers reported not applied |
 | Post-fix build failure | not judged | the build's output, the applied-fix list, and the exact stderr line `files were modified; git diff shows the applied fixes`, then one more judging pass |
 | Config error | refusal | position-labeled message with a did-you-mean suggestion |
-| dune missing | refusal | points at `--units` / `--cmt-root` for artifacts built elsewhere |
+| dune missing | refusal | points at `--units` for artifacts built elsewhere |
 | Watch server holds the dune lock | — | the build forwards to the server; the run proceeds |
 | Context without `@check` | refusal | names the non-merlin-enabled context |
 
@@ -657,7 +674,7 @@ moves to a new minor, and the corpus discipline, are in
 ## Status (this tree)
 
 As of 2026-08-21: the five commands, the full check lanes (dune,
-`--units`, `--cmt-root`, and the in-action lane — read-only on every
+`--built`, `--units`, and the in-action lane — read-only on every
 dune version, `--fix` as dune corrections at the 3.23 sandboxed
 vantage, version-gate and explicit-roster refusals elsewhere in-dune),
 the config file, suppression and its audits, the `--fix` convergence
@@ -701,10 +718,10 @@ Standing decisions that shape the tree; each is stated in full here.
 - **One compiler minor.** Litany builds with OCaml 5.5 only and reads
   only its artifacts; a new minor replaces it in one commit
   ([compiler-support.md](compiler-support.md)).
-- **`--trust-build`** asserts build currency for Derived witnesses on the
-  `--units`, `--cmt-root`, and dune lanes — for CI runs where the build
-  demonstrably just ran. Without it: this run built, or inside dune with
-  the cmt a rule dependency.
+- **`--built`** is the caller's word that the build that made the
+  artifacts succeeded: it skips the build on the dune lane and vouches
+  there and for a unit file. Otherwise only this run's build exiting 0, a
+  dune action, or `litany unit` vouches.
 - **`Pat.run` takes the `Unit.t`**: identity resolution is per-unit, never
   global.
 - **The five public commands** are `check`, `rules`, `explain`, `unit`,

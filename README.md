@@ -243,17 +243,15 @@ finding — for tests and fixtures. See
 Every lane feeds the same core, and the same digest admission gates
 every join:
 
-- **dune** (the default): `litany check` spawns the build and asks dune
-  for the workspace layout. Litany can also be wired into the build
-  itself through a dune alias, so findings land in your editor as
-  ordinary compiler diagnostics.
-- **Any build system**: `litany check --units FILE` consumes a unit
-  file — a small csexp roster of source/artifact pairs that Bazel,
-  Make, or nix rules emit themselves. No dune is spawned and no build
-  runs. `litany units --save` emits one from a dune workspace.
-- **Artifact walk**: `litany check --cmt-root DIR` pairs prebuilt
-  `.cmt` artifacts under a directory with sources by the digest witness
-  alone — the adapter of last resort.
+- **dune** (the default): `litany check` runs the build and reads the
+  artifacts it left; `--built` skips the build, on your word that it
+  succeeded. Litany can also be wired into the build itself through a
+  dune alias, so findings land in your editor as ordinary compiler
+  diagnostics.
+- **Any build system**: `litany check --units FILE --built` consumes a
+  unit file — a small csexp roster of artifacts that Bazel, Make, or nix
+  rules emit themselves. No dune is spawned and no build runs.
+  `litany units --save` emits one from a dune workspace.
 
 See [doc/manual/build-integration.md](doc/manual/build-integration.md)
 for all the lanes, the in-build integration, and the unit-file format.

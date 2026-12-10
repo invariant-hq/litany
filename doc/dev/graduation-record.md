@@ -15,7 +15,7 @@ full-catalog spelling `--select all,restriction,nursery`:
 
 | Corpus | Units | What it is |
 | --- | --- | --- |
-| litany's own tree, artifact walk | 413 | `--cmt-root` over `_build`; no stanza kinds, so kind-gated rules withhold |
+| litany's own tree, artifact walk | 413 | the artifact walk over `_build` (a lane since removed); no stanza kinds, so kind-gated rules withheld |
 | litany's own tree, in-place build | 423 | the roster carries stanza kinds; the only corpus on which kind-gated rules run |
 | dependency store | 2382 | ~180 packages of litany's own dependency closure as dune builds them |
 | application codebase | 510 | a large Eio application with its test suite |

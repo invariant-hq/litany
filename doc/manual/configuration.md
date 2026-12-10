@@ -212,10 +212,11 @@ not gitignore:
 ## `closed-world`
 
 The root policy for the project rules `unused-export` and `dead-code`. By
-default a public library's exports are roots and never reported: external
-consumers exist outside any universe litany can enumerate. `(closed-world
-true)` declares this workspace the whole universe, so public exports
-become ordinary candidates. Set it in a final application repository, not
+default a library's exports are roots and never reported: every library is
+public, with or without a `public_name`, and external consumers exist
+outside any universe litany can enumerate. `(closed-world true)` declares
+this workspace the whole universe, so library exports become ordinary
+candidates. Set it in a final application repository, not
 in a published library. The key is part of the result-cache key, so
 flipping it recomputes rather than replaying stale findings. The rules,
 their roots, and the withhold gate are in [rules.md](rules.md).

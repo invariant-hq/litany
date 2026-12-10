@@ -127,10 +127,10 @@ rules`, `litany explain`, config validation, and selection. Fields:
   (`restricted-dependency`, `restricted-export-name`); the check driver
   warns when such a rule is selected unconfigured.
 - `?kind_gated` — declare `true` on a rule whose callback gates on the
-  roster's stanza kind or visibility and degrades to silence without
-  them; the engine then reports the rule inactive in lanes whose roster
-  carries no kind (the artifact walk), so structural silence is
-  enumerated.
+  roster's stanza kind and degrades to silence without it; the engine
+  then reports the rule inactive in lanes whose roster carries no kind (a
+  unit file without `kind` whose artifacts sit in no dune object
+  directory), so structural silence is enumerated.
 
 ### The match
 
@@ -533,8 +533,9 @@ Three recorded ways a rule reports nothing while measuring nothing:
   unit matches nothing for that name, by design — check that a fixture
   meant to fire actually uses the library.
 - **Gate silence.** Roster-kind-gated rules (`suspicious-exit-in-library`,
-  `suspicious-print-debugging`) are structurally idle on every
-  `--cmt-root` corpus, because the walk lane has no roster.
+  `suspicious-print-debugging`) are structurally idle on a corpus whose
+  roster carries no kind — a unit file without `kind` over artifacts in no
+  dune object directory.
 - **Population absence.** A shape a default-enabled compiler warning
   reports — warning 10's discarded non-unit statement, warning 26's
   unused `let` — rarely survives into released code, so a rule on that
