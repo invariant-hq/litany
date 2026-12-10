@@ -3,12 +3,6 @@ node whose head the typed node's corresponds to. A rewriter that gives
 the code it generates a user's location, without marking it ghost, does
 not make that code the user's.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session.)
-
-  $ unset GITHUB_ACTIONS
-
 The rewriter: [%is_empty e] becomes List.length e = 0 at the extension's
 own location, and a type declaration marked [@@gen] gains a
 derived_is_empty with every location the declaration's. Neither ghosts

@@ -5,12 +5,6 @@ file of its own name its header names; a plain copy
 and a rule's output name no origin: they are generated, facts only, and
 no finding lands at a _build path.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session.)
-
-  $ unset GITHUB_ACTIONS
-
   $ mkdir -p proj/src proj/lib proj/psrc proj/plain proj/gen && cd proj
   $ cat > dune-project <<'EOP'
   > (lang dune 3.20)

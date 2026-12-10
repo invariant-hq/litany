@@ -18,7 +18,6 @@ artifact and its source; units DIR writes one for every DIR/*.cmt. --built
 vouches for the build, so what is not judged here is only what the
 artifacts themselves say.
 
-  $ unset GITHUB_ACTIONS
   $ units () { printf '(12:litany-units1:1)\n'; for c in "$1"/*.cmt; do s=$(basename "$c" .cmt).ml; printf '(4:unit(6:source%d:%s)(3:cmt%d:%s))\n' ${#s} "$s" ${#c} "$c"; done; }
   $ mkdir store
   $ printf 'Caml1999T031-not-a-real-artifact' > store/a.cmt

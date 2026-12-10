@@ -5,12 +5,6 @@ byte-identical across every -j value. A real nested dune project with
 findings, so the compared pages carry excerpts, notes, and a non-trivial
 summary.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session.)
-
-  $ unset GITHUB_ACTIONS
-
   $ mkdir proj && cd proj
   $ cat > dune-project <<'EOP'
   > (lang dune 3.20)

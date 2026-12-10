@@ -346,14 +346,13 @@ let check root units built list_units select ignore fix unsafe format_flag
         | Error code -> code
         | Ok (root, in_action_ctx) -> (
             match
-              (* Explicit machine formats refuse the two text-surface modes; the
-                 GITHUB_ACTIONS auto-selection is a default, not a mandate, and
-                 yields to them silently. Inside a dune action nothing
-                 changes: the text page is the grammar dune's diagnostic
+              (* The machine formats refuse the text-surface modes. [text]
+                 unless given, whatever the environment: inside a dune
+                 action the text page is the grammar dune's diagnostic
                  parser accepts from a failing action, so the page a
                  terminal shows is the page dune serves to editors. *)
               match format_flag with
-              | Some ((Litany.Driver.Json | Litany.Driver.Github) as f)
+              | (Litany.Driver.Json | Litany.Driver.Github) as f
                 when fix || list_units || explain_withheld ->
                   Error
                     (Cli_common.refuse
@@ -366,13 +365,7 @@ let check root units built list_units select ignore fix unsafe format_flag
                        (if fix then "--fix"
                         else if list_units then "--list-units"
                         else "--explain-withheld"))
-              | Some f -> Ok f
-              | None ->
-                  if
-                    Sys.getenv_opt "GITHUB_ACTIONS" <> None
-                    && (not fix) && not list_units
-                  then Ok Litany.Driver.Github
-                  else Ok Litany.Driver.Text
+              | f -> Ok f
             with
             | Error code -> code
             | Ok format -> (
@@ -618,24 +611,21 @@ let format_arg =
      same page dune parses into diagnostics from a failing action, so findings \
      reach editors over dune RPC with nothing to configure), $(b,json) (JSON \
      Lines: one finding object per line, one summary trailer, on standard \
-     output), or $(b,github) (workflow annotations — auto-selected when \
-     $(b,GITHUB_ACTIONS) is set and no $(b,--format) is given; an explicit \
-     $(b,--format) always wins). The two machine formats render the report \
-     page only and refuse $(b,--fix) and $(b,--list-units); anything else the \
-     run prints (a failed build's output, rename warnings) keeps its own \
-     channel."
+     output), or $(b,github) (workflow annotations). The environment never \
+     selects a format. The two machine formats render the report page only \
+     and refuse $(b,--fix) and $(b,--list-units); anything else the run \
+     prints (a failed build's output, rename warnings) keeps its own channel."
   in
   Arg.(
     value
     & opt
-        (some
-           (enum
-              [
-                ("text", Litany.Driver.Text);
-                ("json", Litany.Driver.Json);
-                ("github", Litany.Driver.Github);
-              ]))
-        None
+        (enum
+           [
+             ("text", Litany.Driver.Text);
+             ("json", Litany.Driver.Json);
+             ("github", Litany.Driver.Github);
+           ])
+        Litany.Driver.Text
     & info [ "format" ] ~docv:"FMT" ~doc)
 
 let jobs_arg =

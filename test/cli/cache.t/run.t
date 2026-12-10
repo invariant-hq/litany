@@ -4,11 +4,6 @@ hits through the same assembly path as fresh analysis, so a warm page is
 byte-identical to a cold one by construction. The cache is advisory and
 silent; --cache-stats puts one diagnostic line on standard error.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session.)
-
-  $ unset GITHUB_ACTIONS
   $ export LITANY_CACHE_DIR=$PWD/lcache
 
   $ mkdir proj && cd proj

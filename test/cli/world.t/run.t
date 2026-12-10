@@ -5,11 +5,8 @@ pins below are the ways a run-wide, by-name search over a union of
 directories went wrong. Every project is a real nested dune build in the
 sandbox.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session. The cache lives in the sandbox.)
+(The cache lives in the sandbox.)
 
-  $ unset GITHUB_ACTIONS
   $ export LITANY_CACHE_DIR=$PWD/lcache
 
 An interface that changed after its dependents were compiled. Rebuilding

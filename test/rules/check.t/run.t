@@ -6,12 +6,10 @@ sources are copied out (dereferencing the sandbox's links, so nothing writes
 through dep copies) and built in place by a nested dune project, and litany check --built reads
 it without building.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session. The cram itself runs under dune; INSIDE_DUNE is unset so
-litany sees the terminal vantage of the nested project.)
+(The cram itself runs under dune; INSIDE_DUNE is unset so litany sees the
+terminal vantage of the nested project.)
 
-  $ unset GITHUB_ACTIONS INSIDE_DUNE
+  $ unset INSIDE_DUNE
 
   $ cp -RL ../fixture proj && chmod -R u+w proj && cd proj
   $ cat > dune-project <<'EOP'

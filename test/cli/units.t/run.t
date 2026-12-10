@@ -4,11 +4,6 @@ roster; litany check --units consumes the file from any producer — no dune
 spawned, no build run, no lock taken. The fixture is a real nested dune
 project.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session.)
-
-  $ unset GITHUB_ACTIONS
   $ mkdir proj && cd proj
   $ cat > dune-project <<'EOP'
   > (lang dune 3.20)

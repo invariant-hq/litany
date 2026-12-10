@@ -3,12 +3,6 @@ fixes, litany re-runs dune build @check, re-joins, re-lints, and applies
 deferred conflict losers — capped at 3 passes. The fixture is a real
 nested dune project; the loop's rebuilds are real dune builds.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session.)
-
-  $ unset GITHUB_ACTIONS
-
   $ mkdir proj && cd proj
   $ cat > dune-project <<'EOP'
   > (lang dune 3.20)

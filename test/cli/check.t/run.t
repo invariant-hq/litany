@@ -8,12 +8,10 @@ admit, and the generated alias module's only source is its build-tree copy.
 The compile directory is dune's context root, so each unit's recorded load
 path resolves against it.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session. The cram itself runs under dune; INSIDE_DUNE is unset so
-litany sees the terminal vantage of the nested project.)
+(The cram itself runs under dune; INSIDE_DUNE is unset so litany sees the
+terminal vantage of the nested project.)
 
-  $ unset GITHUB_ACTIONS INSIDE_DUNE
+  $ unset INSIDE_DUNE
 
 Version metadata is available without running a check (the version is
 pinned at the first release — dev until then).

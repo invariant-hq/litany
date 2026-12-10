@@ -2,11 +2,10 @@ check --format selects the report surface: text (the default — the report
 page: finding blocks in the grammar dune's diagnostic parser accepts,
 excerpts and carets between header and severity line as ocamlc prints
 them, then one summary line), json (JSON Lines plus one summary trailer),
-github (workflow annotations, auto-selected under GITHUB_ACTIONS). The
-text page is proved through dune's own vendored ocamlc-loc parser. The
-fixture is a real nested dune project.
+github (workflow annotations). The text page is proved through dune's
+own vendored ocamlc-loc parser. The fixture is a real nested dune
+project.
 
-  $ unset GITHUB_ACTIONS
   $ PARSE=$PWD/../../vendor_ocamlc_loc/parse.exe
   $ mkdir proj && cd proj
   $ cat > dune-project <<'EOP'
@@ -65,14 +64,19 @@ message.
   ::warning file=length.ml,line=1,col=19,endColumn=37,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): xs = []
   exit=1
 
-GITHUB_ACTIONS auto-selects github when no --format is given; an explicit
---format still wins (the auto-selection is a default, not a mandate).
+The environment selects nothing: with GITHUB_ACTIONS set, the page is
+still the text page (the variable also reaches litany inside dune on a
+CI machine, where the page is dune's to parse).
 
   $ GITHUB_ACTIONS=true env -u INSIDE_DUNE litany check --built; echo "exit=$?"
-  ::warning file=length.ml,line=1,col=19,endColumn=37,title=needless-list-length::comparison through List.length is a needless emptiness test fix (safe): xs = []
-  exit=1
-  $ GITHUB_ACTIONS=true env -u INSIDE_DUNE litany check --built --format text | grep "rules selected"
+  File "length.ml", line 1, characters 18-36:
+  1 | let is_empty xs = List.length xs = 0
+                        ^^^^^^^^^^^^^^^^^^
+  Warning 0 [needless-list-length]: comparison through List.length is a needless emptiness test
+    fix (safe): xs = []
+  
   28 rules selected · 3 of 3 units judged · 1 finding (1 fixable — run `litany check --fix`) · 1 facts-only
+  exit=1
 
 The machine formats render the report page only; the fix narration and
 the admission listing speak the text surface.

@@ -4,7 +4,6 @@ finding whose deletion is an unsafe fix, [@litany.expect] reads exactly
 as an allow, and [@@litany.root] is retired in favour of an allow for
 dead-code. A real nested dune project, built by litany itself.
 
-  $ unset GITHUB_ACTIONS
 
   $ mkdir proj && cd proj
   $ cat > dune-project <<'EOP'

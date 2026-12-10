@@ -2,7 +2,6 @@ Dead code (RFC 0002, section 8): one finding per dead value declaration,
 by forward reachability from the roots, with uses read from the typed
 tree. Each case below is a real nested dune project, built by litany.
 
-  $ unset GITHUB_ACTIONS
 
 A functor instance's members are not the unit's declarations: their
 locations are the functor's, in the standard library, so they are never

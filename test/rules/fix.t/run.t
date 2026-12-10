@@ -10,12 +10,6 @@ cannot ride dune's corrections flow (that pairing is the auto roster's
 context mirror — the build-integration manual's lane). Pin the refusal
 first: message, exit 2, file untouched.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session.)
-
-  $ unset GITHUB_ACTIONS
-
   $ cp -RL ../fixture proj && chmod -R u+w proj && cd proj
   $ cat > dune-project <<'EOP'
   > (lang dune 3.20)

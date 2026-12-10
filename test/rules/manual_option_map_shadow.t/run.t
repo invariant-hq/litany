@@ -7,7 +7,6 @@ shortest spelling that resolves to Stdlib.Option.map there. A nested dune
 project built for real inside the sandbox; cram commands run inside
 dune, so the shell unsets INSIDE_DUNE exactly as a user's shell has it.
 
-  $ unset GITHUB_ACTIONS
 
   $ mkdir -p proj/lib proj/bin && cd proj
   $ cat > dune-project <<'EOP'

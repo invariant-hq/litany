@@ -4,12 +4,6 @@ the sandbox, selection by exact name (the rule is Restriction, outside
 default and all). Cram commands run inside dune, so the shell unsets
 INSIDE_DUNE exactly as a user's shell has it.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session.)
-
-  $ unset GITHUB_ACTIONS
-
   $ mkdir -p proj/lib && cd proj
   $ cat > dune-project <<'EOP'
   > (lang dune 3.20)

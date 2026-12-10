@@ -3,12 +3,6 @@ per-unit collect over every admitted unit, one report over the whole
 roster's facts, withheld whenever any roster unit skips. Both are Nursery,
 so plain selection gates them; there is no dedicated flag.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session.)
-
-  $ unset GITHUB_ACTIONS
-
 An unwrapped library plus an executable root: the executable uses
 alpha's used (and not its spare), lone is referenced by nobody (its kept
 export carries an allow for dead-code, which makes it a root), and

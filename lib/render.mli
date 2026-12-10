@@ -154,5 +154,4 @@ val github : Format.formatter -> Engine.Report.t -> unit
     [endLine] and no columns (GitHub rejects columns across lines). A finding's
     hint is appended to the message as [hint: <sentence>], then its fix as
     [fix (<applicability>): <what>], as on the text page. No summary or trailer
-    — annotations are the entire output. The driver auto-selects this renderer
-    when [GITHUB_ACTIONS] is set. *)
+    — annotations are the entire output. *)

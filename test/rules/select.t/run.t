@@ -3,12 +3,10 @@ Selection and suppression on litany check. Over the launch fixture first:
 narrows the run to one rule, --ignore drops a rule from the default set,
 and an unknown token is a refusal with a suggestion, before anything runs.
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session. The cram itself runs under dune; INSIDE_DUNE is unset so
-litany sees the terminal vantage of the nested project.)
+(The cram itself runs under dune; INSIDE_DUNE is unset so litany sees the
+terminal vantage of the nested project.)
 
-  $ unset GITHUB_ACTIONS INSIDE_DUNE
+  $ unset INSIDE_DUNE
 
   $ cp -RL ../fixture proj && chmod -R u+w proj && cd proj
   $ cat > dune-project <<'EOP'

@@ -3,12 +3,6 @@ asked about and no finding is open; exit 1 says not clean — a finding, or
 something not judged; exit 2 says litany could not run. A real nested dune
 project, built by litany itself (the default lane).
 
-(Under a GitHub Actions job litany check auto-selects the github report
-format; this cram pins the text page, so the selector is unset for the
-whole session.)
-
-  $ unset GITHUB_ACTIONS
-
   $ mkdir proj && cd proj
   $ cat > dune-project <<'EOP'
   > (lang dune 3.20)
