@@ -1,0 +1,53 @@
+; The differential test of fix-name proofs: the engine's summary replay
+; against the compiler's own lookup (Envaux, Env.find_*_by_name) at the
+; naming rules' finding sites. Envaux stays here: the library never
+; rebuilds an environment.
+
+(test
+ (name test_resolves_differential)
+ (modules differential test_resolves_differential)
+ (libraries windtrap rules_test_support litany litany_rules compiler-libs.common)
+ (deps
+  %{lib:unix:unix.cmi}
+  (glob_files ../manual_input_all/fixtures/.fix_mia.objs/byte/*.cmi)
+  ../manual_input_all/fixtures/fix_mia.ml
+  ../manual_input_all/fixtures/.fix_mia.objs/byte/fix_mia.cmt
+  (glob_files ../manual_list_take/fixtures/.fix_mlt.objs/byte/*.cmi)
+  ../manual_list_take/fixtures/fix_mlt.ml
+  ../manual_list_take/fixtures/.fix_mlt.objs/byte/fix_mlt.cmt
+  (glob_files ../manual_option_map/fixtures/.fix_mom.objs/byte/*.cmi)
+  ../manual_option_map/fixtures/fix_mom.ml
+  ../manual_option_map/fixtures/.fix_mom.objs/byte/fix_mom.cmt
+  (glob_files ../manual_option_value/fixtures/.fix_mov.objs/byte/*.cmi)
+  ../manual_option_value/fixtures/fix_mov.ml
+  ../manual_option_value/fixtures/.fix_mov.objs/byte/fix_mov.cmt
+  (glob_files ../manual_result_map/fixtures/.fix_mrm.objs/byte/*.cmi)
+  ../manual_result_map/fixtures/fix_mrm.ml
+  ../manual_result_map/fixtures/.fix_mrm.objs/byte/fix_mrm.cmt
+  (glob_files ../manual_string_prefix/fixtures/.fix_msp.objs/byte/*.cmi)
+  ../manual_string_prefix/fixtures/fix_msp.ml
+  ../manual_string_prefix/fixtures/.fix_msp.objs/byte/fix_msp.cmt
+  (glob_files ../manual_temp_dir/fixtures/.fix_mtd.objs/byte/*.cmi)
+  ../manual_temp_dir/fixtures/fix_mtd.ml
+  ../manual_temp_dir/fixtures/.fix_mtd.objs/byte/fix_mtd.cmt
+  (glob_files ../needless_list_length/fixtures/.fix_nll.objs/byte/*.cmi)
+  ../needless_list_length/fixtures/fix_nll.ml
+  ../needless_list_length/fixtures/.fix_nll.objs/byte/fix_nll.cmt
+  (glob_files ../redundant_boolean_comparison/fixtures/.fix_rbc.objs/byte/*.cmi)
+  ../redundant_boolean_comparison/fixtures/fix_rbc.ml
+  ../redundant_boolean_comparison/fixtures/.fix_rbc.objs/byte/fix_rbc.cmt
+  (glob_files ../redundant_if_bool/fixtures/.fix_rib.objs/byte/*.cmi)
+  ../redundant_if_bool/fixtures/fix_rib.ml
+  ../redundant_if_bool/fixtures/.fix_rib.objs/byte/fix_rib.cmt
+  (glob_files ../redundant_nested_if/fixtures/.fix_rni.objs/byte/*.cmi)
+  ../redundant_nested_if/fixtures/fix_rni.ml
+  ../redundant_nested_if/fixtures/.fix_rni.objs/byte/fix_rni.cmt
+  (glob_files ../redundant_option_comparison/fixtures/.fix_roc.objs/byte/*.cmi)
+  ../redundant_option_comparison/fixtures/fix_roc.ml
+  ../redundant_option_comparison/fixtures/.fix_roc.objs/byte/fix_roc.cmt
+  (glob_files ../suspicious_float_min_max/fixtures/.fix_sfmm.objs/byte/*.cmi)
+  ../suspicious_float_min_max/fixtures/fix_sfmm.ml
+  ../suspicious_float_min_max/fixtures/.fix_sfmm.objs/byte/fix_sfmm.cmt
+  (glob_files ../manual_option_value/fixtures/.fix_mov_open_lib.objs/byte/*.cmi)
+  ../manual_option_value/fixtures/fix_mov_open.ml
+  ../manual_option_value/fixtures/.fix_mov_open_lib.objs/byte/fix_mov_open_lib__Fix_mov_open.cmt))
