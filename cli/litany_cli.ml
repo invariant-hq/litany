@@ -56,6 +56,39 @@ let tool ~name ~catalog =
       Cli_units.cmd;
     ]
 
+(* A name answers to one rule: configuration, selection, suppression and
+   [explain] each resolve a name or a tombstone alias to one rule, so a
+   second claim would be shadowed without a word (or, two rules selected
+   under one name, the engine's internal error). Each rule's own claims are
+   deduplicated: a rule listing its name among its aliases shadows nothing. *)
+let clash catalog =
+  let claimed = Hashtbl.create 128 in
+  let exception Clash of string * (int * Litany.Rule.t) * (int * Litany.Rule.t)
+  in
+  let claim entry n =
+    match Hashtbl.find_opt claimed n with
+    | Some first -> raise_notrace (Clash (n, first, entry))
+    | None -> Hashtbl.replace claimed n entry
+  in
+  match
+    List.iteri
+      (fun i r ->
+        List.iter
+          (claim (i + 1, r))
+          (List.sort_uniq String.compare
+             (Litany.Rule.name r :: Litany.Rule.renamed_from r)))
+      catalog
+  with
+  | () -> None
+  | exception Clash (n, first, second) -> Some (n, first, second)
+
+(* Both claimants by catalog position: two rules declared under one name
+   differ in nothing else the message could print. *)
+let claimant n (i, r) =
+  Printf.sprintf "%s of rule %S (catalog entry %d)"
+    (if String.equal (Litany.Rule.name r) n then "the name" else "a former name")
+    (Litany.Rule.name r) i
+
 (* The compiler's lexer keeps its keyword table in process-global state,
    filled by the first parse — and [Path.name], [Pprintast] and [Oprint]
    consult it to decide whether a name prints raw-escaped ([\#mod]). Left
@@ -65,4 +98,9 @@ let tool ~name ~catalog =
    same bytes. *)
 let main ?(name = "litany") catalog =
   Lexer.init ();
-  exit (Cli_common.code_of_eval (Cmd.eval' (tool ~name ~catalog)))
+  exit
+    (match clash catalog with
+    | Some (n, first, second) ->
+        Cli_common.refuse "the catalog claims %S twice: %s and %s" n
+          (claimant n first) (claimant n second)
+    | None -> Cli_common.code_of_eval (Cmd.eval' (tool ~name ~catalog)))

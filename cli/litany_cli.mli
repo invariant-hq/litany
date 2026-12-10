@@ -16,4 +16,7 @@ val main : ?name:string -> Litany.Rule.t list -> unit
 (** [main ?name catalog] runs the command line over [catalog] and exits the
     process with the command's code. [name] is the program name in help and in
     cmdliner's errors; it defaults to ["litany"]. Litany's own diagnostics keep
-    their [litany:] prefix. *)
+    their [litany:] prefix.
+
+    A name or tombstone alias claimed by two rules of [catalog] is a refusal
+    naming both, exit 2, before any command runs. *)
