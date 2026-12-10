@@ -116,55 +116,75 @@ let bind_shape u ~ok_rhs ~er_pat ~er ~rebuilt ~rebuilt_path =
 (* The self-definition gate: a module named [Result] defining the
    like-named [bind]
    from exactly this match — stdppx's shape — must not be told to use
-   [Result.bind]. [self_definition u e] holds when [e] is the eventual
-   function body ([Texp_function] spines stripped) of a value binding
-   named [bind] whose group sits in the body of a module binding named
-   [Result], or at the root of a unit itself named [Result] (the
-   vendored-compat spelling). Runs only on hits (the cheap shape
-   gates come first), matches [e] by node identity against the engine's
-   own traversal tree, and reads only the mid-window-stable typedtree
-   fields (the [module_binding] record is never rebuilt or exhaustively
-   matched here). Expression-level module bindings are out of its walk —
-   a recorded non-goal, matching the sibling rules' item-spine scope. *)
-let self_definition u (e : Typedtree.expression) =
-  let rec strips_to (x : Typedtree.expression) =
-    x == e
-    ||
-    match x.Typedtree.exp_desc with
-    | Typedtree.Texp_function (_, Typedtree.Tfunction_body b) -> strips_to b
+   [Result.bind]. [self_definition ctx e] holds when [e], the dispatched
+   node, is the eventual function body ([Texp_function] spines stripped)
+   of a value binding named [bind] whose group sits in the body of a
+   module binding named [Result], or at the root of a unit itself named
+   [Result] (the vendored-compat spelling). Runs only on hits (the cheap
+   shape gates come first) and reads [e]'s ancestors ([Ctx.ancestors])
+   outward by node identity, through module bindings, structures and
+   ascribing constraints only, up to the root; it reads only the
+   mid-window-stable typedtree fields (the [module_binding] record is
+   never rebuilt or exhaustively matched here). Expression-level module
+   bindings, functor bodies and includes are out of its reach — a recorded
+   non-goal, matching the sibling rules' item-spine scope. *)
+let self_definition ctx (e : Typedtree.expression) =
+  let u = Ctx.unit ctx in
+  let named_bind (vb : Typedtree.value_binding) =
+    match Pat.bound_var vb.Typedtree.vb_pat with
+    | Some (name, _) -> String.equal name.Location.txt "bind"
+    | None -> false
+  in
+  let named_result (mb : Typedtree.module_binding) =
+    match mb.Typedtree.mb_name.Location.txt with
+    | Some n -> String.equal n "Result"
+    | None -> false
+  in
+  (* Outward from the body through the function spine to the binding. *)
+  let rec body (child : Typedtree.expression) : Ctx.Node.t list -> bool =
+    function
+    | Expression
+        ({
+           exp_desc = Typedtree.Texp_function (_, Typedtree.Tfunction_body b);
+           _;
+         } as f)
+      :: rest
+      when b == child ->
+        body f rest
+    | Value_binding vb
+      :: Structure_item { str_desc = Typedtree.Tstr_value _; _ }
+      :: rest
+      when vb.Typedtree.vb_expr == child && named_bind vb ->
+        holder rest
+    | _ -> false
+  (* The structure holding the [bind] item: the root of a unit named
+     [Result], or the body of a module binding named [Result]. *)
+  and holder : Ctx.Node.t list -> bool = function
+    | [] -> String.equal (Unit.name u) "Result"
+    | Module_expr { mod_desc = Typedtree.Tmod_structure _; _ } :: rest ->
+        binding ~result:true rest
+    | _ -> false
+  (* Up from a structure to the module binding whose body it is, and on
+     to the root. *)
+  and binding ~result : Ctx.Node.t list -> bool = function
+    | Module_expr { mod_desc = Typedtree.Tmod_constraint _; _ } :: rest ->
+        binding ~result rest
+    | Module_binding mb
+      :: Structure_item
+           {
+             str_desc = Typedtree.Tstr_module _ | Typedtree.Tstr_recmodule _;
+             _;
+           }
+      :: rest ->
+        ((not result) || named_result mb) && outer rest
+    | _ -> false
+  and outer : Ctx.Node.t list -> bool = function
+    | [] -> true
+    | Module_expr { mod_desc = Typedtree.Tmod_structure _; _ } :: rest ->
+        binding ~result:false rest
     | _ -> false
   in
-  let binds_e (vb : Typedtree.value_binding) =
-    (match Pat.bound_var vb.Typedtree.vb_pat with
-      | Some (name, _) -> String.equal name.Location.txt "bind"
-      | None -> false)
-    && strips_to vb.Typedtree.vb_expr
-  in
-  let rec in_structure ~named_result (str : Typedtree.structure) =
-    List.exists (in_item ~named_result) str.Typedtree.str_items
-  and in_item ~named_result (it : Typedtree.structure_item) =
-    match it.Typedtree.str_desc with
-    | Typedtree.Tstr_value (_, vbs) -> named_result && List.exists binds_e vbs
-    | Typedtree.Tstr_module mb -> in_module_binding mb
-    | Typedtree.Tstr_recmodule mbs -> List.exists in_module_binding mbs
-    | _ -> false
-  and in_module_binding (mb : Typedtree.module_binding) =
-    let named_result =
-      match mb.Typedtree.mb_name.Location.txt with
-      | Some n -> String.equal n "Result"
-      | None -> false
-    in
-    in_module_expr ~named_result mb.Typedtree.mb_expr
-  and in_module_expr ~named_result (me : Typedtree.module_expr) =
-    match me.Typedtree.mod_desc with
-    | Typedtree.Tmod_structure str -> in_structure ~named_result str
-    | Typedtree.Tmod_constraint (me', _, _, _) ->
-        in_module_expr ~named_result me'
-    | _ -> false
-  in
-  in_structure
-    ~named_result:(String.equal (Unit.name u) "Result")
-    (Unit.implementation u)
+  body e (Ctx.ancestors ctx)
 
 let rule =
   Rule.expr meta @@ fun ctx e ->
@@ -186,7 +206,7 @@ let rule =
       match hit with
       | Some (ok_rhs, er_pat, er, rebuilt, rebuilt_path)
         when bind_shape u ~ok_rhs ~er_pat ~er ~rebuilt ~rebuilt_path
-             && not (self_definition u e) ->
+             && not (self_definition ctx e) ->
           [ Finding.v ~loc:e.exp_loc message ]
       | Some _ | None -> [])
   | Typedtree.Texp_function _ -> (
@@ -204,7 +224,7 @@ let rule =
       match hit with
       | Some ((first : Typedtree.pattern), ok_rhs, er_pat, er, rebuilt, p)
         when bind_shape u ~ok_rhs ~er_pat ~er ~rebuilt ~rebuilt_path:p
-             && not (self_definition u e) ->
+             && not (self_definition ctx e) ->
           let loc =
             if e.exp_loc.Location.loc_ghost then first.pat_loc else e.exp_loc
           in

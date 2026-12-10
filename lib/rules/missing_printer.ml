@@ -42,16 +42,10 @@ References: merlint E415 "Missing pretty printer".|}
 let message =
   "this abstract type is comparable in its interface but has no printer"
 
-(* The dispatched group is toplevel iff it is an item of the root
-   structure's own item list — physical identity, the engine dispatches
-   the tree's own payloads. *)
-let toplevel_group u (decls : Typedtree.type_declaration list) =
-  List.exists
-    (fun (item : Typedtree.structure_item) ->
-      match item.Typedtree.str_desc with
-      | Typedtree.Tstr_type (_, ds) -> ds == decls
-      | _ -> false)
-    (Unit.implementation u).Typedtree.str_items
+(* The dispatched group is toplevel iff nothing encloses its item
+   ([Ctx.ancestors] is empty): an item of the root structure's own list. *)
+let toplevel_group ctx =
+  match Ctx.ancestors ctx with [] -> true | _ :: _ -> false
 
 let head_is_ident tid ty =
   match Types.get_desc ty with
@@ -158,6 +152,6 @@ let rule =
   match Unit.interface u with
   | None -> []
   | Some sg ->
-      if toplevel_group u decls then
+      if toplevel_group ctx then
         List.filter_map (check u sg.Typedtree.sig_type) decls
       else []

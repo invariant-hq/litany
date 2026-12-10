@@ -158,13 +158,27 @@ let structurally_mutable u (ty : Types.type_expr) =
       | _ -> false)
 
 (* The dispatched binding is toplevel iff it is a binding of a root
-   structure item — physical identity, the engine dispatches the tree's
-   own payloads (the missing-printer join). *)
-let toplevel_binding u (vb : Typedtree.value_binding) =
-  root_item_exists u (fun item ->
-      match item.Typedtree.str_desc with
-      | Typedtree.Tstr_value (_, vbs) -> List.memq vb vbs
-      | _ -> false)
+   structure item, [include struct ... end] payloads flattened in as
+   [root_item_exists] does: read outward from its ancestors
+   ([Ctx.ancestors]), each included structure under ascribing constraints
+   and an [include] item, up to the root. *)
+let toplevel_binding ctx =
+  let rec at_root : Ctx.Node.t list -> bool = function
+    | [] -> true
+    | Module_expr { mod_desc = Typedtree.Tmod_structure _; _ } :: rest ->
+        included rest
+    | _ -> false
+  and included : Ctx.Node.t list -> bool = function
+    | Module_expr { mod_desc = Typedtree.Tmod_constraint _; _ } :: rest ->
+        included rest
+    | Structure_item { str_desc = Typedtree.Tstr_include _; _ } :: rest ->
+        at_root rest
+    | _ -> false
+  in
+  match Ctx.ancestors ctx with
+  | Structure_item { str_desc = Typedtree.Tstr_value _; _ } :: rest ->
+      at_root rest
+  | _ -> false
 
 let rule =
   Rule.binding meta @@ fun ctx vb ->
@@ -172,7 +186,7 @@ let rule =
   match Unit.kind u with
   | Some Unit.Library -> (
       match Pat.bound_var vb.Typedtree.vb_pat with
-      | Some (name, _) when toplevel_binding u vb ->
+      | Some (name, _) when toplevel_binding ctx ->
           let ty = vb.Typedtree.vb_pat.pat_type in
           if structurally_mutable u ty then
             [ Finding.v ~loc:name.Location.loc message ]

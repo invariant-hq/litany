@@ -79,16 +79,13 @@ let rec transposable = function
   | [] -> false
 
 (* Structure-level bindings only: the dispatched binding must be a
-   member of a root [Tstr_value] group — local helpers are outside the
-   rule's claim (exported values). Physical membership is exact: the
-   engine dispatches the implementation tree's own nodes. *)
-let structure_level u (vb : Typedtree.value_binding) =
-  List.exists
-    (fun (it : Typedtree.structure_item) ->
-      match it.str_desc with
-      | Typedtree.Tstr_value (_, vbs) -> List.memq vb vbs
-      | _ -> false)
-    (Unit.implementation u).str_items
+   member of a root [Tstr_value] group — its one ancestor is that item
+   ([Ctx.ancestors]); local helpers are outside the rule's claim
+   (exported values). *)
+let structure_level ctx =
+  match Ctx.ancestors ctx with
+  | [ Ctx.Node.Structure_item { str_desc = Typedtree.Tstr_value _; _ } ] -> true
+  | _ -> false
 
 (* The export gate. Derived exports (no decoded interface) carry the
    definition UIDs bound_var reports — an exact join. Interface-sourced
@@ -118,7 +115,7 @@ let rule =
     | Some (name, uid) ->
         if
           transposable (spine [] vb.Typedtree.vb_pat.pat_type)
-          && structure_level u vb
+          && structure_level ctx
           && exported u name.Location.txt uid
         then [ Finding.v ~loc:name.Location.loc message ]
         else []
