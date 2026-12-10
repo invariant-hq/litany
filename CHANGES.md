@@ -222,6 +222,15 @@
 
 ### Fixes
 
+- A PPX that gives the code it generates a user's location without marking
+  it ghost no longer draws a finding there: a typed finding is kept only
+  when the source has, at its span, a node of the kind the type checker
+  makes the flagged node from (`List.length xs = 0` written by an
+  `[%ext]` rewriter at the extension's span, or by a deriver at its type
+  declaration's, was reported as the user's). Code written inside an
+  extension's payload is still the user's. A typed finding must stand on
+  a node of what its callback was given or of the nodes enclosing it;
+  one placed anywhere else is dropped and counted.
 - Report bytes no longer depend on `-j` or the cache: a message naming a
   keyword-named value prints `Stdlib.\#mod` at every worker count, warm
   or cold (the compiler's lexer tables are initialised at start; they
