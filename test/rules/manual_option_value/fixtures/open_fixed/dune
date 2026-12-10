@@ -1,0 +1,13 @@
+; The library-wide shadow's compile leg: the golden built beside a copy of
+; the sibling option.ml, so the spelling it writes is checked under the
+; same shadow.
+
+(rule
+ (copy ../option.ml option.ml))
+
+(rule
+ (copy ../fix_mov_open.fixed.ml fix_mov_open_fixed.ml))
+
+(library
+ (name fix_mov_open_fixed_lib)
+ (modules option fix_mov_open_fixed))

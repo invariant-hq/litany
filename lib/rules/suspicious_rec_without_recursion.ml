@@ -106,6 +106,8 @@ let keyword_gap s =
           let l = ws k in
           l > k && l = n)
 
+let let_ = Fix.tok "let "
+
 let drop_rec u (group : Location.t) (first_pat : Location.t) =
   if Unit.preprocessed u then None
   else
@@ -118,7 +120,7 @@ let drop_rec u (group : Location.t) (first_pat : Location.t) =
       match Source.slice src span with
       | Some s when keyword_gap s ->
           Option.map
-            (fun loc -> Fix.safe_replace loc "let " ~title:"drop rec")
+            (fun loc -> Fix.safe loc [ let_ ] ~title:"drop rec")
             (Source.location src span)
       | Some _ | None -> None
 

@@ -13,12 +13,3 @@
 (library
  (name fix_rbc_fixed)
  (modules fix_rbc_fixed))
-
-; The Unsafe cells' golden (--fix --unsafe), under the same compile leg.
-
-(rule
- (copy fix_rbc.unsafe.ml fix_rbc_unsafe.ml))
-
-(library
- (name fix_rbc_unsafe)
- (modules fix_rbc_unsafe))

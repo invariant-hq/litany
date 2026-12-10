@@ -193,7 +193,7 @@ let guard_fix u ~match_form ~outer_loc =
                 else "Eio.Cancel.Cancelled _ as cancelled -> raise cancelled"
               in
               Some
-                (Fix.unsafe_replace outer_loc
+                (Fix.unsafe outer_loc
                    (String.concat "" [ arm; "\n"; indent; "| "; original ])
                    ~title:"re-raise Eio.Cancel.Cancelled before the total arm")
 

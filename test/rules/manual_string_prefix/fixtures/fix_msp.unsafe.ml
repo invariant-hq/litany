@@ -70,18 +70,19 @@ let u6 b =
   String.sub b 0 m = magic (* FIRE *)
 
 (* A fix-site scope where [String.starts_with] is not the standard
-   library's: the finding ships without a fix ([Unit.resolves]). *)
+   library's: the fix spells [Stdlib.String.starts_with]. *)
 let s1 s =
   let module String = struct
     let starts_with ~prefix:_ _ = false
   end in
   String.starts_with ~prefix:"" s
-  || Stdlib.String.length s >= 2 && Stdlib.String.sub s 0 2 = "./" (* FIRE *)
+  || Stdlib.String.starts_with ~prefix:"./" s (* FIRE *)
 
-(* A shadowed [not] that the negated rewrite would write: no fix. *)
+(* A shadowed [not] that the negated rewrite would write: the fix spells
+   [Stdlib.not]. *)
 let s2 s =
   let not b = b in
-  not (String.length s < 4 || String.sub s 0 4 <> "HEAP") (* FIRE *)
+  not (Stdlib.not (String.starts_with ~prefix:"HEAP" s)) (* FIRE *)
 
 (* A comment the rewrite would delete withholds the fix. *)
 let c1 s = String.length s >= 2 (* guard *) && String.sub s 0 2 = "./" (* FIRE *)

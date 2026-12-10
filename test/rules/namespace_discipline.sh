@@ -21,5 +21,14 @@ for f in "$@"; do
     echo "$hits" >&2
     status=1
   fi
+  # Law 6, a written name is proven: a rule's safe fix is pieces the engine
+  # proves (Fix.safe), never text — the plumbing that turns pieces into text
+  # is the engine's alone.
+  hits=$(grep -nE "\bFix\.(v|proven|pieces)\b" "$f")
+  if [ -n "$hits" ]; then
+    echo "$f builds fix text past the engine's proof:" >&2
+    echo "$hits" >&2
+    status=1
+  fi
 done
 exit $status

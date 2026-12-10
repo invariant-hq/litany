@@ -13,7 +13,7 @@ let p2 ok = if ok then false else true (* FIRE *)
 (* Argument position: the parenthesized if's location includes the
    parentheses. The condition cell splices an already-delimited operand;
    the negation cell's application restores the pair (pinned by the
-   unsafe golden). *)
+   golden). *)
 let p3 x = string_of_bool (if p x then true else false) (* FIRE *)
 let p4 ok = string_of_bool (if ok then false else true) (* FIRE *)
 
@@ -46,7 +46,7 @@ let n5 c = if c then True else False
 let n6 c = if c then `True else `False
 
 (* A fix-site scope that shadows the spliced [not]:
-   the negation rewrite is Unsafe, so --fix leaves the line alone. *)
+   the negation rewrite spells [Stdlib.not]. *)
 let cor02 c =
   let not _ = 0 in
   ignore (not 1);

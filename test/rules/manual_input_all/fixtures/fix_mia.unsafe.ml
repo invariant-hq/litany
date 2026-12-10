@@ -22,12 +22,12 @@ let p3 ic = String.length (In_channel.input_all ic) (* FIRE *)
 let p4 ic = In_channel.input_all ic (* FIRE *)
 
 (* A fix-site scope where [In_channel.input_all] is not the standard
-   library's: the finding ships without a fix ([Unit.resolves]). *)
+   library's: the fix spells [Stdlib.In_channel.input_all]. *)
 let s1 ic =
   let module In_channel = struct
     let input_all _ = ""
   end in
-  In_channel.input_all ic ^ really_input_string ic (in_channel_length ic) (* FIRE *)
+  In_channel.input_all ic ^ Stdlib.In_channel.input_all ic (* FIRE *)
 
 (* A delimited let form keeps its parenthesis out of the deletion: the
    finding ships without a fix. *)

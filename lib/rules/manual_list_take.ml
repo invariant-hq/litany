@@ -36,8 +36,9 @@ and `ListLabels.filteri` deliberately do not fire.
 
 The fix rewrites to `List.take n l` or `List.drop n l`. It writes
 `List.take`/`List.drop` (and `+` for a non-literal bound in the `<=`/`>`
-cells), so it ships only where those resolve to `Stdlib` at the call,
-the bound and list slice cleanly, and no comment is deleted. It is safe when the bound is a literal, or an effect-free
+cells), spelled as they resolve to `Stdlib` at the call (`+` only bare);
+it ships where they resolve, the bound and list slice cleanly, and no
+comment is deleted. It is safe when the bound is a literal, or an effect-free
 expression (identifiers, immutable fields, `+`, `-`, `*`, `min`, `max`,
 `List.length`, `String.length`, `Array.length`) — `filteri` evaluated the
 bound once per element, `take` evaluates it once, before the list. It is
@@ -117,8 +118,14 @@ let rec pure u (e : Typedtree.expression) =
       | None -> false)
   | _ -> false
 
+let list_take = Fix.value "Stdlib.List.take"
+let list_drop = Fix.value "Stdlib.List.drop"
+let plus = Fix.value "Stdlib.(+)"
+
 let fix u (e : Typedtree.expression) { take; succ } bound list =
-  let fn = if take then "List.take" else "List.drop" in
+  let fn, title =
+    if take then (list_take, "use List.take") else (list_drop, "use List.drop")
+  in
   let literal = Pat.run Pat.(eint __) u bound Fun.id in
   (* The count as written: a literal is computed ([n + 1] folded, a
      negative one parenthesized), anything else spliced. *)
@@ -127,31 +134,28 @@ let fix u (e : Typedtree.expression) { take; succ } bound list =
     | Some k when succ && k = max_int -> None
     | Some k ->
         let k = if succ then k + 1 else k in
-        Some (if k < 0 then "(" ^ string_of_int k ^ ")" else string_of_int k)
-    | None ->
-        Option.map
-          (fun s -> if succ then "(" ^ s ^ " + 1)" else s)
-          (Unit.splice u bound)
-  in
-  let list_text =
-    match list with
-    | None -> Some ""
-    | Some l -> Option.map (fun s -> " " ^ s) (Unit.splice u l)
-  in
-  match (count, list_text) with
-  | Some count, Some list_text
-    when Unit.resolves u ~at:e fn ("Stdlib." ^ fn)
-         && (literal <> None || (not succ)
-            || Unit.resolves u ~at:e "+" "Stdlib.(+)") ->
-      let text = Unit.delimited u e (fn ^ " " ^ count ^ list_text) in
-      let safe = literal <> None || (pure u bound && not succ) in
-      if Unit.keeps_comments u e.exp_loc text then
-        let title = "use " ^ fn in
         Some
-          (if safe then Fix.safe_replace e.exp_loc text ~title
-           else Fix.unsafe_replace e.exp_loc text ~title)
-      else None
-  | _ -> None
+          [ Fix.tok (if k < 0 then "(" ^ string_of_int k ^ ")" else string_of_int k) ]
+    | None ->
+        let b = Unit.operand u bound in
+        Some
+          (if succ then
+             (Fix.tok "(" :: b) @ [ Fix.tok " "; Fix.name plus; Fix.tok " 1)" ]
+           else b)
+  in
+  let list_pieces =
+    match list with None -> [] | Some l -> Fix.tok " " :: Unit.operand u l
+  in
+  match count with
+  | Some count ->
+      let fix =
+        Fix.safe e.exp_loc
+          (Unit.delimit u e ((Fix.name fn :: Fix.tok " " :: count) @ list_pieces))
+          ~title
+      in
+      let safe = literal <> None || (pure u bound && not succ) in
+      Some (if safe then fix else Fix.downgrade fix)
+  | None -> None
 
 let rule =
   Rule.expr ~first:[ Pat.first filteri ] meta @@ fun ctx e ->

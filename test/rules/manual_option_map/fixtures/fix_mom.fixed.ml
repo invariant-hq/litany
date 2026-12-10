@@ -58,14 +58,14 @@ let n6 f =
 let n7 o = match o with Some _x as s -> s | None -> None
 
 (* A fix-site scope where [Option] is not the standard library's: the
-   map rewrite would call the local [Option.map], so the finding ships
-   without a fix ([Unit.resolves]). *)
+   map rewrite would call the local [Option.map], so the fix spells
+   [Stdlib.Option.map]. *)
 module Shadowed = struct
   module Option = struct
     let map _ o = o
   end
 
-  let s1 o = match o with Some x -> Some (x + 1) | None -> None (* FIRE *)
+  let s1 o = Stdlib.Option.map (fun x -> (x + 1)) o (* FIRE *)
 end
 
 (* A comment the rewrite would delete withholds the fix. *)

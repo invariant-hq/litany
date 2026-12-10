@@ -63,42 +63,33 @@ let rule =
   @@ fun ctx e ->
   let u = Ctx.unit ctx in
   (* Every fix keeps only the other operand's slice: a comment around the
-     operator withholds it. *)
-  let finding message fix_of_src other =
-    let fix =
-      Option.bind (Unit.splice u other) (fun src ->
-          if Unit.keeps_comments u e.exp_loc src then Some (fix_of_src src)
-          else None)
-    in
-    [ Finding.v ?fix ~loc:e.exp_loc message ]
+     operator withholds it (the engine checks the safe one). *)
+  let finding message fix other =
+    [ Finding.v ?fix:(fix other) ~loc:e.exp_loc message ]
+  in
+  let unsafe title other =
+    Option.bind (Unit.splice u other) (fun src ->
+        if Unit.keeps_comments u e.exp_loc src then
+          Some (Fix.unsafe e.exp_loc src ~title)
+        else None)
   in
   match Pat.run list_left u e Fun.id with
   | Some other ->
       (* stdlib append returns its second argument on an empty first:
          result, effects, and physical identity are all preserved. *)
       finding list_message
-        (fun src -> Fix.safe_replace e.exp_loc src ~title:"drop the append")
+        (fun other ->
+          Some (Fix.safe e.exp_loc (Unit.operand u other) ~title:"drop the append"))
         other
   | None -> (
       match Pat.run list_right u e Fun.id with
-      | Some other ->
-          finding list_message
-            (fun src ->
-              Fix.unsafe_replace e.exp_loc src ~title:unsafe_list_title)
-            other
+      | Some other -> finding list_message (unsafe unsafe_list_title) other
       | None -> (
           match Pat.run string_left u e Fun.id with
           | Some other ->
-              finding string_message
-                (fun src ->
-                  Fix.unsafe_replace e.exp_loc src ~title:unsafe_string_title)
-                other
+              finding string_message (unsafe unsafe_string_title) other
           | None -> (
               match Pat.run string_right u e Fun.id with
               | Some other ->
-                  finding string_message
-                    (fun src ->
-                      Fix.unsafe_replace e.exp_loc src
-                        ~title:unsafe_string_title)
-                    other
+                  finding string_message (unsafe unsafe_string_title) other
               | None -> [])))

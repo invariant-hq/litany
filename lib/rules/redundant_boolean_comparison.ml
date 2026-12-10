@@ -24,12 +24,11 @@ Shadowed or rebound operators, comparisons of two constants, other
 operators (`==`, `<`, `Bool.equal`), and same-spelling constructors of
 another type deliberately do not fire. The fix drops the constant: the
 comparison becomes the operand itself (`x = true` → `x`, safe) or its
-negation (`x = false` → `not x`, `x <> true` → `not x`) — the negation
-writes `not`, safe where `not` at the comparison resolves to
-`Stdlib.not`; a fix-site scope shadowing `not` would change the value,
-so there that cell's fix is unsafe, applied only under
-`--fix --unsafe`. Either fix ships only when the operand's source
-slices cleanly and no comment would be deleted.
+negation (`x = false` → `not x`, `x <> true` → `not x`), both safe;
+the negation writes `not`, spelled as it resolves to `Stdlib.not` at the
+comparison (`Stdlib.not` under a scope shadowing `not`). Either fix
+ships only when the operand's source slices cleanly and no comment would
+be deleted.
 
 References: Clippy `bool_comparison`; staticcheck `S1002`;
 typescript-eslint `no-unnecessary-boolean-literal-compare`; camelot
@@ -38,6 +37,7 @@ typescript-eslint `no-unnecessary-boolean-literal-compare`; camelot
 
 let eq = Pat.(apply (ident "Stdlib.(=)") (__ ^:: __ ^:: nil))
 let ne = Pat.(apply (ident "Stdlib.(<>)") (__ ^:: __ ^:: nil))
+let not_ = Fix.value "Stdlib.not"
 
 (* The value of a literally written [true]/[false] at the predefined
    [bool] — [None] otherwise ([Pat.ebool]'s predefined-constructor
@@ -70,23 +70,13 @@ let rule =
   | None -> []
   | Some (x, negate) ->
       let fix =
-        Option.bind (Unit.splice u x) (fun src ->
-            let text, title, replace =
-              if negate then
-                (* The written [not] is Safe only where it resolves to
-                   [Stdlib.not] at the fix site; Unsafe under a shadow. *)
-                ( Unit.delimited u e ("not " ^ src),
-                  "negate the operand",
-                  if Unit.resolves u ~at:e "not" "Stdlib.not" then
-                    Fix.safe_replace
-                  else Fix.unsafe_replace )
-              else (src, "use the operand", Fix.safe_replace)
-            in
-            if Unit.keeps_comments u e.exp_loc text then
-              Some (replace e.exp_loc text ~title)
-            else None)
+        if negate then
+          Fix.safe e.exp_loc
+            (Unit.delimit u e (Fix.name not_ :: Fix.tok " " :: Unit.operand u x))
+            ~title:"negate the operand"
+        else Fix.safe e.exp_loc (Unit.operand u x) ~title:"use the operand"
       in
       [
-        Finding.v ?fix ~loc:e.exp_loc
+        Finding.v ~fix ~loc:e.exp_loc
           "comparison with a boolean constant is redundant";
       ]

@@ -59,8 +59,7 @@ let n6 o = match o with Some x as _s -> x | None -> 0
 
 (* A fix-site scope where [Option] is not the standard library's: the
    rewrite would call the local [Option.value] — it compiles and computes
-   something else — so the finding ships without a fix and the golden
-   keeps the line ([Unit.resolves]). *)
+   something else — so the fix spells [Stdlib.Option.value]. *)
 module Shadowed = struct
   module Option = struct
     let value _ ~default = default

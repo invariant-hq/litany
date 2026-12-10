@@ -28,10 +28,9 @@ territory) deliberately do not fire. The fix rewrites the match form to
 `Option.map (fun x -> E) o` — the tighter `Option.map f o` when `E` is
 exactly `f x` for an identifier `f` other than `x`, and the scrutinee
 alone for the degenerate rebuild — where the sources slice cleanly, no
-comment of the arms would be deleted, no arm is coerced as a whole, and
-(for the map rewrites) `Option.map` at the match resolves to
-`Stdlib.Option.map` — under a local or opened `Option` module the
-finding ships without a fix. A coerced payload (`Some (x :> t)`) is a
+comment of the arms would be deleted, and no arm is coerced as a whole;
+`Option.map` is spelled as it resolves at the match, `Stdlib.Option.map`
+under a local or opened `Option` module. A coerced payload (`Some (x :> t)`) is a
 transformation, not the degenerate rebuild. The `function` form has no
 scrutinee to name and ships none.
 
@@ -107,49 +106,38 @@ let tight u x ee =
   match Pat.run tight_shape u ee (fun fe fp ap -> (fe, fp, ap)) with
   | Some (fe, fp, ap)
     when Path.same ap (Path.Pident x) && not (Path.same fp (Path.Pident x)) ->
-      Unit.splice u fe
+      Some (Unit.operand u fe)
   | _ -> None
 
-(* Every fix replaces the whole match with spliced parts, so it is Safe
-   only when it deletes no comment of the arms ([Unit.keeps_comments]);
-   the map rewrite also writes [Option.map], Safe only where that
-   spelling resolves to [Stdlib.Option.map] at the match
-   ([Unit.resolves]). Otherwise the finding ships without a fix. *)
+let option_map = Fix.value "Stdlib.Option.map"
+
+(* Every fix replaces the whole match: the engine proves its pieces —
+   [Option.map] spelled as it resolves at the match, no comment of the arms
+   deleted. A match coerced as a whole ships no fix. *)
 let build_fix u (e : Typedtree.expression) ~scrut ~pat ~x ~ee ~identity =
-  let loc = e.exp_loc in
-  let safe text title =
-    if Unit.keeps_comments u loc text then
-      Some (Fix.safe_replace loc text ~title)
-    else None
-  in
-  match Unit.splice u scrut with
-  | None -> None
-  | Some _ when arm_coerced e -> None
-  | Some o ->
-      if identity then safe o "use the scrutinee"
-      else if not (Unit.resolves u ~at:e "Option.map" "Stdlib.Option.map")
-      then None
-      else
-        let rewrite =
-          match tight u x ee with
-          | Some f -> Some (String.concat "" [ "Option.map "; f; " "; o ])
-          | None -> (
-              match (Pat.bound_var pat, Unit.splice u ee) with
-              | Some (name, _), Some body ->
-                  Some
-                    (String.concat ""
-                       [
-                         "Option.map (fun ";
-                         name.Location.txt;
-                         " -> ";
-                         body;
-                         ") ";
-                         o;
-                       ])
-              | _ -> None)
-        in
-        Option.bind rewrite (fun text ->
-            safe (Unit.delimited u e text) "rewrite with Option.map")
+  let o = Unit.operand u scrut in
+  if arm_coerced e then None
+  else if identity then Some (Fix.safe e.exp_loc o ~title:"use the scrutinee")
+  else
+    let map = Fix.name option_map and space = Fix.tok " " in
+    let rewrite =
+      match tight u x ee with
+      | Some f -> Some ((map :: space :: f) @ (space :: o))
+      | None -> (
+          match Pat.bound_var pat with
+          | Some (name, _) ->
+              Some
+                ([ map; Fix.tok " (fun "; Fix.src name.Location.loc;
+                   Fix.tok " -> " ]
+                @ Unit.operand u ee
+                @ (Fix.tok ") " :: o))
+          | None -> None)
+    in
+    Option.map
+      (fun pieces ->
+        Fix.safe e.exp_loc (Unit.delimit u e pieces)
+          ~title:"rewrite with Option.map")
+      rewrite
 
 let rule =
   Rule.expr ~first:[ Pat.first match_form; Pat.first function_form ] meta

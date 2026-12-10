@@ -40,8 +40,9 @@ the rewrite would otherwise leave unused. Without a
 guard the fix is unsafe: the old form raised `Invalid_argument` on a short
 `s` where `starts_with` returns `false` (and there is none when the
 comparison holds the last use of a let-bound length). The fix writes `String.starts_with`
-or `String.ends_with` (and `not` for `<>`); it ships only where those
-resolve to `Stdlib` at the replaced expression and no comment is deleted.
+or `String.ends_with` (and `not` for `<>`), spelled as they resolve to
+`Stdlib` at the replaced expression; it ships where they resolve and no
+comment is deleted.
 
 References: OCaml 5.5 stdlib, `string.mli:169-170`: "[starts_with
 ][~prefix s] is [true] if and only if [s] starts with [prefix]." (since
@@ -277,41 +278,35 @@ let message = function
   | Prefix -> "String.sub prefix comparison is String.starts_with"
   | Suffix -> "String.sub suffix comparison is String.ends_with"
 
-(* The call that replaces a positive comparison, when the names it writes
-   resolve at [at]. *)
-let call u ~at c =
+let starts_with = ("String.starts_with", Fix.value "Stdlib.String.starts_with")
+let ends_with = ("String.ends_with", Fix.value "Stdlib.String.ends_with")
+let not_ = Fix.value "Stdlib.not"
+
+(* The call that replaces a positive comparison. A prefix the author named
+   [prefix] (or [suffix]) puns the label. *)
+let call u c =
   let fn, label =
     match c.kind with
-    | Prefix -> ("String.starts_with", "prefix")
-    | Suffix -> ("String.ends_with", "suffix")
+    | Prefix -> (starts_with, "prefix")
+    | Suffix -> (ends_with, "suffix")
   in
-  match (Unit.splice u c.p, Unit.splice u c.s) with
-  | Some p, Some s when Unit.resolves u ~at fn ("Stdlib." ^ fn) ->
-      let arg =
-        if String.equal p label then "~" ^ p else "~" ^ label ^ ":" ^ p
-      in
-      Some (fn ^ " " ^ arg ^ " " ^ s, fn)
-  | _ -> None
-
-let negate u ~at positive text =
-  if positive then Some text
-  else if Unit.resolves u ~at "not" "Stdlib.not" then Some ("not (" ^ text ^ ")")
-  else None
+  let arg =
+    match Unit.splice u c.p with
+    | Some p when String.equal p label -> [ Fix.tok " ~"; Unit.written u c.p ]
+    | Some _ | None -> Fix.tok (" ~" ^ label ^ ":") :: Unit.operand u c.p
+  in
+  ((Fix.name (snd fn) :: arg) @ (Fix.tok " " :: Unit.operand u c.s), fst fn)
 
 let fix u ~safe (at : Typedtree.expression) c ~positive =
-  match call u ~at c with
-  | None -> None
-  | Some (text, fn) -> (
-      match negate u ~at positive text with
-      | None -> None
-      | Some text ->
-          let text = Unit.delimited u at text in
-          if Unit.keeps_comments u at.exp_loc text then
-            let title = "use " ^ fn in
-            Some
-              (if safe then Fix.safe_replace at.exp_loc text ~title
-               else Fix.unsafe_replace at.exp_loc text ~title)
-          else None)
+  let call, fn = call u c in
+  let pieces =
+    if positive then call
+    else (Fix.name not_ :: Fix.tok " (" :: call) @ [ Fix.tok ")" ]
+  in
+  let fix =
+    Fix.safe at.exp_loc (Unit.delimit u at pieces) ~title:("use " ^ fn)
+  in
+  Some (if safe then fix else Fix.downgrade fix)
 
 (* [uses id x] counts the identifier expressions resolving to [id] in [x]. *)
 let uses id walk =

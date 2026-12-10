@@ -30,9 +30,10 @@ after one intervening statement — re-creates it with `Unix.mkdir` or
 `Sys.mkdir`. Path identity is the bound
 declaration's, never spelling: removing or making some other path
 never counts. Anchored at the `temp_file` application. The fix
-rewrites the direct shape to `Filename.temp_dir`, dropping the remove
-and mkdir statements, when the unit is not preprocessed, the callee is
-spelled exactly `Filename.temp_file`, the argument gaps are pure
+rewrites the direct shape to `Filename.temp_dir` (spelled as it resolves
+at the call), dropping the remove and mkdir statements, when the unit is
+not preprocessed, the callee is spelled exactly `Filename.temp_file`,
+the argument gaps are pure
 whitespace (a written `~temp_dir:` refuses), the permission argument
 is an integer literal (carried as `~perms:` unless it is `0o700`,
 `temp_dir`'s default), the mkdir is followed by further statements
@@ -132,47 +133,49 @@ let no_comment s =
 (* The fix, for the direct shape only: replace the callee with
    [Filename.temp_dir], carry a non-default literal permission as
    [~perms:], and delete the remove and mkdir statements. *)
+let temp_dir = Fix.value "Stdlib.Filename.temp_dir"
+
 let temp_dir_fix u (callee : Typedtree.expression) (pre : Typedtree.expression)
     (suf : Typedtree.expression) (perms : Typedtree.expression)
     (remove : Typedtree.expression) (tail : Typedtree.expression) =
-  if Unit.preprocessed u then None
-  else
-    let c0 = cn callee.exp_loc.Location.loc_start
-    and c1 = cn callee.exp_loc.Location.loc_end
-    and pre0 = cn pre.exp_loc.Location.loc_start
-    and pre1 = cn pre.exp_loc.Location.loc_end
-    and suf0 = cn suf.exp_loc.Location.loc_start
-    and suf1 = cn suf.exp_loc.Location.loc_end
-    and rm0 = cn remove.exp_loc.Location.loc_start
-    and tl0 = cn tail.exp_loc.Location.loc_start in
-    let perms_edits =
-      match perms.exp_desc with
-      | Typedtree.Texp_constant (Asttypes.Const_int 0o700) -> Some []
-      | Typedtree.Texp_constant (Asttypes.Const_int _) ->
-          Option.bind (span_of suf1 suf1) (fun at ->
-              Option.map
-                (fun p -> [ { Fix.span = at; text = " ~perms:" ^ p } ])
-                (Unit.splice u perms))
-      | _ -> None
-    in
-    match
-      ( slice_of u c0 c1,
-        slice_of u c1 pre0,
-        slice_of u pre1 suf0,
-        slice_of u rm0 tl0,
-        perms_edits )
-    with
-    | Some "Filename.temp_file", Some g1, Some g2, Some deleted, Some perms
-      when is_ws g1 && is_ws g2 && no_comment deleted -> (
-        match (span_of c0 c1, span_of rm0 tl0) with
-        | Some callee_span, Some deleted_span ->
-            Some
-              (Fix.v ~applicability:Fix.Safe ~title:"use Filename.temp_dir"
-                 ({ Fix.span = callee_span; text = "Filename.temp_dir" }
-                 :: { Fix.span = deleted_span; text = "" }
-                 :: perms))
-        | _, _ -> None)
-    | _, _, _, _, _ -> None
+  let c0 = cn callee.exp_loc.Location.loc_start
+  and c1 = cn callee.exp_loc.Location.loc_end
+  and pre0 = cn pre.exp_loc.Location.loc_start
+  and pre1 = cn pre.exp_loc.Location.loc_end
+  and suf0 = cn suf.exp_loc.Location.loc_start
+  and suf1 = cn suf.exp_loc.Location.loc_end
+  and rm0 = cn remove.exp_loc.Location.loc_start
+  and tl0 = cn tail.exp_loc.Location.loc_start in
+  let perms_pieces =
+    match perms.exp_desc with
+    | Typedtree.Texp_constant (Asttypes.Const_int 0o700) -> Some []
+    | Typedtree.Texp_constant (Asttypes.Const_int _) ->
+        Some (Fix.tok " ~perms:" :: Unit.operand u perms)
+    | _ -> None
+  in
+  let src = Unit.source u in
+  let loc start stop = Option.bind (span_of start stop) (Source.location src) in
+  match
+    ( slice_of u c0 c1,
+      slice_of u c1 pre0,
+      slice_of u pre1 suf0,
+      slice_of u rm0 tl0,
+      perms_pieces )
+  with
+  | Some "Filename.temp_file", Some g1, Some g2, Some deleted, Some perms
+    when is_ws g1 && is_ws g2 && no_comment deleted -> (
+      (* One replacement from the callee to the statement after the
+         mkdir: the callee renamed, the arguments and the [in] kept,
+         [~perms:] inserted after the last argument, the remove and mkdir
+         statements gone. *)
+      match (loc c0 tl0, loc c1 suf1, loc suf1 rm0) with
+      | Some whole, Some args, Some rest ->
+          Some
+            (Fix.safe whole
+               ((Fix.name temp_dir :: Fix.src args :: perms) @ [ Fix.src rest ])
+               ~title:"use Filename.temp_dir")
+      | _, _, _ -> None)
+  | _, _, _, _, _ -> None
 
 let rule =
   Rule.expr ~first:[ Pat.first (Pat.let_body Pat.drop) ] meta @@ fun ctx e ->

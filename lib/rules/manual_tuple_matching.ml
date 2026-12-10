@@ -33,7 +33,9 @@ The fix rewrites `match ... with pat -> body` to
 the keyword gaps normalize to exactly `match`, `with` (or `with |`),
 and `->` — a comment in any gap refuses the fix, never the finding.
 The pattern is copied verbatim, the scrutinee parenthesized unless
-atomic. Purely stylistic; some houses prefer `match` even here for
+atomic. The rewrite is exact, but the fix is unsafe, applied only under
+`--fix --unsafe`: a safe fix writes no token a program can rebind, and
+the binding's `=` is spelled like the comparison. Purely stylistic; some houses prefer `match` even here for
 uniformity with sibling arms — Style/off is the posture. `fun x -> match x with
 (a, b) -> e` co-fires with `needless-fun-match` at distinct anchors
 with converging remedies — both claims true; applying this rule's fix,
@@ -117,7 +119,7 @@ let bind_with_let u (e : Typedtree.expression) scrut (pat : Typedtree.pattern)
           match (Source.slice src pat_span, Source.location src whole) with
           | Some pat_text, Some loc ->
               Some
-                (Fix.safe_replace loc
+                (Fix.unsafe loc
                    ("let " ^ pat_text ^ " = " ^ scrut_atom ^ " in ")
                    ~title:"bind with let")
           | _, _ -> None)

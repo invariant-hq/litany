@@ -1162,54 +1162,67 @@ let parenthesized u (e : Typedtree.expression) =
 let delimited u (e : Typedtree.expression) text =
   if parenthesized u e && not (atomic text) then "(" ^ text ^ ")" else text
 
-(* A spelling is what a fix writes: [(Uident ".")* leaf], the leaf an
-   lident or an operator symbol, bare ([&&]) or parenthesized ([( && )]).
-   Malformed spellings are programmer errors at the rule, as malformed
-   canonical names are in [Pat.ident]. *)
-let parse_spelling spelling =
-  let bad reason =
-    invalid_arg (Printf.sprintf "Unit.resolves: spelling %S: %s" spelling reason)
-  in
-  let is_ident_char = function
-    | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '\'' -> true
-    | _ -> false
-  in
-  let is_symbol_char c = String.contains "!$%&*+-./:<=>?@^|~#" c in
-  let len = String.length spelling in
-  let rec modules acc i =
-    if i < len && 'A' <= spelling.[i] && spelling.[i] <= 'Z' then begin
-      let j = ref (i + 1) in
-      while !j < len && is_ident_char spelling.[!j] do
-        incr j
-      done;
-      if !j < len && spelling.[!j] = '.' then
-        modules (String.sub spelling i (!j - i) :: acc) (!j + 1)
-      else bad "a module name must be followed by '.'"
-    end
-    else (List.rev acc, String.sub spelling i (len - i))
-  in
-  let mods, leaf = modules [] 0 in
-  let leaf =
-    let n = String.length leaf in
-    if n >= 2 && leaf.[0] = '(' && leaf.[n - 1] = ')' then
-      String.trim (String.sub leaf 1 (n - 2))
-    else leaf
-  in
-  let lident =
-    leaf <> ""
-    && (match leaf.[0] with 'a' .. 'z' | '_' -> true | _ -> false)
-    && String.for_all is_ident_char leaf
-  in
-  let symbol = leaf <> "" && String.for_all is_symbol_char leaf in
-  if lident || symbol then (mods, leaf) else bad "expected a value leaf"
+(* {2 Fix pieces} *)
 
-let resolves u ~at:(e : Typedtree.expression) spelling canonical =
-  let modules, leaf = parse_spelling spelling in
-  match Naming.Name.of_string canonical with
-  | Error err ->
-      invalid_arg
-        (Format.asprintf "Unit.resolves: %a" Naming.Name.pp_error err)
-  | Ok name -> Naming.Scope.resolves u.scope e.exp_env ~modules ~leaf name
+let lparen = Fix.tok "("
+let rparen = Fix.tok ")"
+let slice u loc = sliced u loc
+
+let operand u (e : Typedtree.expression) =
+  let l = written_loc e in
+  match sliced u l with
+  | Some text when not (atomic text) -> [ lparen; Fix.src l; rparen ]
+  | Some _ | None -> [ Fix.src l ]
+
+let written _u (e : Typedtree.expression) = Fix.src (written_loc e)
+
+(* One atomic piece, or one slice in parentheses — {!operand}'s wrapping,
+   bracketed as [atomic] reads a parenthesized text. *)
+let atomic_pieces u = function
+  | [ Fix.Src l ] -> (
+      match sliced u l with Some text -> atomic text | None -> false)
+  | [ Fix.Tok "("; Fix.Src _; Fix.Tok ")" ] -> true
+  | [ Fix.Name (Fix.Value n) ] -> not (Naming.Name.is_operator n)
+  | [ Fix.Name Fix.Nil ] -> true
+  | _ -> false
+
+let delimit u (e : Typedtree.expression) pieces =
+  if parenthesized u e && not (atomic_pieces u pieces) then
+    (lparen :: pieces) @ [ rparen ]
+  else pieces
+
+(* {2 Names} *)
+
+let resolves u env ~modules (n : Fix.name) =
+  match n with
+  | Fix.Value name ->
+      Naming.Scope.resolves u.scope env ~modules ~leaf:(Naming.Name.leaf name)
+        name
+  | Fix.Nil -> modules = [] && Naming.Scope.resolves_nil u.scope env
+
+(* The candidate qualifications, shortest first: none, then each longer
+   suffix of the canonical module path. An operator is written infix, where
+   only its bare form parses. *)
+let spellings (n : Fix.name) =
+  match n with
+  | Fix.Nil -> [ ([], "[]") ]
+  | Fix.Value name when Naming.Name.is_operator name ->
+      [ ([], Naming.Name.leaf name) ]
+  | Fix.Value name ->
+      let leaf = Naming.Name.leaf name in
+      let rec suffixes = function
+        | [] -> [ [] ]
+        | _ :: rest as ms -> ms :: suffixes rest
+      in
+      List.rev_map
+        (fun ms -> (ms, String.concat "." (ms @ [ leaf ])))
+        (suffixes (Naming.Name.modules name))
+
+let spell u env n =
+  List.find_map
+    (fun (modules, text) ->
+      if resolves u env ~modules n then Some text else None)
+    (spellings n)
 
 (* The comments of an OCaml text, outermost only, each with its
    delimiters — or [None] when the scan cannot tell (an unterminated

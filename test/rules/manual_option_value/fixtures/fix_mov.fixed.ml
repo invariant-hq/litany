@@ -59,14 +59,13 @@ let n6 o = match o with Some x as _s -> x | None -> 0
 
 (* A fix-site scope where [Option] is not the standard library's: the
    rewrite would call the local [Option.value] — it compiles and computes
-   something else — so the finding ships without a fix and the golden
-   keeps the line ([Unit.resolves]). *)
+   something else — so the fix spells [Stdlib.Option.value]. *)
 module Shadowed = struct
   module Option = struct
     let value _ ~default = default
   end
 
-  let s1 o = match o with Some x -> x | None -> 0 (* FIRE *)
+  let s1 o = Stdlib.Option.value o ~default:0 (* FIRE *)
 end
 
 (* A comment the rewrite would delete withholds the fix, not the

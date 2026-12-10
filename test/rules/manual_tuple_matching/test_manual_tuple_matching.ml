@@ -27,8 +27,8 @@ let () =
           Support.check_markers rule
             ~message:"this match has one irrefutable case; bind it with let"
             ~source ~cmt);
-      test "fixes round-trip to the compiled golden" (fun () ->
-          Support.check_fixed rule ~source ~cmt
+      test "unsafe fixes round-trip to the compiled golden" (fun () ->
+          Support.check_fixed ~unsafe:true rule ~source ~cmt
             ~golden:"fixtures/fix_mtm.fixed.ml");
       test "the keyword-gap comment refuses the fix, not the finding" (fun () ->
           let rep = Support.report rule ~source ~cmt in

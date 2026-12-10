@@ -10,8 +10,8 @@ module Span = Litany.Span
 
 let edit ?(text = "x") start stop = { Fix.span = Span.v ~start ~stop; text }
 
-let cand ?(rule = "r") ?applicability ~title edits =
-  { Apply.rule; fix = Fix.v ?applicability ~title edits }
+let cand ?(rule = "r") ?(applicability = Fix.Unsafe) ~title edits =
+  { Apply.rule; fix = Fix.v applicability ~title edits }
 
 let titles = List.map (fun (c : Apply.candidate) -> Fix.title c.fix)
 
@@ -20,28 +20,27 @@ let titles = List.map (fun (c : Apply.candidate) -> Fix.title c.fix)
 let planning =
   group "plan"
     [
-      test "keeps Safe, excludes Unsafe and Display by default" (fun () ->
+      test "keeps Safe, excludes Unsafe by default" (fun () ->
           let p =
             Apply.plan
               [
                 cand ~applicability:Fix.Safe ~title:"s" [ edit 0 1 ];
                 cand ~applicability:Fix.Unsafe ~title:"u" [ edit 2 3 ];
-                cand ~applicability:Fix.Display ~title:"d" [ edit 4 5 ];
               ]
           in
           equal (list string) [ "s" ] (titles (Apply.selected p));
-          equal (list string) [ "u"; "d" ] (titles (Apply.excluded p));
+          equal (list string) [ "u" ] (titles (Apply.excluded p));
           equal (list string) [] (titles (Apply.conflicting p)));
-      test "unsafe:true admits Unsafe, never Display" (fun () ->
+      test "unsafe:true admits Unsafe" (fun () ->
           let p =
             Apply.plan ~unsafe:true
               [
+                cand ~applicability:Fix.Safe ~title:"s" [ edit 0 1 ];
                 cand ~applicability:Fix.Unsafe ~title:"u" [ edit 2 3 ];
-                cand ~applicability:Fix.Display ~title:"d" [ edit 4 5 ];
               ]
           in
-          equal (list string) [ "u" ] (titles (Apply.selected p));
-          equal (list string) [ "d" ] (titles (Apply.excluded p)));
+          equal (list string) [ "s"; "u" ] (titles (Apply.selected p));
+          equal (list string) [] (titles (Apply.excluded p)));
       test "orders the selected by span, then rule name" (fun () ->
           let p =
             Apply.plan
@@ -175,7 +174,7 @@ let correcting =
       test "an empty selection is Ok and unchanged, never a bug" (fun () ->
           match
             Apply.correct ~path:"a.ml" source
-              [ cand ~applicability:Fix.Display ~title:"t" [ edit 0 1 ] ]
+              [ cand ~applicability:Fix.Unsafe ~title:"t" [ edit 0 1 ] ]
           with
           | Ok bytes -> equal string source bytes
           | Error _ -> failf "expected Ok on an empty selection");

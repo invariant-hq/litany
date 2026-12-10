@@ -89,7 +89,7 @@ let json_tests =
           let fixer =
             on_41 ~fix:Rule.Sometimes "fix-int" (fun loc ->
                 Finding.v ~loc
-                  ~fix:(Litany.Fix.safe_replace loc "42" ~title:"use 42")
+                  ~fix:(Litany.Fix.safe loc [ Litany.Fix.tok "42" ] ~title:"use 42")
                   "int constant")
           in
           equal string
@@ -131,7 +131,7 @@ let json_tests =
             on_41 ~fix:Rule.Sometimes "raw-fix" (fun loc ->
                 Finding.v ~loc
                   ~fix:
-                    (Litany.Fix.safe_replace loc "caf\xe9" ~title:"raw bytes")
+                    (Litany.Fix.unsafe loc "caf\xe9" ~title:"raw bytes")
                   "int constant")
           in
           let out = json (report ~rules:[ fixer ] [ entry_a () ]) in
@@ -200,7 +200,7 @@ let github_tests =
           let fixer =
             on_41 ~fix:Rule.Sometimes "fix-int" (fun loc ->
                 Finding.v ~loc
-                  ~fix:(Litany.Fix.safe_replace loc "42" ~title:"use 42")
+                  ~fix:(Litany.Fix.safe loc [ Litany.Fix.tok "42" ] ~title:"use 42")
                   "int constant")
           in
           equal string

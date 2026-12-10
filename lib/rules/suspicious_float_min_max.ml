@@ -32,8 +32,8 @@ only by its caller, a shadowed `min`/`max`, `Float.min`/`Float.max`
 themselves, labeled arguments (`ListLabels.fold_left ~f:max`), and a
 lambda wrapper (`fun acc x -> max acc x`) deliberately do not fire.
 
-The fix rewrites the identifier to `Float.max` or `Float.min`, when
-`Float` resolves to the stdlib's at the site. It is Unsafe: it changes
+The fix rewrites the identifier to `Float.max` or `Float.min`, spelled as
+it resolves to the stdlib's at the site. It is Unsafe: it changes
 the result on `nan`, which is the point, and on signed zeros, where
 `Stdlib.min 0. (-0.)` is `0.` (the first argument wins a tie) and
 `Float.min 0. (-0.)` is `-0.`. Where `nan` should be skipped rather than
@@ -50,6 +50,8 @@ and `Array.fold_left min infinity [|3.; nan; 1.|]` is `1.`.|}
 let maximum = Pat.idents ("Stdlib.max" :: Stdlib_repr.max)
 let minimum = Pat.idents ("Stdlib.min" :: Stdlib_repr.min)
 let call = Pat.(apply drop __)
+let float_max = Fix.value "Stdlib.Float.max"
+let float_min = Fix.value "Stdlib.Float.min"
 
 (* The instantiated type at the use: [min]/[max] at [float] has type
    [float -> float -> float] here, whatever its declaration says. Since
@@ -66,16 +68,14 @@ let at_float (e : Typedtree.expression) =
       | _ -> false)
   | _ -> false
 
-let finding u (arg : Typedtree.expression) name =
+let finding (arg : Typedtree.expression) name =
   let fix =
-    let spelling = "Float." ^ name in
-    if Unit.resolves u ~at:arg spelling ("Stdlib." ^ spelling) then
-      Some
-        (Fix.unsafe_replace arg.exp_loc spelling
-           ~title:("use " ^ spelling ^ " (returns nan on a nan argument)"))
-    else None
+    Fix.downgrade
+      (Fix.safe arg.exp_loc
+         [ Fix.name (if String.equal name "max" then float_max else float_min) ]
+         ~title:("use Float." ^ name ^ " (returns nan on a nan argument)"))
   in
-  Finding.v ?fix ~loc:arg.exp_loc
+  Finding.v ~fix ~loc:arg.exp_loc
     (name
    ^ " on floats is unspecified on nan (a fold drops a nan unless it comes \
       last); Float." ^ name ^ " returns nan")
@@ -83,8 +83,8 @@ let finding u (arg : Typedtree.expression) name =
 let check u (arg : Typedtree.expression) =
   match arg.exp_desc with
   | Typedtree.Texp_ident _ when at_float arg ->
-      if Pat.run maximum u arg () <> None then [ finding u arg "max" ]
-      else if Pat.run minimum u arg () <> None then [ finding u arg "min" ]
+      if Pat.run maximum u arg () <> None then [ finding arg "max" ]
+      else if Pat.run minimum u arg () <> None then [ finding arg "min" ]
       else []
   | _ -> []
 

@@ -61,7 +61,7 @@ let fingerprint =
             ( "r",
               Finding.v
                 ~fix:
-                  (Litany.Fix.v ~applicability:Litany.Fix.Safe ~title:"t"
+                  (Litany.Fix.v Litany.Fix.Safe ~title:"t"
                      [
                        {
                          Litany.Fix.span = Litany.Span.v ~start:0 ~stop:3;

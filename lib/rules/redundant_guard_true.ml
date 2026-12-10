@@ -63,7 +63,7 @@ let slice_ok s =
    becomes `| p -> r`. Final arm only — see the rule doc. *)
 let fix (type cat) u ~final (c : cat Typedtree.case) (g : Typedtree.expression)
     =
-  if (not final) || Unit.preprocessed u then None
+  if not final then None
   else
     let pat_end = c.Typedtree.c_lhs.pat_loc.Location.loc_end in
     let guard_end = g.exp_loc.Location.loc_end in
@@ -77,12 +77,11 @@ let fix (type cat) u ~final (c : cat Typedtree.case) (g : Typedtree.expression)
       let span =
         Span.v ~start:pat_end.Lexing.pos_cnum ~stop:guard_end.Lexing.pos_cnum
       in
-      match Source.slice (Unit.source u) span with
-      | Some bytes when slice_ok bytes ->
-          Some
-            (Fix.v ~applicability:Fix.Safe ~title:"drop the always-true guard"
-               [ { Fix.span; text = "" } ])
-      | Some _ | None -> None
+      let src = Unit.source u in
+      match (Source.slice src span, Source.location src span) with
+      | Some bytes, Some loc when slice_ok bytes ->
+          Some (Fix.delete loc ~title:"drop the always-true guard")
+      | _, _ -> None
 
 let check : type cat. Unit.t -> cat Typedtree.case list -> Finding.t list =
  fun u cases ->

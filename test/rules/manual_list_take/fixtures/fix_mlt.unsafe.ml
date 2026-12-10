@@ -53,15 +53,16 @@ let counter = ref 0
 let u3 = List.take (incr counter; !counter) xs (* FIRE *)
 
 (* A fix-site scope where [List.take] is not the standard library's: the
-   finding ships without a fix ([Unit.resolves]). *)
+   fix spells [Stdlib.List.take]. *)
 let s1 =
   let module List = struct
     let take _ l = l
   end in
   ignore (List.take 0 xs);
-  Stdlib.List.filteri (fun i _ -> i < n) xs (* FIRE *)
+  Stdlib.List.take n xs (* FIRE *)
 
-(* A shadowed [+] that the [+ 1] cell would write: no fix. *)
+(* A shadowed [+] that the [+ 1] cell would write: no fix, since an
+   operator is written bare and the bare [+] is the local one. *)
 let s2 =
   let ( + ) a b = a - b in
   List.filteri (fun i _ -> i <= n + 0) xs (* FIRE *)

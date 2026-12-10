@@ -5,10 +5,7 @@
  (deps
   (glob_files fixtures/.fix_rib.objs/byte/*.cmi)
   (glob_files fixtures/.fix_rib_fixed.objs/byte/*.cmi)
-  (glob_files fixtures/.fix_rib_unsafe.objs/byte/*.cmi)
   fixtures/fix_rib.ml
   fixtures/.fix_rib.objs/byte/fix_rib.cmt
   fixtures/fix_rib.fixed.ml
-  fixtures/.fix_rib_fixed.objs/byte/fix_rib_fixed.cmt
-  fixtures/fix_rib.unsafe.ml
-  fixtures/.fix_rib_unsafe.objs/byte/fix_rib_unsafe.cmt))
+  fixtures/.fix_rib_fixed.objs/byte/fix_rib_fixed.cmt))

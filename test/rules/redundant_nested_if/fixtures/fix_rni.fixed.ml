@@ -49,8 +49,8 @@ let n6 a b = if a then print_newline () else if b then print_string "y"
 let n7 a b = if a then (print_newline (); if b then print_newline ())
 
 (* A fix-site scope that rebinds [( && )]: the collapse would call the
-   local operator — it compiles and computes something else — so the
-   finding ships without a fix ([Unit.resolves]). *)
+   local operator — it compiles and computes something else — and an
+   operator is written bare, so the finding ships without a fix. *)
 let s1 x y act =
   let ( && ) _ _ = true in
   ignore (x && y);

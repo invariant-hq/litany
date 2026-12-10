@@ -33,7 +33,7 @@
     location is (a) non-ghost, (b) inside the unit's own editable source file,
     (c) offset-consistent with that file's line index ({!Source.consistent}) —
     inconsistent findings degrade to line-anchored renderings without carets and
-    their fixes to [Display] — and (d) when the unit's pre-PPX parse exists
+    lose their fixes — and (d) when the unit's pre-PPX parse exists
     ({!Unit.parsetree}), corroborated by a node span in that parse: a finding
     can only anchor at a span that existed in the editable source, so a PPX that
     fabricates or splices locations cannot land a finding, while one that copies
@@ -65,6 +65,18 @@
     the path needs no rewrite, and the preprocessed-unit fix downgrade is
     skipped — the offsets are the interface's own bytes. This is the entire PPX
     story from a rule's point of view.
+
+    {b Fix proof.} A [Safe] fix is pieces ({!Fix.safe}); the engine proves it
+    while the callback's context still stands, before the emit contract. Each
+    name piece is spelled with the shortest suffix of its canonical path that
+    resolves to the declaration it names ({!Unit.spell}), in the typing
+    environment of the innermost expression enclosing the place it is written
+    (the bytes between its neighbouring {!Fix.src} pieces), found from the
+    callback's enclosing nodes down; each {!Fix.src} piece is sliced from the
+    editable source; and the replacement must keep every comment of the span it
+    replaces ({!Unit.keeps_comments}). A fix any step refuses is dropped and the
+    finding stands. A piece fix from the interface lane is dropped: its bytes
+    are not the unit's.
 
     {b Suppression and audit.} After the emit contract, findings are filtered
     against the unit's attribute directives ([Suppress]):

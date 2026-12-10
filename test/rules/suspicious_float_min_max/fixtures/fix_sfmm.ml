@@ -22,8 +22,8 @@ let p5 = Stdlib.(Array.fold_left max 0. errors) (* FIRE *)
 let p6 = List.map2 max [ 1. ] [ 2. ] (* FIRE *)
 let () = check (Array.fold_left max 0. errors) (* FIRE *)
 
-(* A local [Float] without [max]: still a finding, but no fix, since
-   [Float.max] would not resolve to the stdlib's. *)
+(* A local [Float] without [max]: [Float.max] would not resolve to the
+   stdlib's, so the fix spells [Stdlib.Float.max]. *)
 let p7 =
   let module Float = struct end in
   Array.fold_left max 0. errors (* FIRE *)

@@ -13,12 +13,3 @@
 (library
  (name fix_rib_fixed)
  (modules fix_rib_fixed))
-
-; The Unsafe cells' golden (--fix --unsafe), under the same compile leg.
-
-(rule
- (copy fix_rib.unsafe.ml fix_rib_unsafe.ml))
-
-(library
- (name fix_rib_unsafe)
- (modules fix_rib_unsafe))

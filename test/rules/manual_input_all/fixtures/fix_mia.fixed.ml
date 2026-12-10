@@ -23,7 +23,7 @@ let p3 ic = String.length (really_input_string ic (in_channel_length ic)) (* FIR
 let p4 ic = Stdlib.really_input_string ic (Stdlib.in_channel_length ic) (* FIRE *)
 
 (* A fix-site scope where [In_channel.input_all] is not the standard
-   library's: the finding ships without a fix ([Unit.resolves]). *)
+   library's: the fix spells [Stdlib.In_channel.input_all]. *)
 let s1 ic =
   let module In_channel = struct
     let input_all _ = ""

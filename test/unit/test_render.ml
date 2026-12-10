@@ -70,7 +70,7 @@ let on_41 ?fix name make =
 let fixer =
   on_41 ~fix:Rule.Sometimes "fix-int" (fun loc ->
       Finding.v ~loc
-        ~fix:(Litany.Fix.safe_replace loc "42" ~title:"use 42")
+        ~fix:(Litany.Fix.safe loc [ Litany.Fix.tok "42" ] ~title:"use 42")
         "int constant")
 
 (* A consistent span across the fixture's two lines, via a text rule (free

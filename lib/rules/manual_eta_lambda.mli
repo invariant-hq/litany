@@ -20,7 +20,7 @@
     a [let rec] right-hand side forwarding to a recursively bound name does not
     fire (the reduction is rejected by the recursive-definition check). Style
     and off. The fix replaces the lambda with the callee's spelling, the
-    author's parentheses restored ([Unit.delimited]); Safe under the gate. *)
+    author's parentheses restored ([Unit.delimit]); Safe under the gate. *)
 
 val rule : Litany.Rule.t
 (** [rule] is [manual-eta-lambda]. *)

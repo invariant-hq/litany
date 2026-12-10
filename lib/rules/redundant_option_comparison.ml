@@ -31,10 +31,11 @@ shadowed operators deliberately do not fire. The fix rewrites the whole
 comparison to the predicate applied to the other operand — structural
 comparison against the immediate `None` decides on the tag without
 traversing the payload, so the rewrite is behavior-identical, even for
-payloads whose comparison would raise — where `Option.is_none` and
-`Option.is_some` at the comparison resolve to the standard library's.
-Under a local or opened `Option` module, or where the rewrite would
-delete a comment, the finding ships without a fix.
+payloads whose comparison would raise — with `Option.is_none` and
+`Option.is_some` spelled as they resolve to the standard library's at
+the comparison (`Stdlib.Option.is_none` under a local or opened `Option`
+module). Where the rewrite would delete a comment, the finding ships
+without a fix.
 
 The reporting unit is the boolean chain, not the comparison: when two
 or more such comparisons are direct operands of one `Stdlib` `&&`/`||`
@@ -69,15 +70,18 @@ let split u l r =
   | false, true -> Some l
   | true, true | false, false -> None
 
+let is_none = ("Option.is_none", Fix.value "Stdlib.Option.is_none")
+let is_some = ("Option.is_some", Fix.value "Stdlib.Option.is_some")
+
 (* [comparison u e] is [Some (other, predicate)] when [e] is a
    None-comparison: the non-None operand, and the predicate the rewrite
    applies to it. *)
 let comparison u e =
   match Pat.run eq u e (split u) with
-  | Some (Some x) -> Some (x, "Option.is_none")
+  | Some (Some x) -> Some (x, is_none)
   | Some None | None -> (
       match Pat.run ne u e (split u) with
-      | Some (Some x) -> Some (x, "Option.is_some")
+      | Some (Some x) -> Some (x, is_some)
       | Some None | None -> None)
 
 (* A chain link: one [Stdlib.(&&)]/[Stdlib.(||)] application, exact
@@ -112,46 +116,48 @@ let link_operand ctx (target : Typedtree.expression) =
       | None -> false)
   | _ -> false
 
-(* [rewrite u m x predicate] is the replacement text of the comparison
-   [m] — when it is proven: [predicate] is written by spelling, so it
-   must resolve to its [Stdlib.Option] function at [m]
-   ([Unit.resolves]), and the rewrite must delete no comment around the
-   operands ([Unit.keeps_comments]). *)
-let rewrite u (m : Typedtree.expression) x predicate =
-  match Unit.splice u x with
-  | Some src when Unit.resolves u ~at:m predicate ("Stdlib." ^ predicate) ->
-      let text = Unit.delimited u m (predicate ^ " " ^ src) in
-      if Unit.keeps_comments u m.exp_loc text then Some text else None
-  | Some _ | None -> None
+(* [rewrite u m x predicate] is the replacement of the comparison [m]:
+   the predicate, spelled by the engine at [m], applied to the operand. *)
+let rewrite u (m : Typedtree.expression) x (_, predicate) =
+  Unit.delimit u m (Fix.name predicate :: Fix.tok " " :: Unit.operand u x)
 
 let single u (e : Typedtree.expression) x predicate =
   let fix =
-    Option.map
-      (fun text -> Fix.safe_replace e.exp_loc text ~title:("use " ^ predicate))
-      (rewrite u e x predicate)
+    Fix.safe e.exp_loc (rewrite u e x predicate) ~title:("use " ^ fst predicate)
   in
-  Finding.v ?fix ~loc:e.exp_loc
-    ("comparison with None is longhand for " ^ predicate)
+  Finding.v ~fix ~loc:e.exp_loc
+    ("comparison with None is longhand for " ^ fst predicate)
 
 (* One finding for a chain of two or more members, anchored at the whole
-   chain. The fix rewrites every member in one application, and ships
-   only when every member's operand splices — a partial rewrite would
-   leave a mixed chain while claiming Safe. *)
+   chain. The fix rewrites every member in one replacement of the chain,
+   the bytes between members kept verbatim, so it ships only when every
+   member proves — a partial rewrite would leave a mixed chain while
+   claiming Safe. *)
 let chain u (e : Typedtree.expression) ms =
-  let edits =
-    List.map
-      (fun ((m : Typedtree.expression), x, predicate) ->
+  let src = Unit.source u in
+  let cnum (p : Lexing.position) = p.Lexing.pos_cnum in
+  let between start stop =
+    if start < 0 || stop < start then None
+    else Option.map Fix.src (Source.location src (Span.v ~start ~stop))
+  in
+  let rec pieces cursor acc = function
+    | [] ->
         Option.map
-          (fun text -> { Fix.span = Span.of_location m.exp_loc; text })
-          (rewrite u m x predicate))
-      ms
+          (fun gap -> List.concat (List.rev ([ gap ] :: acc)))
+          (between cursor (cnum e.exp_loc.Location.loc_end))
+    | ((m : Typedtree.expression), x, predicate) :: rest -> (
+        match between cursor (cnum m.exp_loc.Location.loc_start) with
+        | None -> None
+        | Some gap ->
+            pieces
+              (cnum m.exp_loc.Location.loc_end)
+              (rewrite u m x predicate :: [ gap ] :: acc)
+              rest)
   in
   let fix =
-    if List.for_all Option.is_some edits then
-      Some
-        (Fix.v ~applicability:Fix.Safe ~title:"use Option predicates"
-           (List.filter_map Fun.id edits))
-    else None
+    Option.map
+      (fun ps -> Fix.safe e.exp_loc ps ~title:"use Option predicates")
+      (pieces (cnum e.exp_loc.Location.loc_start) [] ms)
   in
   Finding.v ?fix ~loc:e.exp_loc
     (string_of_int (List.length ms)

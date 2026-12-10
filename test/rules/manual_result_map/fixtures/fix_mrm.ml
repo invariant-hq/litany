@@ -61,8 +61,8 @@ let p_arg r =
   ignore (match r with Ok x -> Ok (parse x) | Error e -> Error e) (* FIRE *)
 
 (* A fix-site scope where [Result] is not the standard library's: the
-   rewrite would call the local [Result.map], so the finding ships
-   without a fix ([Unit.resolves]). *)
+   rewrite would call the local [Result.map], so the fix spells
+   [Stdlib.Result.map]. *)
 module Shadowed = struct
   module Result = struct
     let map _ r = r

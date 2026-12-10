@@ -30,9 +30,9 @@ scanning-loop ladders where the operator rewrite is a side-grade. The
 fix performs the rewrite from the condition's source slice,
 parenthesizing a non-atomic slice; preprocessed units ship without
 one, and so does an `if` with a comment outside its condition, which
-the rewrite would delete. The negation cell writes `not`: its fix is
-safe where `not` at the `if` resolves to `Stdlib.not`, and unsafe —
-applied only under `--fix --unsafe` — where a local `not` shadows it.
+the rewrite would delete. The negation cell writes `not`, spelled as it
+resolves to `Stdlib.not` at the `if` (`Stdlib.not` where a local `not`
+shadows it).
 
 References: Clippy `needless_bool`; staticcheck `S1008`; Ruff `SIM103`,
 `SIM210`, `SIM211`; zanuda `if_bool`; camelot `IfReturnsLit`.|}
@@ -40,6 +40,7 @@ References: Clippy `needless_bool`; staticcheck `S1008`; Ruff `SIM103`,
 
 let with_else = Pat.(if_ __ __ (some __))
 let literal u e = Pat.run Pat.(ebool __) u e Fun.id
+let not_ = Fix.value "Stdlib.not"
 
 let rule =
   Rule.expr ~first:[ Pat.first with_else ] meta @@ fun ctx e ->
@@ -49,26 +50,21 @@ let rule =
   | Some (c, t, els) -> (
       if literal u c <> None then []
       else
-        (* Per shape: message, title, rewrite from the condition's slice —
-           and whether the rewrite splices only proven spellings. The
-           bare `c` cell splices nothing; the negation cell writes
-           `not`, Safe only where that spelling resolves to
-           [Stdlib.not] at the [if] ([Unit.resolves]) and Unsafe under a
-           rebinding. One-literal shapes are manual-boolean-operator's. *)
+        (* Per shape: message, title, rewrite of the condition. The
+           negation cell writes [not], which the engine spells. One-literal
+           shapes are manual-boolean-operator's. *)
         let found =
           match (literal u t, literal u els) with
           | Some true, Some false ->
               Some
                 ( "if c then true else false is longhand for c",
                   "use the condition",
-                  true,
                   fun c -> c )
           | Some false, Some true ->
               Some
                 ( "if c then false else true is longhand for not c",
                   "negate the condition",
-                  Unit.resolves u ~at:e "not" "Stdlib.not",
-                  fun c -> "not " ^ c )
+                  fun c -> Fix.name not_ :: Fix.tok " " :: c )
           | Some _, Some _ (* equal literals: degenerate *)
           | Some _, None
           | None, Some _
@@ -77,18 +73,13 @@ let rule =
         in
         match found with
         | None -> []
-        | Some (m, title, safe, rewrite) ->
-            let replace =
-              if safe then Fix.safe_replace else Fix.unsafe_replace
-            in
+        | Some (m, title, rewrite) ->
             (* The rewrite keeps only the condition's slice: a comment
-               anywhere else in the [if] would be deleted, so it
+               anywhere else in the [if] would be deleted, so the engine
                withholds the fix, not the finding. *)
             let fix =
-              Option.bind (Unit.splice u c) (fun c ->
-                  let text = Unit.delimited u e (rewrite c) in
-                  if Unit.keeps_comments u e.exp_loc text then
-                    Some (replace e.exp_loc text ~title)
-                  else None)
+              Fix.safe e.exp_loc
+                (Unit.delimit u e (rewrite (Unit.operand u c)))
+                ~title
             in
-            [ Finding.v ?fix ~loc:e.exp_loc m ])
+            [ Finding.v ~fix ~loc:e.exp_loc m ])

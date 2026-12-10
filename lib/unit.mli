@@ -398,6 +398,27 @@ val delimited : t -> Typedtree.expression -> string -> string
     an [if], a [match] — whatever the author's delimiters enclosed; the fixed
     source parses where the original did. *)
 
+val operand : t -> Typedtree.expression -> Fix.piece list
+(** [operand u e] is [e] as written, for an operand position: the pieces
+    {!splice} would write, the source bytes verbatim ({!Fix.src}) in
+    parentheses unless atomic. When [e] does not slice ({!splice}'s
+    conditions) the piece withholds the fix where the engine proves it. *)
+
+val written : t -> Typedtree.expression -> Fix.piece
+(** [written u e] is [e] as written, undelimited: {!text}'s piece, for the
+    positions {!text} documents. *)
+
+val delimit : t -> Typedtree.expression -> Fix.piece list -> Fix.piece list
+(** [delimit u e pieces] is {!delimited} for pieces: [pieces] in parentheses
+    when [e] is {!parenthesized} and [pieces] is not atomic: one atomic
+    slice, one slice in parentheses, a value name that is not an operator,
+    or [[]]. *)
+
+val slice : t -> Location.t -> string option
+(** [slice u loc] is the bytes of [u]'s editable source under [loc] — what a
+    {!Fix.src} piece writes — or [None] under {!splice}'s conditions, an empty
+    slice included. *)
+
 val keeps_comments : t -> Location.t -> string -> bool
 (** [keeps_comments u loc text] is [true] iff replacing the bytes under [loc]
     with [text] deletes no comment: every comment of [loc]'s source slice
@@ -412,32 +433,25 @@ val keeps_comments : t -> Location.t -> string -> bool
 
 (** {1:identity Identity} *)
 
-val resolves : t -> at:Typedtree.expression -> string -> string -> bool
-(** [resolves u ~at spelling canonical] is [true] iff the value identifier
-    [spelling], written at [at]'s position, would resolve to the declaration
-    the canonical name [canonical] denotes ({!Naming.Scope.matches}' relation).
-    It is the check that earns a fix's [Safe] label for every identifier the
-    fix {e introduces} — one the match did not resolve because the source never
-    wrote it there: [Unit.resolves u ~at:e "Option.map" "Stdlib.Option.map"]
-    before rewriting a [match] at [e] to [Option.map f o], and
-    [Unit.resolves u ~at:e "&&" "Stdlib.(&&)"] before splicing [&&].
-
-    [spelling] is the text the fix writes: module components then a leaf, the
-    leaf an lowercase identifier or an operator symbol, bare ([&&]) or
-    parenthesized ([( && )]). [canonical] is in the grammar of
-    {!Naming.Name} ([Stdlib.Option.map], [Stdlib.(&&)]). The resolution is the
-    compiler's, replayed over [at]'s typing environment ([exp_env]) as
-    {!Naming.Scope.resolves} documents: a local [module Option], a
+val resolves : t -> Env.t -> modules:string list -> Fix.name -> bool
+(** [resolves u env ~modules n] is [true] iff [n], written qualified by
+    [modules] where [env] is the typing environment, resolves to the
+    declaration [n] names: for a value, [modules] then [n]'s leaf ([["Option"]]
+    then [map]) under {!Naming.Scope.resolves}' relation; for {!Fix.nil}, [[]]
+    unqualified under {!Naming.Scope.resolves_nil}'. The resolution is the
+    compiler's, replayed over [env]'s summary: a local [module Option], a
     [let ( && ) = …], an [open] of a module providing either, and a dune
-    library's own [option.ml] all make it [false]. Use the expression whose
-    location the fix replaces, or one with the same environment: an identifier
-    introduced under a binder the rewrite itself writes ([fun x -> …]) resolves
-    in that binder's scope, not [at]'s.
+    library's own [option.ml] all make it [false].
 
     Proof-shaped: [false] means not proven — an open or alias the walk cannot
-    read through answers [false] too — so the rule ships no fix, or an
-    [Unsafe] one whose title says why. Raises [Invalid_argument] on a malformed
-    [spelling] or [canonical] — a programmer error at the rule. *)
+    read through answers [false] too. This is the engine's check before it
+    offers a [Safe] fix; rules write {!Fix.name} pieces and never ask. *)
+
+val spell : t -> Env.t -> Fix.name -> string option
+(** [spell u env n] is the shortest spelling of [n] that {!resolves} in [env]:
+    the leaf alone, then each longer suffix of the canonical path
+    ([map], [Option.map], [Stdlib.Option.map]); an operator only bare, [[]] only
+    as itself. [None] when none proves. *)
 
 val scope : t -> Naming.Scope.t
 (** [scope u] is the identity view [Pat] matches [u] under: [u]'s own resolver

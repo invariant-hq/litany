@@ -29,9 +29,9 @@ and the `function` form. Effectful or raising defaults, transforming
 (`Some x -> (x :> t)`) included — guards, unused payloads, and
 user-defined `Some`/`None` constructors deliberately do not fire. The
 fix rewrites the match form to `Option.value o ~default:D` where the
-sources slice cleanly, no comment of the arms would be deleted, and
-`Option.value` at the match resolves to `Stdlib.Option.value` — under a
-local or opened `Option` module the finding ships without a fix. The
+sources slice cleanly and no comment of the arms would be deleted;
+`Option.value` is spelled as it resolves at the match,
+`Stdlib.Option.value` under a local or opened `Option` module. The
 `function` form has no scrutinee to name and ships none.
 
 References: OCaml 5.5 stdlib, `option.mli:34`: "[value o ~default] is [v]
@@ -97,23 +97,17 @@ let returned_unchanged (e : Typedtree.expression) x p =
       not (List.exists (fun (c : _ Typedtree.case) -> coerced c.c_rhs) cases)
   | _ -> true
 
-(* The fix writes [Option.value]: Safe only where that spelling resolves
-   to [Stdlib.Option.value] at the match ([Unit.resolves]) and the
-   rewrite deletes no comment of the arms; otherwise the finding ships
-   without a fix. *)
+let option_value = Fix.value "Stdlib.Option.value"
+
+(* The fix replaces the whole match: the engine proves its pieces —
+   [Option.value] spelled as it resolves at the match, no comment of the
+   arms deleted. *)
 let fix u (e : Typedtree.expression) scrut d =
-  match (Unit.splice u scrut, Unit.splice u d) with
-  | Some o, Some dv
-    when Unit.resolves u ~at:e "Option.value" "Stdlib.Option.value" ->
-      let text =
-        Unit.delimited u e
-          (String.concat "" [ "Option.value "; o; " ~default:"; dv ])
-      in
-      if Unit.keeps_comments u e.exp_loc text then
-        Some
-          (Fix.safe_replace e.exp_loc text ~title:"rewrite with Option.value")
-      else None
-  | _ -> None
+  Fix.safe e.exp_loc
+    (Unit.delimit u e
+       ((Fix.name option_value :: Fix.tok " " :: Unit.operand u scrut)
+       @ (Fix.tok " ~default:" :: Unit.operand u d)))
+    ~title:"rewrite with Option.value"
 
 let rule =
   Rule.expr
@@ -134,7 +128,7 @@ let rule =
   in
   match match_hit with
   | Some (scrut, x, p, d) when returned_unchanged e x p && trivial d ->
-      [ Finding.v ?fix:(fix u e scrut d) ~loc:e.exp_loc message ]
+      [ Finding.v ~fix:(fix u e scrut d) ~loc:e.exp_loc message ]
   | Some _ -> []
   | None -> (
       let fn_hit =

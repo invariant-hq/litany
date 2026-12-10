@@ -42,9 +42,5 @@ let () =
       test "fixes round-trip to the compiled golden" (fun () ->
           Support.check_fixed rule ~source ~cmt
             ~golden:"fixtures/fix_rib.fixed.ml");
-      test "the negation cell round-trips to the compiled unsafe golden"
-        (fun () ->
-          Support.check_fixed ~unsafe:true rule ~source ~cmt
-            ~golden:"fixtures/fix_rib.unsafe.ml");
     ]
   |> exit

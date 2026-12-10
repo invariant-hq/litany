@@ -76,4 +76,4 @@ val consistent : t -> Lexing.position -> bool
     line directives that rewrite names and line numbers while [pos_cnum] keeps
     counting preprocessed-file bytes, so an inconsistent position means the
     offsets cannot be trusted — such findings degrade to line-anchored
-    renderings and their fixes to [Display]. *)
+    renderings and lose their fixes. *)

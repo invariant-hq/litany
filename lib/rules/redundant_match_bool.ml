@@ -97,20 +97,14 @@ let function_form =
    the finding. *)
 let report u (m : Typedtree.expression) (c, t, f) =
   let fix =
-    match (Unit.splice u c, Unit.splice u t, Unit.splice u f) with
-    | Some c, Some t, Some f ->
-        let text =
-          Unit.delimited u m
-            (String.concat "" [ "if "; c; " then "; t; " else "; f ])
-        in
-        if Unit.keeps_comments u m.Typedtree.exp_loc text then
-          Some
-            (Fix.safe_replace m.Typedtree.exp_loc text
-               ~title:"rewrite as if-then-else")
-        else None
-    | _ -> None
+    Fix.safe m.Typedtree.exp_loc
+      (Unit.delimit u m
+         ((Fix.tok "if " :: Unit.operand u c)
+         @ (Fix.tok " then " :: Unit.operand u t)
+         @ (Fix.tok " else " :: Unit.operand u f)))
+      ~title:"rewrite as if-then-else"
   in
-  [ Finding.v ?fix ~loc:m.Typedtree.exp_loc message ]
+  [ Finding.v ~fix ~loc:m.Typedtree.exp_loc message ]
 
 (* Each visited expression fires through exactly one door: a bool match
    with cascading arms fires at its own visit; a plain bool match fires

@@ -301,7 +301,7 @@ expression rule everywhere; the report must not change.
 
 The emit contract (Law 3) is four gates: the location is non-ghost, inside
 the unit's editable source, offset-consistent (locations skewed by `#` line
-directives degrade to line-anchored findings, their fixes to Display), and
+directives degrade to line-anchored findings, which lose their fixes), and
 corroborated by a node span in the pre-PPX parse — which stops PPXes that
 copy user locations onto generated code. That is the entire PPX story: the
 cmt stores the post-expansion tree, so typed rules see real expanded code,
@@ -552,7 +552,7 @@ the namespace:
 | Module | Central type | One sentence |
 | --- | --- | --- |
 | `span` | `Span.t` | Half-open byte ranges — the coordinate system of edits, slicing, suppression containment. |
-| `fix` | `Fix.t` | Titled edit lists with earned applicability (`Safe`/`Unsafe`/`Display`) and the `availability` promise. |
+| `fix` | `Fix.t` | Titled fixes with earned applicability (`Safe`/`Unsafe`): a Safe fix is pieces (source slices, names the engine proves and spells, fixed tokens), an Unsafe one may be an edit list; and the `availability` promise. |
 | `apply` | `plan`, `outcome` | Single-file fix application: pure planning and patching under an IO shell that verifies before it writes. |
 | `finding` | `Finding.t` | One diagnostic at one owned location; carries the dedup key and the total order. |
 | `source` | `Source.t` | The editable source snapshot: bytes, line index, slicing, offset-consistency. |

@@ -59,32 +59,34 @@ let gap_ok s =
       if j = i then false
       else match word "if" j with None -> false | Some k -> skip_ws k = n)
 
-(* The fix writes [&&] by spelling: Safe only where that spelling
-   resolves to [Stdlib.(&&)] at the outer [if] ([Unit.resolves]) — a
-   rebound [( && )] there would compute something else. *)
+let and_ = Fix.value "Stdlib.(&&)"
+
+(* The fix replaces the conditions and the gap between them with
+   [c1 && c2]; the engine proves [&&] at the outer [if] — a rebound
+   [( && )] there would compute something else. *)
 let fix u (e : Typedtree.expression) (c1 : Typedtree.expression)
     (c2 : Typedtree.expression) =
-  if Unit.preprocessed u || not (Unit.resolves u ~at:e "&&" "Stdlib.(&&)")
-  then None
+  let cnum (p : Lexing.position) = p.Lexing.pos_cnum in
+  let start = cnum c1.exp_loc.Location.loc_end
+  and stop = cnum c2.exp_loc.Location.loc_start in
+  if start < 0 || stop < start then None
   else
-    match (Unit.splice u c1, Unit.splice u c2) with
-    | Some a1, Some a2 ->
-        let s1 = Span.of_location c1.exp_loc
-        and s2 = Span.of_location c2.exp_loc in
-        let gap = Span.v ~start:(Span.stop s1) ~stop:(Span.start s2) in
-        Option.bind
-          (Source.slice (Unit.source u) gap)
-          (fun bytes ->
-            if gap_ok bytes then
-              Some
-                (Fix.v ~applicability:Fix.Safe ~title:"collapse to c1 && c2"
-                   [
-                     { Fix.span = s1; text = a1 };
-                     { Fix.span = gap; text = " && " };
-                     { Fix.span = s2; text = a2 };
-                   ])
-            else None)
-    | (Some _ | None), _ -> None
+    match Source.slice (Unit.source u) (Span.v ~start ~stop) with
+    | Some bytes when gap_ok bytes ->
+        let head =
+          {
+            e.exp_loc with
+            Location.loc_start = c1.exp_loc.Location.loc_start;
+            loc_end = c2.exp_loc.Location.loc_end;
+          }
+        in
+        Some
+          (Fix.safe head
+             (Unit.operand u c1
+             @ [ Fix.tok " "; Fix.name and_; Fix.tok " " ]
+             @ Unit.operand u c2)
+             ~title:"collapse to c1 && c2")
+    | Some _ | None -> None
 
 let rule =
   Rule.expr ~first:[ Pat.first nested ] meta @@ fun ctx e ->

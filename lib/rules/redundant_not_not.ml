@@ -73,12 +73,8 @@ let rule =
         else List.nth stack (List.length stack - 1)
       in
       let fix =
-        Option.bind (Unit.splice u kept) (fun src ->
-            if Unit.keeps_comments u e.exp_loc src then
-              Some
-                (Fix.safe_replace e.exp_loc src
-                   ~title:"drop the double negation")
-            else None)
+        Fix.safe e.exp_loc (Unit.operand u kept)
+          ~title:"drop the double negation"
       in
-      [ Finding.v ?fix ~loc:e.exp_loc message ]
+      [ Finding.v ~fix ~loc:e.exp_loc message ]
   | _ -> []

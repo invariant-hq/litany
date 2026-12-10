@@ -65,9 +65,9 @@ end
 (* negative: -1 is not an emptiness test (adopted literal coverage) *)
 let n xs = List.length xs = -1
 
-(* A fix-site scope that shadows the spliced operator:
-   the cross-operator cells' fix is Unsafe, so --fix leaves the line
-   alone; only --fix --unsafe may apply it. *)
+(* A fix-site scope that shadows the spliced operator: an operator is
+   written bare, the bare [<>] is the local one, so the finding ships
+   without a fix. *)
 let cor02 =
   let ( <> ) (_ : int list) (_ : int list) = false in
   if List.length xs > 0 (* FIRE *) then xs <> [] else false

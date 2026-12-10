@@ -22,8 +22,8 @@
     user span). In units whose editable source does not parse, (d) is waived:
     findings are kept under (a)–(c) alone and the summary notes the reduced
     guarantee for that unit. Offset-inconsistent findings degrade to
-    line-anchored renderings without carets and their fixes to [Display];
-    everything else failing the contract is dropped and counted, never rendered.
+    line-anchored renderings without carets and lose their fixes; everything
+    else failing the contract is dropped and counted, never rendered.
     Findings are deduplicated by (rule, location, message) — the rule name
     paired by the engine at the report seam ([Engine.Report]), never a field
     here.
@@ -36,13 +36,17 @@
 type t
 (** The type for findings. *)
 
-val v : ?fix:Fix.t -> loc:Location.t -> string -> t
+val v : ?fix:Fix.t -> ?hint:string -> loc:Location.t -> string -> t
 (** [v ~loc message] is a finding anchored at [loc] with user-facing [message].
-    [message] is one sentence, no trailing period needed, stating the problem in
-    the code's terms.
+    [message] is one sentence, no trailing period needed, stating what is wrong
+    at the place in the code's terms.
 
     - [fix] is a suggested edit; a rule may only supply one if its meta promises
       [Sometimes] or [Always] (see {!Fix.availability}). Defaults to no fix.
+    - [hint] is a sentence for the reader where no fix applies. It must be true
+      at every site the rule fires, which the rule's tests show; a rule whose
+      advice is not (identity may be what a physical comparison means) states
+      the problem and gives no hint. Defaults to no hint.
 
     [loc] must lie in the editable source of the unit the callback was given;
     findings elsewhere are dropped by the emit contract. *)
@@ -58,6 +62,9 @@ val message : t -> string
 val fix : t -> Fix.t option
 (** [fix f] is [f]'s suggested fix, if any, with any engine downgrade already
     applied (see {!Fix.applicability}). *)
+
+val hint : t -> string option
+(** [hint f] is [f]'s hint, if any. *)
 
 (** {1:fmt Formatting and comparing} *)
 

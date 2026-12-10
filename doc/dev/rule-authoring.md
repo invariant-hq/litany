@@ -191,37 +191,43 @@ From `lib/rules/redundant_not_not.ml`, the standard shape for a
 
 ```ocaml
       let fix =
-        Option.bind (Unit.splice u kept) (fun src ->
-            if Unit.keeps_comments u e.exp_loc src then
-              Some
-                (Fix.safe_replace e.exp_loc src
-                   ~title:"drop the double negation")
-            else None)
+        Fix.safe e.exp_loc (Unit.operand u kept)
+          ~title:"drop the double negation"
       in
-      [ Finding.v ?fix ~loc:e.exp_loc message ]
+      [ Finding.v ~fix ~loc:e.exp_loc message ]
 ```
 
-`Unit.splice u x` is the captured expression's original source text,
-annotations included, parenthesized unless atomic. It is `None` in
-preprocessed units or when the location does not slice cleanly; the
-finding then ships without a fix, which is what `Sometimes` permits.
-`Unit.keeps_comments u loc text` is `false` when replacing `loc` with
-`text` would delete a comment — the bytes between the spliced slices go,
-and a comment there with them — and a Safe fix is withheld then, not the
-finding.
+A Safe fix is not a string: it is the span it replaces and a list of
+pieces the engine renders and proves. `Fix.src loc` is bytes the author
+wrote, sliced verbatim (`Unit.written u e` is an expression's slice,
+`Unit.operand u e` the same parenthesized unless atomic). `Fix.name n`
+is a name the engine spells: `n` is `Fix.value "Stdlib.Option.map"`,
+hoisted like a pattern, or `Fix.nil` for `[]`. `Fix.tok s` is fixed
+syntax — whitespace, punctuation, non-operator keywords, labels,
+literals — and refuses anything a program can rebind (an identifier, an
+operator, `true`, `()`), so every name a Safe fix writes goes through
+`Fix.name`. A rule never sees the text.
+
+The engine proves the fix while the rule's context stands: each name is
+spelled with the shortest suffix of its canonical path that resolves to
+that declaration where it is written (`Option.map`, else
+`Stdlib.Option.map`; an operator only bare; `[]` only as itself), each
+`Src` piece must slice cleanly, and the replacement must delete no
+comment. A fix that fails any of these is dropped and the finding
+stands, which is what `Sometimes` permits. `Fix.delete loc` is the safe
+deletion.
 
 When the replacement is built rather than spliced — an application, an
-operator expression, an `if` — wrap it in `Unit.delimited u e`: the
-location of a parenthesized `e` includes the author's parentheses, and a
-non-self-delimiting replacement must restore them (the pitfall
+operator expression, an `if` — wrap its pieces in `Unit.delimit u e`:
+the location of a parenthesized `e` includes the author's parentheses,
+and a non-self-delimiting replacement must restore them (the pitfall
 "Delimiter-inclusive locations" below has the record).
 
-`Fix.safe_replace` claims behavior preservation. That claim is proven by a
-compiled golden in the rule's suite (below), and it is falsifiable — see
-the pitfalls: every identifier the fix writes must be checked with
-`Unit.resolves` ("The Safe label is falsifiable"). Use `Fix.unsafe_*`
-whenever the rewrite could change behavior; the bare constructor
-defaults to Unsafe for a reason.
+A Safe fix claims behavior preservation, proven by a compiled golden in
+the rule's suite (below). Where the rewrite could change behavior (an
+effect evaluated a different number of times, a float semantics), take
+the same pieces and `Fix.downgrade` the fix, or build an Unsafe one from
+a string with `Fix.unsafe`.
 
 ## Registration
 
@@ -368,25 +374,24 @@ is introduced when the fix writes it by spelling (`Option.map`, `not`,
 the same site. Operators count; keywords and constructor literals the
 grammar fixes (`if`, `let`, `[]`) do not.
 
-How to meet it: before labelling a fix Safe, call
-`Unit.resolves u ~at:e "Option.map" "Stdlib.Option.map"` for each
-introduced identifier, `e` the expression whose location the fix
-replaces. It replays the compiler's lookup over `e`'s typing environment
-(the summary every `.cmt` keeps): local bindings, `let module`,
-`open`/`M.( … )`, and dune's `-open Lib__` — so a library's own
-`option.ml` — all shadow exactly as they do for the compiler, and
-anything the walk cannot see through answers `false`. When it is
-`false`, ship no fix (`manual-option-*`, `manual-result-map`,
-`redundant-option-comparison`, `redundant-nested-if`) or, where the
-rewrite is still meaningful under the rebinding, an Unsafe one
-(`needless-list-length`'s cross-operator cells,
-`redundant-boolean-comparison`'s and `redundant-if-bool`'s `not` cells,
-which are Safe again wherever their operator resolves). Splicing the
-author's own spelling is no introduction only if no binder the fix adds
-or removes sits between the original site and the new one
-(`manual-eta-lambda` checks its callee is not a parameter). Every rule
-that introduces an identifier carries a shadowed-name fixture positive
-whose golden keeps the line unchanged.
+How it is met: the rule does not spell. It writes `Fix.name
+(Fix.value "Stdlib.Option.map")` and the engine writes the shortest
+spelling that resolves to that declaration at the fix site, replaying
+the compiler's lookup over the site's typing environment (the summary
+every `.cmt` keeps): local bindings, `let module`, `open`/`M.( … )`,
+dune's `-open Lib__` — so a library's own `option.ml` — and, for an
+unwrapped library, a sibling unit on the load path, which the compiler
+adds after opening `Stdlib` (the summary records it only when the
+sibling was built first; a spelling asks the load path). Under a local
+`module Option` the fix writes `Stdlib.Option.map`; an operator has no
+qualified spelling, so a shadowed `&&` or `<>` withholds the fix, as
+does a shadowed `[]`. Anything the walk cannot see through counts as
+not resolving. Splicing the author's own spelling is no introduction
+only if no binder the fix adds or removes sits between the original
+site and the new one (`manual-eta-lambda` checks its callee is not a
+parameter). Every rule that names a value carries a shadowed-name
+fixture positive whose golden shows the qualified spelling or the
+unchanged line.
 
 Two neighbours of the same claim, also checked at the fix: a Safe fix
 deletes no comment (`Unit.keeps_comments`; `redundant-if-bool` and
@@ -410,15 +415,17 @@ reparse. Two instances escaped compiled goldens and were caught in live
 dogfooding on the same day (`redundant-option-comparison`,
 `needless-list-length`): no golden had the rewritten expression in
 argument position. The rule for authors: every replacement of an
-expression's whole location goes through `Unit.delimited u e text`, which
-restores a parenthesis pair exactly when `e`'s slice was delimited
-(`Unit.parenthesized`) and `text` is not atomic — a bare `Unit.splice`
-result passes through unchanged, so self-delimiting rewrites pay nothing.
+expression's whole location goes through `Unit.delimit u e pieces` (or
+`Unit.delimited u e text` for an Unsafe string), which restores a
+parenthesis pair exactly when `e`'s slice was delimited
+(`Unit.parenthesized`) and the replacement is not atomic — a bare
+`Unit.operand` passes through unchanged, so self-delimiting rewrites pay
+nothing.
 And every fix-emitting fixture carries the rewrite in argument or
 operator position (`f (<original>)`, `not (<original>)`, a cons cell), so
 the compiled golden proves the pair. The seam is in `Unit`, not `Fix`:
-`Fix.safe_replace` takes a location because rules also replace keyword
-gaps and case arms, where no expression exists to consult.
+`Fix.safe` takes a location because rules also replace keyword gaps and
+case arms, where no expression exists to consult.
 
 ### Trailing-open operands: the pair the author never wrote
 
@@ -428,7 +435,7 @@ infix operator — `a && if c then true else e` parses, the `if` extending
 to the end of the expression. A rule that replaces that node with an
 infix expression re-associates silently: `manual-boolean-operator`'s
 `c || e` made it `a && c || e`, which is `(a && c) || e`, a behavior
-change that compiles. `Unit.delimited` cannot see it — the slice was
+change that compiles. `Unit.delimit` cannot see it — the slice was
 never delimited — and applications are immune (they bind tightest, so a
 spliced application in that position stays whole). The rule for authors:
 a fix whose replacement is an infix expression must ask whether the

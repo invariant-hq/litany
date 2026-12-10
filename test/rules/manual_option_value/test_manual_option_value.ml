@@ -30,7 +30,8 @@ let () =
       test "fixes round-trip to the compiled golden" (fun () ->
           Support.check_fixed rule ~source ~cmt
             ~golden:"fixtures/fix_mov.fixed.ml");
-      test "a library's own option.ml withholds the fix" (fun () ->
+      test "a library's own option.ml: the fix spells Stdlib.Option.value"
+        (fun () ->
           let source = "fixtures/fix_mov_open.ml"
           and cmt =
             "fixtures/.fix_mov_open_lib.objs/byte/fix_mov_open_lib__Fix_mov_open.cmt"
@@ -39,6 +40,7 @@ let () =
             ~message:
               "a trivial-default option match is Option.value in longhand"
             ~source ~cmt;
-          Support.check_fixed rule ~source ~cmt ~golden:source);
+          Support.check_fixed rule ~source ~cmt
+            ~golden:"fixtures/fix_mov_open.fixed.ml");
     ]
   |> exit

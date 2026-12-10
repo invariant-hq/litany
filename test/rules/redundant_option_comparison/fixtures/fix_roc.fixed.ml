@@ -93,14 +93,14 @@ let n9 first_compared_operand second_compared_operand =
   && Option.is_none second_compared_operand (* FIRE *)
 
 (* A fix-site scope where [Option] is not the standard library's: the
-   rewrite would call the local [Option.is_none], so the finding ships
-   without a fix ([Unit.resolves]). *)
+   rewrite would call the local [Option.is_none], so the fix spells
+   [Stdlib.Option.is_none]. *)
 module Shadowed = struct
   module Option = struct
     let is_none _ = false
   end
 
-  let s1 = o = None (* FIRE *)
+  let s1 = Stdlib.Option.is_none o (* FIRE *)
 end
 
 (* A comment the rewrite would delete withholds the fix. *)

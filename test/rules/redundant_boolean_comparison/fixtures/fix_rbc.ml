@@ -19,7 +19,7 @@ let p7 = n > 2 = true (* FIRE *)
 (* Argument position: the parenthesized comparison's location includes
    the parentheses. The safe cell's bare operand needs none and drops
    them; the negate cell's application restores them (pinned by the
-   unsafe golden). *)
+   golden). *)
 let p8 = string_of_bool (flag = true) (* FIRE *)
 let p9 = string_of_bool (flag = false) (* FIRE *)
 
@@ -53,7 +53,7 @@ let n9 (x : fake) = x = true
 let n10 : fake = false
 
 (* A fix-site scope that shadows [not]: the negate
-   rewrite is Unsafe, so --fix leaves the line alone. *)
+   rewrite spells [Stdlib.not]. *)
 let cor02 =
   let not _ = false in
   not (flag = false) (* FIRE *)

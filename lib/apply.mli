@@ -43,7 +43,7 @@ type plan
 val plan : ?unsafe:bool -> candidate list -> plan
 (** [plan cands] partitions [cands]: candidates whose applicability is outside
     the requested level are {!excluded} ([Fix.Safe] applies; [Unsafe] only under
-    [unsafe], defaulting to [false]; [Display] never); the rest are ordered by
+    [unsafe], defaulting to [false]); the rest are ordered by
     (first edit span, rule name) and kept greedily — a candidate any of whose
     edits conflicts with an already-kept candidate's is {!conflicting}, dropped
     deterministically by that order. Two edits conflict when they overlap
@@ -61,8 +61,8 @@ val conflicting : plan -> candidate list
     applied; a later pass over rebuilt artifacts can pick them up. *)
 
 val excluded : plan -> candidate list
-(** [excluded p] is the applicability-filtered candidates, in input order —
-    [Display] fixes always, [Unsafe] fixes unless [plan] was told [unsafe]. *)
+(** [excluded p] is the applicability-filtered candidates, in input order:
+    [Unsafe] fixes unless [plan] was told [unsafe]. *)
 
 (** {1:patching Patching} *)
 

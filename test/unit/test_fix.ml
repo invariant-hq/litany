@@ -22,81 +22,117 @@ let construction =
     [
       test "v rejects an empty edit list" (fun () ->
           raises_match (Exn.invalid_arg ~sub:"no edits") (fun () ->
-              Fix.v ~title:"t" []));
+              Fix.v Fix.Unsafe ~title:"t" []));
       test "v rejects overlapping edits" (fun () ->
           raises_match (Exn.invalid_arg ~sub:"overlap") (fun () ->
-              Fix.v ~title:"t" [ edit 0 5; edit 3 8 ]));
+              Fix.v Fix.Unsafe ~title:"t" [ edit 0 5; edit 3 8 ]));
       test "v rejects overlap hidden behind an interleaved empty edit"
         (fun () ->
           (* Sorted order puts [5;5) between [0;10) and [6;8); a naive
              adjacent-pair check would miss the outer overlap. *)
           raises_match (Exn.invalid_arg ~sub:"overlap") (fun () ->
-              Fix.v ~title:"t" [ edit 0 10; edit ~text:"" 5 5; edit 6 8 ]));
+              Fix.v Fix.Unsafe ~title:"t" [ edit 0 10; edit ~text:"" 5 5; edit 6 8 ]));
       test "v rejects an insertion strictly inside a replaced range" (fun () ->
           (* The conflict relation the applier's plan enforces — accepted
              here, the fix would die at apply time as a fixer bug instead
              of failing at construction where the programmer error is. *)
           raises_match (Exn.invalid_arg ~sub:"conflicting") (fun () ->
-              Fix.v ~title:"t" [ edit 0 10; edit ~text:"i" 5 5 ]));
+              Fix.v Fix.Unsafe ~title:"t" [ edit 0 10; edit ~text:"i" 5 5 ]));
       test "v accepts adjacent edits — half-open spans do not overlap"
         (fun () ->
           equal (list span_t)
             [ Span.v ~start:0 ~stop:3; Span.v ~start:3 ~stop:6 ]
-            (spans (Fix.v ~title:"t" [ edit 0 3; edit 3 6 ])));
+            (spans (Fix.v Fix.Unsafe ~title:"t" [ edit 0 3; edit 3 6 ])));
       test "v accepts two insertions at the same point" (fun () ->
           equal int 2
             (List.length
                (Fix.edits
-                  (Fix.v ~title:"t" [ edit ~text:"a" 4 4; edit ~text:"b" 4 4 ]))));
+                  (Fix.v Fix.Unsafe ~title:"t" [ edit ~text:"a" 4 4; edit ~text:"b" 4 4 ]))));
       test "v sorts edits by span" (fun () ->
           equal (list span_t)
             [ Span.v ~start:1 ~stop:2; Span.v ~start:5 ~stop:9 ]
-            (spans (Fix.v ~title:"t" [ edit 5 9; edit 1 2 ])));
-      test "v defaults to Unsafe — safety is earned" (fun () ->
-          is_true
-            (Fix.applicability (Fix.v ~title:"t" [ edit 0 1 ]) = Fix.Unsafe));
+            (spans (Fix.v Fix.Unsafe ~title:"t" [ edit 5 9; edit 1 2 ])));
       test "v records the title" (fun () ->
           equal string "compare with []"
-            (Fix.title (Fix.v ~title:"compare with []" [ edit 0 1 ])));
+            (Fix.title (Fix.v Fix.Unsafe ~title:"compare with []" [ edit 0 1 ])));
     ]
+
+let pieces f =
+  match Fix.pieces f with Some (_, ps) -> ps | None -> fail "not pieces"
 
 let constructors =
   group "location constructors"
     [
-      test "safe_replace is Safe with the location's span" (fun () ->
-          let f = Fix.safe_replace (loc 3 9) "text" ~title:"t" in
+      test "safe is Safe, pieces until the engine proves it" (fun () ->
+          let f = Fix.safe (loc 3 9) [ Fix.tok "if " ] ~title:"t" in
           is_true (Fix.applicability f = Fix.Safe);
-          equal (list span_t) [ Span.v ~start:3 ~stop:9 ] (spans f);
-          equal (list string) [ "text" ]
-            (List.map (fun (e : Fix.edit) -> e.text) (Fix.edits f)));
-      test "safe_delete replaces with the empty string" (fun () ->
-          let f = Fix.safe_delete (loc 3 9) ~title:"t" in
-          equal (list string) [ "" ]
-            (List.map (fun (e : Fix.edit) -> e.text) (Fix.edits f)));
-      test "unsafe_replace is Unsafe" (fun () ->
-          is_true
-            (Fix.applicability (Fix.unsafe_replace (loc 0 1) "x" ~title:"t")
-            = Fix.Unsafe));
-      test "safe_replace raises on dummy positions" (fun () ->
+          equal int 1 (List.length (pieces f));
+          raises_match (Exn.invalid_arg ~sub:"not proven") (fun () ->
+              Fix.edits f);
+          let p = Fix.proven f "if c" in
+          equal (list span_t) [ Span.v ~start:3 ~stop:9 ] (spans p);
+          equal (option string) (Some "if c") (Fix.replacement p);
+          is_true (Fix.pieces p = None));
+      test "delete is a Safe fix of no pieces" (fun () ->
+          let f = Fix.delete (loc 3 9) ~title:"t" in
+          is_true (Fix.applicability f = Fix.Safe);
+          equal int 0 (List.length (pieces f)));
+      test "unsafe is Unsafe text" (fun () ->
+          let f = Fix.unsafe (loc 0 1) "x" ~title:"t" in
+          is_true (Fix.applicability f = Fix.Unsafe);
+          equal (option string) (Some "x") (Fix.replacement f));
+      test "downgrade makes a piece fix Unsafe" (fun () ->
+          let f = Fix.downgrade (Fix.delete (loc 0 1) ~title:"t") in
+          is_true (Fix.applicability f = Fix.Unsafe);
+          is_true (Fix.pieces f <> None));
+      test "safe raises on dummy positions" (fun () ->
           (* [Location.none] carries pos_cnum = -1: a rule fix built on a
              PPX-synthesized node is a rule failure, not a wrong edit. *)
           raises_match (Exn.invalid_arg ~sub:"negative") (fun () ->
-              Fix.safe_replace Location.none "x" ~title:"t"));
+              Fix.safe Location.none [] ~title:"t"));
       test "a zero-width location is an insertion point" (fun () ->
-          let f = Fix.safe_replace (loc 7 7) "\n" ~title:"t" in
+          let f = Fix.proven (Fix.safe (loc 7 7) [] ~title:"t") "\n" in
           is_true (Span.is_empty (List.hd (spans f))));
+      test "replacement is None for several edits" (fun () ->
+          equal (option string) None
+            (Fix.replacement (Fix.v Fix.Unsafe ~title:"t" [ edit 0 1; edit 2 3 ])));
     ]
 
-let updating =
-  group "updating"
+let tokens =
+  group "tok"
+    (List.map
+       (fun s ->
+         test (Printf.sprintf "admits %S" s) (fun () -> ignore (Fix.tok s)))
+       [
+         " "; "("; ")"; " (fun "; " -> "; "let "; " in "; "if "; " then ";
+         " else "; " ~default:"; " ~prefix:"; " ~"; "3"; "(-3)"; " 1)";
+         "\"s\""; "'c'"; "[ "; " ]"; "begin "; ";"; ", "; " | ";
+       ]
+    @ List.map
+        (fun s ->
+          test (Printf.sprintf "refuses %S" s) (fun () ->
+              raises_match (Exn.invalid_arg ~sub:"rebind") (fun () ->
+                  Fix.tok s)))
+        [
+          " = "; "&&"; " || "; "not"; "[]"; "[ ]"; "()"; "( )"; "::";
+          "true"; "false"; "x"; "Option"; " + "; "-3"; " mod "; " or ";
+          ".("; "!"; ":="; "@"; "^"; "<>"; "begin end"; "~x"; "|>"; "(*";
+        ])
+
+let names =
+  group "value"
     [
-      test "with_applicability is the engine's downgrade hook" (fun () ->
-          let f = Fix.safe_replace (loc 0 1) "x" ~title:"t" in
+      test "value rejects a malformed name" (fun () ->
+          raises_match (Exn.invalid_arg ~sub:"Fix.value") (fun () ->
+              Fix.value "map"));
+      test "value records the name for the audit" (fun () ->
+          ignore (Fix.value "Stdlib.Option.map");
           is_true
-            (Fix.applicability (Fix.with_applicability Fix.Display f)
-            = Fix.Display);
-          is_true (Fix.applicability f = Fix.Safe));
+            (List.exists
+               (fun n -> Litany.Naming.Name.to_string n = "Stdlib.Option.map")
+               (Fix.names ())));
     ]
 
 let () =
-  Windtrap.run "litany_fix" [ construction; constructors; updating ] |> exit
+  Windtrap.run "litany_fix" [ construction; constructors; tokens; names ]
+  |> exit

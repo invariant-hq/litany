@@ -31,8 +31,8 @@ that is reported), a different channel, `In_channel.really_input_string`
 shadowed names deliberately do not fire.
 
 The fix rewrites the call to `In_channel.input_all ic` (and deletes the
-`let n = …` binding in the second form); it ships only where
-`In_channel.input_all` resolves to `Stdlib` at the call and no comment is
+`let n = …` binding in the second form), spelled as it resolves to
+`Stdlib` at the call; it ships where it resolves and no comment is
 deleted. It is always unsafe: the two forms differ exactly on the inputs
 where the old one failed (a non-regular file, a file that grows or shrinks
 while read, a text-mode translation), so applying it changes behavior there.
@@ -52,26 +52,28 @@ let length_of = Pat.(apply (ident "Stdlib.in_channel_length") (var ^:: nil))
 let read =
   Pat.(apply (ident "Stdlib.really_input_string") (as__ var ^:: __ ^:: nil))
 
-let replace u (call : Typedtree.expression) channel extra =
-  match Unit.splice u channel with
-  | Some ic
-    when Unit.resolves u ~at:call "In_channel.input_all"
-           "Stdlib.In_channel.input_all" ->
-      let text = Unit.delimited u call ("In_channel.input_all " ^ ic) in
-      let edit loc text = { Fix.span = Span.of_location loc; text } in
-      let deleted_kept =
-        match extra with
-        | None -> true
-        | Some loc -> Unit.keeps_comments u loc ""
-      in
-      if Unit.keeps_comments u call.exp_loc text && deleted_kept then
-        let edits =
-          edit call.exp_loc text
-          :: (match extra with None -> [] | Some loc -> [ edit loc "" ])
-        in
-        Some (Fix.v ~title:"use In_channel.input_all" edits)
-      else None
-  | Some _ | None -> None
+let title = "use In_channel.input_all"
+
+let input_all = Fix.value "Stdlib.In_channel.input_all"
+
+(* The rewrite of [call]: [In_channel.input_all ic], and, when [binding]
+   is the [let n = … in] head before it, that head deleted — one
+   replacement from the head to the call, the bytes between kept. *)
+let replace u (call : Typedtree.expression) channel binding =
+  let rewritten =
+    Unit.delimit u call
+      (Fix.name input_all :: Fix.tok " " :: Unit.operand u channel)
+  in
+  let fix =
+    match binding with
+    | None -> Some (Fix.safe call.exp_loc rewritten ~title)
+    | Some (head : Location.t) ->
+        let kept = { call.exp_loc with Location.loc_start = head.loc_end } in
+        let kept = { kept with Location.loc_end = call.exp_loc.loc_start } in
+        let whole = { call.exp_loc with Location.loc_start = head.loc_start } in
+        Some (Fix.safe whole (Fix.src kept :: rewritten) ~title)
+  in
+  Option.map Fix.downgrade fix
 
 let message = "whole-file read sized by in_channel_length"
 

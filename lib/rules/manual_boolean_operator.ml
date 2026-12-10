@@ -223,7 +223,7 @@ let rule =
               match (cond, Unit.splice u branch) with
               | Some c, Some b ->
                   Some
-                    (Fix.unsafe_replace e.exp_loc
+                    (Fix.unsafe e.exp_loc
                        (replacement ctx e (c ^ op ^ b))
                        ~title)
               | None, _ | _, None -> None

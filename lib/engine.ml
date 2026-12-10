@@ -810,6 +810,120 @@ let parse_spans tree =
   iterator.structure iterator tree;
   tbl
 
+(* {1 Fix proof}
+
+   A piece fix becomes text here, while the callback's context still
+   stands: each name is spelled in the typing environment of the innermost
+   expression enclosing the place it is written, found from the nearest
+   enclosing node that contains that place down through its subtree (a
+   pruned search: only expressions containing the place are entered). *)
+
+let node_loc : Ctx.Node.t -> Location.t = function
+  | Expression e -> e.exp_loc
+  | Pattern p -> p.pat_loc
+  | Case c ->
+      {
+        c.c_lhs.pat_loc with
+        Location.loc_end = c.c_rhs.exp_loc.Location.loc_end;
+      }
+  | Value_binding vb -> vb.vb_loc
+  | Binding_op op -> op.bop_loc
+  | Structure_item si -> si.str_loc
+  | Module_binding mb -> mb.mb_loc
+  | Module_expr me -> me.mod_loc
+  | Class_expr ce -> ce.cl_loc
+  | Class_field cf -> cf.cf_loc
+
+let encloses (l : Location.t) ~start ~stop =
+  l.loc_start.pos_cnum <= start && stop <= l.loc_end.pos_cnum
+
+let env_at u ancestors ~start ~stop =
+  let best = ref None and depth = ref 0 in
+  let default = Tast_iterator.default_iterator in
+  let it =
+    {
+      default with
+      Tast_iterator.expr =
+        (fun sub (e : Typedtree.expression) ->
+          if encloses e.exp_loc ~start ~stop then begin
+            incr depth;
+            (match !best with
+            | Some (d, _) when d >= !depth -> ()
+            | _ -> best := Some (!depth, e.exp_env));
+            default.expr sub e;
+            decr depth
+          end);
+    }
+  in
+  (match
+     List.find_opt (fun n -> encloses (node_loc n) ~start ~stop) ancestors
+   with
+  | Some (Expression e) -> it.expr it e
+  | Some (Pattern p) -> it.pat it p
+  | Some (Case c) -> it.case it c
+  | Some (Value_binding vb) -> it.value_binding it vb
+  | Some (Binding_op op) -> it.binding_op it op
+  | Some (Structure_item si) -> it.structure_item it si
+  | Some (Module_binding mb) -> it.module_binding it mb
+  | Some (Module_expr me) -> it.module_expr it me
+  | Some (Class_expr ce) -> it.class_expr it ce
+  | Some (Class_field cf) -> it.class_field it cf
+  | None -> it.structure it (Unit.implementation u));
+  Option.map snd !best
+
+(* [prove u ancestors fx] is [fx] as text, or [None] when a piece does not
+   prove. A name's place is the bytes between its neighbouring [src]
+   pieces (the replaced span's ends past the first and last). *)
+let prove u ancestors fx =
+  match Fix.pieces fx with
+  | None -> Some fx
+  | Some (loc, pieces) -> (
+      let cnum (p : Lexing.position) = p.pos_cnum in
+      let ends = function
+        | Fix.Src l -> Some (cnum l.loc_start, cnum l.loc_end)
+        | Fix.Name _ | Fix.Tok _ -> None
+      in
+      let pieces = Array.of_list pieces in
+      let n = Array.length pieces in
+      let place i =
+        let rec back j =
+          if j < 0 then cnum loc.loc_start
+          else match ends pieces.(j) with Some (_, e) -> e | None -> back (j - 1)
+        in
+        let rec ahead j =
+          if j >= n then cnum loc.loc_end
+          else match ends pieces.(j) with Some (s, _) -> s | None -> ahead (j + 1)
+        in
+        (back (i - 1), ahead (i + 1))
+      in
+      let text i = function
+        | Fix.Tok t -> Some t
+        | Fix.Src l ->
+            if cnum l.loc_start = cnum l.loc_end && not l.loc_ghost then Some ""
+            else Unit.slice u l
+        | Fix.Name name ->
+            let start, stop = place i in
+            if stop < start then None
+            else
+              Option.bind (env_at u ancestors ~start ~stop) (fun env ->
+                  Unit.spell u env name)
+      in
+      let rec render i acc =
+        if i >= n then Some (String.concat "" (List.rev acc))
+        else
+          match text i pieces.(i) with
+          | None -> None
+          | Some t -> render (i + 1) (t :: acc)
+      in
+      match render 0 [] with
+      | None -> None
+      | Some text ->
+          let replaced_nothing = cnum loc.loc_start = cnum loc.loc_end in
+          if replaced_nothing || Unit.keeps_comments u loc text then
+            Some (Fix.proven fx text)
+          else None
+      | exception Invalid_argument _ -> None)
+
 let analyze ~kinds ~suppress u =
   (* Rule failure isolation: the first exception (or promise violation) of a
      rule on this unit records the failure, stops further dispatch of that
@@ -824,6 +938,23 @@ let analyze ~kinds ~suppress u =
      typed walk below ([Ctx.frame], [Ctx.item]) and back at the root when
      the export, attribute and source kinds dispatch. *)
   let ctx = Ctx.v u in
+  (* A finding's piece fix, proven at the callback's context (see [prove]);
+     one that does not prove is dropped and the finding stands. A [Never]
+     rule's fix is left for the promise pass below, which fails the rule
+     whether or not the fix would prove. *)
+  let proven rule ~lane f =
+    match Finding.fix f with
+    | Some fx when Option.is_some (Fix.pieces fx) && not (breaks_promise rule f)
+      ->
+        let fix =
+          match lane with
+          | Intf -> None
+          | Typed | Untyped -> prove u (Ctx.ancestors ctx) fx
+        in
+        Finding.v ?fix ?hint:(Finding.hint f) ~loc:(Finding.loc f)
+          (Finding.message f)
+    | Some _ | None -> f
+  in
   (* Recursive rather than [List.iter] so per node no closure is built, and
      the empty [failed] table — every healthy unit — short-circuits before
      hashing any rule name. *)
@@ -843,7 +974,8 @@ let analyze ~kinds ~suppress u =
            | [] -> ()
            | fs ->
                List.iter
-                 (fun f -> emissions := (rule, lane, f) :: !emissions)
+                 (fun f ->
+                   emissions := (rule, lane, proven rule ~lane f) :: !emissions)
                  fs
            | exception e -> fail rule (Printexc.to_string e));
         dispatch_all ~lane rest node
@@ -1208,25 +1340,27 @@ let analyze ~kinds ~suppress u =
             match Finding.fix f with
             | None -> None
             | Some fx ->
-                (* Line-anchored findings render display-only fixes, as do
-                   typed findings whose corroboration was waived — their
-                   spans count preprocessed bytes and must never reach an
+                (* Line-anchored findings lose their fixes, as do typed
+                   findings whose corroboration was waived — their spans
+                   count preprocessed bytes and must never reach an
                    applier; preprocessed units earn no [Safe]. The
                    interface lane skips the preprocessed downgrade: the
                    interface source is read directly, never through a
                    preprocessor, so its offsets are its own bytes. *)
                 if (not cons) || (typed && Option.is_none (Lazy.force spans))
-                then Some (Fix.with_applicability Fix.Display fx)
+                then None
                 else if
                   lane <> Intf && Unit.preprocessed u
                   && Fix.applicability fx = Fix.Safe
-                then Some (Fix.with_applicability Fix.Unsafe fx)
+                then Some (Fix.downgrade fx)
                 else Some fx
           in
           (* No rewrite on the interface lane: the location's path is the
              adapter-supplied interface path already. *)
           let loc' = match lane with Intf -> loc | _ -> rewrite_loc loc in
-          let f' = Finding.v ?fix ~loc:loc' (Finding.message f) in
+          let f' =
+            Finding.v ?fix ?hint:(Finding.hint f) ~loc:loc' (Finding.message f)
+          in
           let key = (Rule.name rule, Finding.loc f', Finding.message f') in
           if not (Hashtbl.mem seen key) then begin
             Hashtbl.add seen key ();
@@ -1314,7 +1448,7 @@ let analyze ~kinds ~suppress u =
            in preprocessed units and [Safe] stands; deleting an attribute
            never changes behavior. *)
         let deletion_fix d =
-          Fix.v ~applicability:Fix.Safe ~title:"delete the unused allow"
+          Fix.v Fix.Safe ~title:"delete the unused allow"
             [ { Fix.span = D.deletion ~source:text d; text = "" } ]
         in
         let audit_name = function
@@ -1436,11 +1570,12 @@ let analyze ~kinds ~suppress u =
    suppressions, and project facts as per-fact Marshal frames (bytes at the
    seam). v4: the row records the unit's load path and the interface
    lookups it performed, so a cached row can be re-checked against the
-   interfaces on disk before it replays. The cache key's binary digest
+   interfaces on disk before it replays. v5: findings carry a hint, and
+   fixes are proven text. The cache key's binary digest
    already invalidates across the schema change; the version line is the
    same defense for any other byte source. *)
 
-let payload_magic = "litany-unit-payload-v4\n"
+let payload_magic = "litany-unit-payload-v5\n"
 
 let encode_payload (c : Report.contribution) =
   payload_magic ^ Marshal.to_string c []
@@ -1747,7 +1882,16 @@ let run ?keep ?unit_cache ?capture ?progress ?(first_sets = true) ~rules
                 (fun f ->
                   if (Finding.loc f).Location.loc_ghost then
                     incr project_dropped
-                  else project_findings := (name, f) :: !project_findings)
+                  else
+                    (* No unit is in hand to prove a piece fix against. *)
+                    let f =
+                      match Finding.fix f with
+                      | Some fx when Option.is_some (Fix.pieces fx) ->
+                          Finding.v ?hint:(Finding.hint f) ~loc:(Finding.loc f)
+                            (Finding.message f)
+                      | Some _ | None -> f
+                    in
+                    project_findings := (name, f) :: !project_findings)
                 fs
         | exception e ->
             failures :=

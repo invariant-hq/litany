@@ -3,12 +3,18 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-type t = { loc : Location.t; message : string; fix : Fix.t option }
+type t = {
+  loc : Location.t;
+  message : string;
+  fix : Fix.t option;
+  hint : string option;
+}
 
-let v ?fix ~loc message = { loc; message; fix }
+let v ?fix ?hint ~loc message = { loc; message; fix; hint }
 let loc f = f.loc
 let message f = f.message
 let fix f = f.fix
+let hint f = f.hint
 
 let equal_position (p : Lexing.position) (q : Lexing.position) =
   String.equal p.pos_fname q.pos_fname

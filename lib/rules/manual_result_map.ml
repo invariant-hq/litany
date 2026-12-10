@@ -33,10 +33,10 @@ spelling `Ok`/`Error` deliberately do not fire; a coerced payload
 transformation, not an identity. The fix rewrites the
 match form to `Result.map (fun x -> E) r` / `Result.map_error (fun e ->
 E) r` (the scrutinee alone for the double identity) where the sources
-slice cleanly, no comment of the arms would be deleted, no arm is
-coerced as a whole, and the function written resolves to its `Stdlib`
-declaration at the match — under a local or opened `Result` module the
-finding ships without a fix. The `function` form has no scrutinee to
+slice cleanly, no comment of the arms would be deleted, and no arm is
+coerced as a whole; the function is spelled as it resolves at the match,
+`Stdlib.Result.map` under a local or opened `Result` module. The
+`function` form has no scrutinee to
 name and ships none.
 
 References: OCaml 5.5 stdlib, `result.mli:66`: "[map f r] is [Ok (f v)] if
@@ -115,29 +115,29 @@ let arm_coerced (m : Typedtree.expression) =
       List.exists (fun (c : _ Typedtree.case) -> coerced c.c_rhs) cases
   | _ -> false
 
-(* Every fix replaces the whole match with spliced parts: Safe only when
-   it deletes no comment of the arms ([Unit.keeps_comments]). *)
-let safe_replace u (m : Typedtree.expression) text ~title =
-  if arm_coerced m || not (Unit.keeps_comments u m.exp_loc text) then None
-  else Some (Fix.safe_replace m.exp_loc text ~title)
+(* Every fix replaces the whole match: the engine proves its pieces — the
+   function spelled as it resolves at the match, no comment of the arms
+   deleted. A match coerced as a whole ships no fix. *)
+let safe u (m : Typedtree.expression) pieces ~title =
+  if arm_coerced m then None
+  else Some (Fix.safe m.exp_loc (Unit.delimit u m pieces) ~title)
 
-(* One arm's lambda rewrite. The body is spliced raw ([Unit.text]): a
+(* One arm's lambda rewrite. The body is written raw ([Unit.written]): a
    lambda body is terminal, so it needs no delimiting, and wrapping it
    would only add noise — or a second pair around a body the author
-   already parenthesized. The scrutinee is an operand and keeps
-   [Unit.splice]. *)
+   already parenthesized. The scrutinee is an operand. *)
 let lambda_fix u (m : Typedtree.expression) ~fn ~pat ~ee ~scrut =
-  match (Pat.bound_var pat, Unit.text u ee, Unit.splice u scrut) with
-  | Some (name, _), Some body, Some r
-  (* [fn] is written by spelling: Safe only where it resolves to the
-     Stdlib function at the match. *)
-    when Unit.resolves u ~at:m fn ("Stdlib." ^ fn) ->
-      safe_replace u m
-        (Unit.delimited u m
-           (String.concat ""
-              [ fn; " (fun "; name.Location.txt; " -> "; body; ") "; r ]))
-        ~title:("rewrite with " ^ fn)
-  | _ -> None
+  match Pat.bound_var pat with
+  | Some (name, _) ->
+      safe u m
+        ([ Fix.name (snd fn); Fix.tok " (fun "; Fix.src name.Location.loc;
+           Fix.tok " -> "; Unit.written u ee; Fix.tok ") " ]
+        @ Unit.operand u scrut)
+        ~title:("rewrite with " ^ fst fn)
+  | None -> None
+
+let result_map = ("Result.map", Fix.value "Stdlib.Result.map")
+let result_map_error = ("Result.map_error", Fix.value "Stdlib.Result.map_error")
 
 (* [matched] is the match expression and its scrutinee in the match form;
    the function form has neither, and ships no fix. *)
@@ -146,20 +146,21 @@ let findings u ~loc ~matched ~ok_pat ~x ~e_ok ~err_pat ~er ~e_err =
   | true, true ->
       let fix =
         Option.bind matched (fun (m, s) ->
-            Option.bind (Unit.splice u s) (fun r ->
-                safe_replace u m r ~title:"use the scrutinee"))
+            if arm_coerced m then None
+            else
+              Some (Fix.safe m.exp_loc (Unit.operand u s) ~title:"use the scrutinee"))
       in
       [ Finding.v ?fix ~loc identity_message ]
   | false, true ->
       let fix =
         Option.bind matched (fun (m, s) ->
-            lambda_fix u m ~fn:"Result.map" ~pat:ok_pat ~ee:e_ok ~scrut:s)
+            lambda_fix u m ~fn:result_map ~pat:ok_pat ~ee:e_ok ~scrut:s)
       in
       [ Finding.v ?fix ~loc map_message ]
   | true, false ->
       let fix =
         Option.bind matched (fun (m, s) ->
-            lambda_fix u m ~fn:"Result.map_error" ~pat:err_pat ~ee:e_err
+            lambda_fix u m ~fn:result_map_error ~pat:err_pat ~ee:e_err
               ~scrut:s)
       in
       [ Finding.v ?fix ~loc map_error_message ]
