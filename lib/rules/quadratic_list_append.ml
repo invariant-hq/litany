@@ -156,9 +156,10 @@ let self_append u (e : Typedtree.expression) =
 
 (* Inside a loop, and not under a condition that tests membership in the
    accumulated list — the interning helper, linear per insert. *)
-let in_loop u e is_acc =
-  match Loop_context.of_expr u e with
-  | Some { in_loop = true; conditions } ->
+let in_loop ctx e is_acc =
+  let u = Ctx.unit ctx in
+  match Loop_context.of_ctx ctx e with
+  | { in_loop = true; conditions; _ } ->
       not
         (List.exists
            (Loop_context.exists (fun c ->
@@ -166,7 +167,7 @@ let in_loop u e is_acc =
                 | Some l -> is_acc l
                 | None -> false))
            conditions)
-  | Some { in_loop = false; _ } | None -> false
+  | { in_loop = false; _ } -> false
 
 let fold_message =
   "(@) copies its left operand, making this fold quadratic; use List.concat, \
@@ -194,6 +195,6 @@ let rule =
       | Typedtree.Texp_apply _ | Typedtree.Texp_setfield _ -> self_append u e
       | _ -> None
     with
-    | Some is_acc when in_loop u e is_acc ->
+    | Some is_acc when in_loop ctx e is_acc ->
         [ Finding.v ~loc:e.exp_loc loop_message ]
     | Some _ | None -> []

@@ -101,10 +101,7 @@ let self_concat u (e : Typedtree.expression) =
           | None -> false)
       | None -> false)
 
-let in_loop u e =
-  match Loop_context.of_expr u e with
-  | Some { in_loop; _ } -> in_loop
-  | None -> false
+let in_loop ctx e = (Loop_context.of_ctx ctx e).in_loop
 
 let rule =
   Rule.expr meta @@ fun ctx e ->
@@ -116,7 +113,7 @@ let rule =
           "folding (^) copies the accumulator per element; use String.concat";
       ]
   | None ->
-      if self_concat u e && in_loop u e then
+      if self_concat u e && in_loop ctx e then
         [
           Finding.v ~loc:e.exp_loc
             "(^) copies the accumulated string at every iteration; use a \

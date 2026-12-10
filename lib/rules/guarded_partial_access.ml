@@ -171,22 +171,17 @@ let finding (c : Typedtree.expression) (kind, _) =
   Finding.v ~loc:c.exp_loc (message kind)
 
 (* The number of arms of the else-if chain [e] heads or sits in. *)
-let chain_arms u (e : Typedtree.expression) =
+let chain_arms ctx (e : Typedtree.expression) =
+  let u = Ctx.unit ctx in
   let rec below (e : Typedtree.expression) =
     match Pat.run if_else u e Fun.id with
     | Some (Some no) -> 1 + below no
     | Some None -> 1
     | None -> 1 (* the final else *)
   in
-  let above =
-    match Loop_context.of_expr u e with Some ctx -> ctx.else_depth | None -> 0
-  in
-  above + below e
+  (Loop_context.of_ctx ctx e).else_depth + below e
 
-let in_while_condition u e =
-  match Loop_context.of_expr u e with
-  | Some ctx -> ctx.in_while_condition
-  | None -> false
+let in_while_condition ctx e = (Loop_context.of_ctx ctx e).in_while_condition
 
 let of_cases u cases =
   List.concat_map
@@ -217,7 +212,7 @@ let rule =
               let hits =
                 if
                   List.exists (fun (_, (k, _)) -> k = Assoc) hits
-                  && chain_arms u e >= 3
+                  && chain_arms ctx e >= 3
                 then List.filter (fun (_, (k, _)) -> k <> Assoc) hits
                 else hits
               in
@@ -228,7 +223,7 @@ let rule =
               match guarded u (conjuncts u l) r with
               | [] -> []
               | hits ->
-                  if in_while_condition u e then []
+                  if in_while_condition ctx e then []
                   else List.map (fun (t, k) -> finding t k) hits)
           | None -> (
               match Pat.run match_cases u e Fun.id with
