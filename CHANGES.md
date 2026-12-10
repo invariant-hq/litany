@@ -188,6 +188,11 @@
 - `suspicious-polymorphic-compare-on-abstract` reports polymorphic
   comparison of another module's abstract type that exports its own
   `equal` or `compare`, and names the function to use.
+- `unsafe-unchecked-access` (restriction) reports every reference to a
+  stdlib value that skips the bounds check: the `unsafe_get`,
+  `unsafe_set`, `unsafe_blit`, `unsafe_blit_string` and `unsafe_fill` of
+  arrays, float arrays, bytes, strings, bigarrays and immutable arrays,
+  `Labels` variants included.
 
 ### Fixes
 
