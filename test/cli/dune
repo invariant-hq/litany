@@ -161,3 +161,11 @@
 (cram
  (applies_to owned)
  (deps %{bin:litany}))
+
+; Dead code that is right: functor instances, qualified
+; uses, uses written by a rewriter, duplicate unit names, and the allow in
+; either file (real nested dune projects).
+
+(cram
+ (applies_to deadcode)
+ (deps %{bin:litany}))
