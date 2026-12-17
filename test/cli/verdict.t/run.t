@@ -3,6 +3,11 @@ asked about and no finding is open; exit 1 says not clean — a finding, or
 something not judged; exit 2 says litany could not run. A real nested dune
 project, built by litany itself (the default lane).
 
+Under CI dune prints the command line of each action that prints
+something; the variable is unset so the transcript has none.
+
+  $ unset CI
+
   $ mkdir proj && cd proj
   $ cat > dune-project <<'EOP'
   > (lang dune 3.20)

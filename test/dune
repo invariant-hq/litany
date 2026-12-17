@@ -1,0 +1,7 @@
+; Tests read the page as a pipe gives it, whatever the caller's terminal or
+; CI asks of dune, which asks its actions for color in turn.
+
+(env
+ (_
+  (env-vars
+   (NO_COLOR 1))))

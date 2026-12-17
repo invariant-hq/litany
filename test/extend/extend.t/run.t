@@ -47,10 +47,8 @@ explain prints its declaration.
   `Stdlib.exit`.
 
 The program name is the binary's own in help and command-line errors.
-(NO_COLOR: cmdliner quotes a name only where it can't style it, so its
-text would follow the caller's TERM.)
 
-  $ NO_COLOR=1 $CUSTOM nosuch
+  $ $CUSTOM nosuch
   Usage: house-litany [--help] [COMMAND] …
   house-litany: unknown command 'nosuch'. Must be one of 'check', 'explain',
                 'rules', 'unit' or 'units'

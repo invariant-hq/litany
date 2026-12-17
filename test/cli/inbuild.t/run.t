@@ -21,6 +21,11 @@ consecutive runs.
 
   $ export DUNE_CACHE=disabled
 
+Under CI dune prints the command line of each action that prints
+something; the variable is unset so the transcript has none.
+
+  $ unset CI
+
   $ mkdir proj && cd proj
   $ cat > dune-project <<'EOP'
   > (lang dune 3.21)

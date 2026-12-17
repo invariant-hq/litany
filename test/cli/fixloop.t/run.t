@@ -3,6 +3,11 @@ fixes, litany re-runs dune build @check, re-joins, re-lints, and applies
 deferred conflict losers — capped at 3 passes. The fixture is a real
 nested dune project; the loop's rebuilds are real dune builds.
 
+Under CI dune prints the command line of each action that prints
+something; the variable is unset so the transcript has none.
+
+  $ unset CI
+
   $ mkdir proj && cd proj
   $ cat > dune-project <<'EOP'
   > (lang dune 3.20)
