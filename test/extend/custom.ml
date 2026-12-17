@@ -4,5 +4,4 @@
   ---------------------------------------------------------------------------*)
 
 let () =
-  Litany_cli.main ~name:"house-litany"
-    (Litany_rules.all @ [ House_exit.rule ])
+  Litany_cli.main ~name:"house-litany" (Litany_rules.all @ [ House_exit.rule ])

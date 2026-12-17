@@ -78,7 +78,7 @@ let rule =
   | Some true ->
       [
         Finding.v ~loc:e.exp_loc
-          "Hashtbl lookup on a functional key raises Invalid_argument when \
-           a distinct closure shares the bucket";
+          "Hashtbl lookup on a functional key raises Invalid_argument when a \
+           distinct closure shares the bucket";
       ]
   | Some false | None -> []

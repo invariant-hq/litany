@@ -19,8 +19,8 @@ let message name =
 
 let whole names =
   Printf.sprintf
-    "%s are declared with 'and' but none is mutually recursive with another \
-     — declare each as its own type"
+    "%s are declared with 'and' but none is mutually recursive with another — \
+     declare each as its own type"
     names
 
 let some names =
@@ -41,7 +41,8 @@ let () =
           equal string "1.0" (Rule.since rule));
       test "fires exactly on the marked extractable declarations" (fun () ->
           Support.check_markers rule ~source ~cmt);
-      test "one message per group names every extractable declaration" (fun () ->
+      test "one message per group names every extractable declaration"
+        (fun () ->
           let rep = Support.report rule ~source ~cmt in
           equal (list string)
             [

@@ -35,13 +35,13 @@ arguments is [nan]." Error Prone `EqualsNaN`; staticcheck SA4012; ESLint
 let operators =
   Pat.idents
     ([
-      "Stdlib.(=)";
-      "Stdlib.(<>)";
-      "Stdlib.(<)";
-      "Stdlib.(>)";
-      "Stdlib.(<=)";
-      "Stdlib.(>=)";
-    ]
+       "Stdlib.(=)";
+       "Stdlib.(<>)";
+       "Stdlib.(<)";
+       "Stdlib.(>)";
+       "Stdlib.(<=)";
+       "Stdlib.(>=)";
+     ]
     @ Stdlib_repr.equal)
 
 let nan_literal = Pat.idents [ "Stdlib.nan"; "Stdlib.Float.nan" ]

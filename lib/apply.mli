@@ -43,14 +43,14 @@ type plan
 val plan : ?unsafe:bool -> candidate list -> plan
 (** [plan cands] partitions [cands]: candidates whose applicability is outside
     the requested level are {!excluded} ([Fix.Safe] applies; [Unsafe] only under
-    [unsafe], defaulting to [false]); the rest are ordered by
-    (first edit span, rule name) and kept greedily — a candidate any of whose
-    edits conflicts with an already-kept candidate's is {!conflicting}, dropped
-    deterministically by that order. Two edits conflict when they overlap
-    ({!Span.overlaps}) or when one is an insertion point strictly inside the
-    other's replaced range — applying both would shift bytes the other was
-    computed against. Insertions at a replaced range's boundary, and two
-    insertions at the same point, do not conflict. *)
+    [unsafe], defaulting to [false]); the rest are ordered by (first edit span,
+    rule name) and kept greedily — a candidate any of whose edits conflicts with
+    an already-kept candidate's is {!conflicting}, dropped deterministically by
+    that order. Two edits conflict when they overlap ({!Span.overlaps}) or when
+    one is an insertion point strictly inside the other's replaced range —
+    applying both would shift bytes the other was computed against. Insertions
+    at a replaced range's boundary, and two insertions at the same point, do not
+    conflict. *)
 
 val selected : plan -> candidate list
 (** [selected p] is the candidates {!file} will apply, in application order —
@@ -118,11 +118,11 @@ type outcome =
           that no longer exist. Discarded, not written — re-run the analysis. *)
   | Fixer_bug
       (** The patched bytes do not parse (as an interface for an [.mli] path, an
-          implementation otherwise), an edit exceeded
-          verified bounds, or the selected fixes left the bytes unchanged (a fix
-          whose output equals its input can never converge) while the original
-          bytes parse — an emitting rule constructed a wrong fix. The file is
-          untouched; the driver reports it as a bug in the selected rules. *)
+          implementation otherwise), an edit exceeded verified bounds, or the
+          selected fixes left the bytes unchanged (a fix whose output equals its
+          input can never converge) while the original bytes parse — an emitting
+          rule constructed a wrong fix. The file is untouched; the driver
+          reports it as a bug in the selected rules. *)
   | Unverifiable
       (** The original bytes do not parse, so reparse verification is impossible
           (cppo sources and kin). Nothing written — even when the patched bytes

@@ -315,8 +315,8 @@ module Interfaces = struct
         | cmi -> Ok cmi.Cmi_format.cmi_sign
         | exception Cmi_format.Error (Cmi_format.Not_an_interface _) ->
             Error "not a compiled interface"
-        | exception
-            Cmi_format.Error (Cmi_format.Wrong_version_interface (_, v)) ->
+        | exception Cmi_format.Error (Cmi_format.Wrong_version_interface (_, v))
+          ->
             Error ("compiled for " ^ v ^ " version of OCaml")
         | exception Cmi_format.Error (Cmi_format.Corrupted_interface _) ->
             Error "corrupted or truncated"
@@ -333,9 +333,7 @@ module Interfaces = struct
     && Option.equal Digest.equal a.crc b.crc
 
   let recheck s ~load_path reads =
-    List.for_all
-      (fun r -> same_read r (lookup s ~load_path r.unit_name))
-      reads
+    List.for_all (fun r -> same_read r (lookup s ~load_path r.unit_name)) reads
 end
 
 module Resolver = struct
@@ -345,7 +343,7 @@ module Resolver = struct
   type state = {
     store : Interfaces.t;
     load_path : string list;
-    load_path_number : int;  (* the store's key for [load_path] *)
+    load_path_number : int; (* the store's key for [load_path] *)
     imports : (string, Digest.t option) Hashtbl.t;
     lookups : (string, Interfaces.read) Hashtbl.t;
     mutable failed_reads : (string * string) list;
@@ -445,8 +443,7 @@ module Resolver = struct
     if not allowed then None
     else
       match (lookup t.st unit_name, import) with
-      | { Interfaces.file = Some path; crc = Some crc; _ }, Some (Some want)
-        ->
+      | { Interfaces.file = Some path; crc = Some crc; _ }, Some (Some want) ->
           if Digest.equal crc want then Some path else None
       | { file = Some _; crc = None; _ }, Some (Some _) -> None
       | { file; _ }, _ -> file
@@ -493,8 +490,10 @@ module Resolver = struct
     let w =
       Interfaces.memo tbl (t.st.load_path_number, key) (fun _ ->
           let scratch =
-            { (state t.st.store ~load_path:t.st.load_path ~imports:[]) with
-              trail = Some [] }
+            {
+              (state t.st.store ~load_path:t.st.load_path ~imports:[]) with
+              trail = Some [];
+            }
           in
           let answer = walk { st = scratch; spelled = true } in
           let failure = function
@@ -516,10 +515,11 @@ module Resolver = struct
       | [] -> true
       | (unit_name, path, failure) :: rest ->
           Option.equal String.equal (interface_path t unit_name) path
-          && ((match (path, failure) with
-              | Some path, Some reason -> note_failure t path reason
-              | _ -> ());
-              replay rest)
+          &&
+          ((match (path, failure) with
+           | Some path, Some reason -> note_failure t path reason
+           | _ -> ());
+           replay rest)
     in
     if replay w.trail then w.answer
     else match refused with Some answer -> answer | None -> walk t
@@ -711,10 +711,8 @@ module Resolver = struct
   and signature_of_mty t ~seen ~descend_functor ~ctx mty =
     match (mty : Types.module_type) with
     | Mty_signature sg -> Some (in_ctx ctx sg)
-    | Mty_alias _ | Mty_ident _
-      when List.exists
-             (fun (m, sg) -> m == mty && sg == ctx_sig ctx)
-             seen ->
+    | (Mty_alias _ | Mty_ident _)
+      when List.exists (fun (m, sg) -> m == mty && sg == ctx_sig ctx) seen ->
         None
     | Mty_alias path ->
         let seen = (mty, ctx_sig ctx) :: seen in
@@ -725,8 +723,7 @@ module Resolver = struct
           match (path : Path.t) with
           | Pident id -> find_in_scope find_modtype_by_ident id ctx
           | Pdot (prefix, name) ->
-              Option.bind (signature_of_path t ~seen ~ctx prefix)
-                (fun tagged ->
+              Option.bind (signature_of_path t ~seen ~ctx prefix) (fun tagged ->
                   Option.map
                     (fun m -> (m, tagged))
                     (find_modtype_ctx name tagged))
@@ -902,8 +899,7 @@ module Resolver = struct
   let type_uid_of_path t ~local path =
     match (path : Path.t) with
     | Path.Pdot (prefix, leaf) ->
-        Option.bind
-          (signature_of_path t ~seen:[] ~ctx:(Local [ local ]) prefix)
+        Option.bind (signature_of_path t ~seen:[] ~ctx:(Local [ local ]) prefix)
           (fun tagged -> find_type leaf (ctx_sig tagged))
     | Path.Pident _ | Path.Papply _ | Path.Pextra_ty _ -> None
 
@@ -1121,18 +1117,19 @@ module Resolver = struct
   let initial_shadow t name =
     match (lookup t.st name).Interfaces.file with
     | None -> `Stdlib
-    | Some path -> (
+    | Some path ->
         let dir = Filename.dirname path in
         let is_std d =
           Hashtbl.mem (Interfaces.listing t.st.store d) "stdlib.cmi"
         in
         let rec go = function
           | [] -> `Unknown
-          | d :: _ when is_std d -> if String.equal d dir then `Stdlib else `Unknown
+          | d :: _ when is_std d ->
+              if String.equal d dir then `Stdlib else `Unknown
           | d :: _ when String.equal d dir -> `Unit
           | _ :: rest -> go rest
         in
-        go t.st.load_path)
+        go t.st.load_path
 
   (* The initial open: of the persistent [Stdlib], with no open or module
      binding older than it. *)
@@ -1144,7 +1141,9 @@ module Resolver = struct
     in
     match p with
     | Pident id ->
-        Ident.persistent id && String.equal (Ident.name id) "Stdlib" && bare rest
+        Ident.persistent id
+        && String.equal (Ident.name id) "Stdlib"
+        && bare rest
     | _ -> false
 
   (* The head module of a qualified spelling, as the compiler finds it:
@@ -1211,8 +1210,8 @@ module Resolver = struct
           | m :: rest ->
               Option.bind (find_module_ctx m tagged) (fun mty ->
                   Option.bind
-                    (signature_of_mty t ~seen:[] ~descend_functor:false ~ctx:tagged mty)
-                    (fun tagged -> walk tagged rest))
+                    (signature_of_mty t ~seen:[] ~descend_functor:false
+                       ~ctx:tagged mty) (fun tagged -> walk tagged rest))
         in
         Option.bind (summary_head t s head) (fun tagged -> walk tagged inner)
 

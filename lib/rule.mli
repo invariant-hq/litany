@@ -20,10 +20,10 @@
     returns a fix is a rule failure, and every [Always] rule's fixture must
     exercise a compiled [.fixed] golden.
 
-    Group is policy: the {!Group} names the semantic category, and
-    on-by-default derives from it; nothing per-finding. A
-    [Stability.Nursery] rule is off regardless of group and graduates by corpus
-    evidence without changing name or group.
+    Group is policy: the {!Group} names the semantic category, and on-by-default
+    derives from it; nothing per-finding. A [Stability.Nursery] rule is off
+    regardless of group and graduates by corpus evidence without changing name
+    or group.
 
     Rule failures are isolated: a callback that raises fails that rule on that
     unit, the run continues, and the exit code becomes 3. *)
@@ -33,33 +33,33 @@
 (** Semantic categories. *)
 module Group : sig
   (** The type for rule groups — the semantic category of what a rule detects.
-      Selection by group name ([select = ["style"]]) and the default set
-      derive from it. Each definition is the test a reviewer applies when a
-      rule is added or regrouped; [doc/manual/rules.md] mirrors this list. *)
+      Selection by group name ([select = ["style"]]) and the default set derive
+      from it. Each definition is the test a reviewer applies when a rule is
+      added or regrouped; [doc/manual/rules.md] mirrors this list. *)
   type t =
     | Correctness
         (** Code that is wrong as written: it raises, answers a constant, or
-            computes something other than what it spells, whatever the
-            program around it intends. On by default. *)
+            computes something other than what it spells, whatever the program
+            around it intends. On by default. *)
     | Suspicious
-        (** Code that is probably not what was meant: legal, sometimes
-            intended, but misleading enough that a maintainer reading the
-            finding usually changes it. On by default. *)
+        (** Code that is probably not what was meant: legal, sometimes intended,
+            but misleading enough that a maintainer reading the finding usually
+            changes it. On by default. *)
     | Perf
         (** Needless work: an equivalent spelling allocates, traverses, or
             copies less. On by default. *)
     | Style
-        (** A simpler exact spelling exists: the rewrite is exact (shipped as
-            a fix where it can be), and maintainers take it when offered.
-            Off by default; inside [all]. *)
+        (** A simpler exact spelling exists: the rewrite is exact (shipped as a
+            fix where it can be), and maintainers take it when offered. Off by
+            default; inside [all]. *)
     | Pedantic
         (** True by contract, but maintainers rarely act on the finding
-            (would-act near zero in the record) or the rule encodes an
-            opinion. Off by default, and outside [all]: selected by
-            [pedantic] or by name. *)
+            (would-act near zero in the record) or the rule encodes an opinion.
+            Off by default, and outside [all]: selected by [pedantic] or by
+            name. *)
     | Restriction
-        (** Legitimate code, restricted by house policy. Off — and
-            outside [all]; cherry-picked. *)
+        (** Legitimate code, restricted by house policy. Off — and outside
+            [all]; cherry-picked. *)
 
   val all : t list
   (** [all] is every group, in declaration order. The selection vocabularies
@@ -154,10 +154,11 @@ val meta :
       configured-but-unselected trap, and both are enumerated.
     - [kind_gated] (default [false]) declares that the rule's callback gates on
       roster metadata — the unit's stanza kind ([Unit.kind]) — and degrades to
-      silence where the roster carries none. In a run whose roster carries no kind at all (the artifact
-      walk, a metadata-less unit file) the engine reports the rule inactive on
-      the withheld channel ([Engine.Report.withheld_rules]) so structural
-      silence is enumerated, never read as a clean corpus.
+      silence where the roster carries none. In a run whose roster carries no
+      kind at all (the artifact walk, a metadata-less unit file) the engine
+      reports the rule inactive on the withheld channel
+      ([Engine.Report.withheld_rules]) so structural silence is enumerated,
+      never read as a clean corpus.
 
     Raises [Invalid_argument] if [name] (or an alias) is not kebab-case, or
     [summary] is empty. *)
@@ -340,10 +341,10 @@ val project :
 
     A project rule's claim is universally quantified, so the engine runs
     [report] only when the roster is project-capable and no roster unit is a
-    fact-skip; when withheld, the summary names the blockers and reasons. [collect] still runs on every admitted unit regardless
-    — facts are per-unit contributions, cached and captured like findings — so a
-    later run (or the sharded parent) can report over them without
-    re-collecting.
+    fact-skip; when withheld, the summary names the blockers and reasons.
+    [collect] still runs on every admitted unit regardless — facts are per-unit
+    contributions, cached and captured like findings — so a later run (or the
+    sharded parent) can report over them without re-collecting.
 
     [report]'s findings answer to a reduced emit contract, stated at [Engine]:
     by the time [report] runs the units are dropped, so there is no
@@ -395,8 +396,8 @@ val requires_options : t -> bool
 
 val kind_gated : t -> bool
 (** [kind_gated r] is [true] iff [r] declared that its callback gates on the
-    roster's kind metadata (see {!meta}). The engine's
-    kind-gated-inactive enumeration reads it. *)
+    roster's kind metadata (see {!meta}). The engine's kind-gated-inactive
+    enumeration reads it. *)
 
 val on_by_default : t -> bool
 (** [on_by_default r] is [true] iff [r] is in the default set — [Stable] and in
@@ -428,21 +429,20 @@ val select :
 
     A token is a set name ([all], [default]), a stability tier ([nursery]), a
     group name ({!Group.to_string}), a rule name, or a tombstone alias
-    ({!renamed_from}, resolved to its rule with a warning). Each token
-    mentions rules: [all] every [Stable] rule outside [Pedantic] and
-    [Restriction] — {e not} the whole catalog: [Nursery] rules are off under
-    every group and set until they graduate, [Pedantic] rules are true but
-    rarely acted on, and [Restriction] rules are house policies meant to be
-    cherry-picked, so the full-catalog audit spells
-    [all,pedantic,restriction,nursery];
-    [default] the on-by-default set — [Stable] rules of [Correctness],
-    [Suspicious], and [Perf] (group is policy); [nursery] every [Nursery] rule;
-    a group name its [Stable] rules (nursery rules join only by tier or exact
-    name) — [restriction] resolves like any group, but its bare presence in
-    [select] adds the one warning, which states how many restriction rules the
-    token enables (group tokens cover stable rules only, so an all-Nursery tier
-    yields an honest "0 of n"); exact-name selection of a [Restriction] rule
-    warns nothing. Drivers print the selected count in the summary
+    ({!renamed_from}, resolved to its rule with a warning). Each token mentions
+    rules: [all] every [Stable] rule outside [Pedantic] and [Restriction] —
+    {e not} the whole catalog: [Nursery] rules are off under every group and set
+    until they graduate, [Pedantic] rules are true but rarely acted on, and
+    [Restriction] rules are house policies meant to be cherry-picked, so the
+    full-catalog audit spells [all,pedantic,restriction,nursery]; [default] the
+    on-by-default set — [Stable] rules of [Correctness], [Suspicious], and
+    [Perf] (group is policy); [nursery] every [Nursery] rule; a group name its
+    [Stable] rules (nursery rules join only by tier or exact name) —
+    [restriction] resolves like any group, but its bare presence in [select]
+    adds the one warning, which states how many restriction rules the token
+    enables (group tokens cover stable rules only, so an all-Nursery tier yields
+    an honest "0 of n"); exact-name selection of a [Restriction] rule warns
+    nothing. Drivers print the selected count in the summary
     ([Engine.Report.rules_selected]) so a near-empty selection reads as such,
     never as a clean corpus.
 
@@ -511,20 +511,19 @@ val with_options :
   t
 (** [with_options ~keys schema r] is [r] declaring [schema] as its option
     schema, and [keys] as the option keys it accepts ({!options}).
-    [schema ~at payload] consumes one config form's payload — every
-    s-expression after the rule name, verbatim and in order, possibly none —
-    and returns the reconfigured rule (typically by re-running [r]'s own
-    constructor with the parsed values, so the result carries the same schema
-    and can be configured again) or the first positioned error. [at] is the
-    form's rule-name atom: the position of an error about the form as a whole,
-    such as a required option the form leaves out. A schema must be total over
-    payloads: an unknown key, duplicate key, missing required key, or
-    malformed value is an [Error] with a suggestion where one is near, never an
-    exception. *)
+    [schema ~at payload] consumes one config form's payload — every s-expression
+    after the rule name, verbatim and in order, possibly none — and returns the
+    reconfigured rule (typically by re-running [r]'s own constructor with the
+    parsed values, so the result carries the same schema and can be configured
+    again) or the first positioned error. [at] is the form's rule-name atom: the
+    position of an error about the form as a whole, such as a required option
+    the form leaves out. A schema must be total over payloads: an unknown key,
+    duplicate key, missing required key, or malformed value is an [Error] with a
+    suggestion where one is near, never an exception. *)
 
 val options : t -> string list
-(** [options r] is the option keys [r] accepts — [keys] of {!with_options},
-    [[]] for a rule that takes none. [litany rules --format json] lists them. *)
+(** [options r] is the option keys [r] accepts — [keys] of {!with_options}, [[]]
+    for a rule that takes none. [litany rules --format json] lists them. *)
 
 val configure : t -> at:Sexp.t -> Sexp.t list -> (t, Options.error) result
 (** [configure r ~at payload] applies [r]'s option schema to [payload], [at]

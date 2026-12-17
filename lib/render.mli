@@ -68,16 +68,16 @@ val text :
     counts when non-zero (accepted findings, those an [allow] hides, are never
     rendered here: [Engine.Report.suppressed] retains them) — then roster lines
     when project rules were blocked ([Engine.Report.project_rules]: the
-    run-level blocks — not-capable, incomplete — hold for every rule
-    and print once; a collect failure blocks one rule and prints per rule) and
-    when kind-gated rules were structurally silent
-    ([Engine.Report.withheld_rules], one line each), per-unit degradations,
-    per-unit informational notes ([Engine.Report.notes]), and rule failures.
-    Every count on the summary line is [Engine.Summary] — the same aggregation
-    the json trailer serializes. Dune's parser folds everything after the last
-    severity line into the last finding's message, so the last diagnostic an
-    editor shows carries the summary and roster lines with it; the terminal and
-    dune's own console print the page verbatim.
+    run-level blocks — not-capable, incomplete — hold for every rule and print
+    once; a collect failure blocks one rule and prints per rule) and when
+    kind-gated rules were structurally silent ([Engine.Report.withheld_rules],
+    one line each), per-unit degradations, per-unit informational notes
+    ([Engine.Report.notes]), and rule failures. Every count on the summary line
+    is [Engine.Summary] — the same aggregation the json trailer serializes.
+    Dune's parser folds everything after the last severity line into the last
+    finding's message, so the last diagnostic an editor shows carries the
+    summary and roster lines with it; the terminal and dune's own console print
+    the page verbatim.
 
     [source_of_path] supplies a unit's source for excerpts, consulted with
     [Unit.path] values as carried by the findings — [None] degrades that finding
@@ -103,35 +103,32 @@ val json : Format.formatter -> Engine.Report.t -> unit
 (** [json ppf rep] formats [rep] as JSON Lines: one finding object per line in
     report order, then one trailer object
     [{"summary": {schema, rules_selected, findings, fixable, fixable_unsafe,
-     units, linted, facts_only, suppressed, not_judged, ignored,
-     rules_withheld, build_failed, vouched, skipped: [{path, reason}],
-     failures: [{rule, path, message}], degraded: [{path, note}], notes:
-     [{path, note}], accepted: [{rule, file, line, col, end_line, end_col,
-     message, reason}], dropped, roster, exit}}] —
-    [schema] is the machine channel's version, [1] (additive keys do not bump
-    it; a change to an existing key's meaning does). The scalar counts are
-    [Engine.Summary], serialized field-for-field — the same aggregation the text
-    page prints, so the machine channel carries the whole truth set:
-    [rules_selected] the selection denominator, [fixable] the findings whose
-    fix [--fix] applies and [fixable_unsafe] those only [--fix --unsafe]
-    applies, [units] the linted and
-    facts-only units with the [linted]/[facts_only] split beside it,
-    [suppressed] the directive-hidden count ([accepted] lists those findings,
-    each with its [allow]'s reason), [vouched] whether anything vouches
-    for the build that made the artifacts. [skipped] lists each skipped unit
-    with its reason slug ([Unit.Skip.slug] — the summary vocabulary: [stale],
-    [wrong-magic], …); [failures] is the isolated rule failures
-    ([Engine.Report.failures]) — the records the exit-3 law rides on, so a
-    consumer that never parses the text page still sees why the exit code
-    hardened; [degraded] the per-unit degradation notes and [notes] the per-unit
-    informational notes; [dropped] the emit contract's dropped-finding count;
-    [roster] is [Engine.Report.project_rules] structured — one
-    [{rule, state, …}] object per selected project rule, [state] one of [ran],
-    [unavailable], [incomplete] (with [blocking: [{path, reason}]]), or
-    [collect-failed] (with [paths]) —
-    and [exit] is [Engine.Report.exit_code]. Consumers read records; CI reads
-    the trailer. Each line is one complete JSON value; nothing else is emitted —
-    a clean report is the trailer line alone.
+     units, linted, facts_only, suppressed, not_judged, ignored, rules_withheld,
+     build_failed, vouched, skipped: [{path, reason}], failures: [{rule, path,
+     message}], degraded: [{path, note}], notes: [{path, note}], accepted:
+     [{rule, file, line, col, end_line, end_col, message, reason}], dropped,
+     roster, exit}}] — [schema] is the machine channel's version, [1] (additive
+    keys do not bump it; a change to an existing key's meaning does). The scalar
+    counts are [Engine.Summary], serialized field-for-field — the same
+    aggregation the text page prints, so the machine channel carries the whole
+    truth set: [rules_selected] the selection denominator, [fixable] the
+    findings whose fix [--fix] applies and [fixable_unsafe] those only
+    [--fix --unsafe] applies, [units] the linted and facts-only units with the
+    [linted]/[facts_only] split beside it, [suppressed] the directive-hidden
+    count ([accepted] lists those findings, each with its [allow]'s reason),
+    [vouched] whether anything vouches for the build that made the artifacts.
+    [skipped] lists each skipped unit with its reason slug ([Unit.Skip.slug] —
+    the summary vocabulary: [stale], [wrong-magic], …); [failures] is the
+    isolated rule failures ([Engine.Report.failures]) — the records the exit-3
+    law rides on, so a consumer that never parses the text page still sees why
+    the exit code hardened; [degraded] the per-unit degradation notes and
+    [notes] the per-unit informational notes; [dropped] the emit contract's
+    dropped-finding count; [roster] is [Engine.Report.project_rules] structured
+    — one [{rule, state, …}] object per selected project rule, [state] one of
+    [ran], [unavailable], [incomplete] (with [blocking: [{path, reason}]]), or
+    [collect-failed] (with [paths]) — and [exit] is [Engine.Report.exit_code].
+    Consumers read records; CI reads the trailer. Each line is one complete JSON
+    value; nothing else is emitted — a clean report is the trailer line alone.
 
     A finding object carries [rule], [severity] (always [warning]), [file],
     [line]/[col]/[end_line]/[end_col] (the compiler's own convention: 1-based
@@ -159,8 +156,8 @@ val names : string list
 val explain : string -> string option
 (** [explain name] is what [name] means and what to do about it, for each of
     {!names} — a header line [<name> — <summary>], a paragraph, and a
-    [What to do:] line — and [None] for any other name. [litany explain]
-    prints it. *)
+    [What to do:] line — and [None] for any other name. [litany explain] prints
+    it. *)
 
 (** {1:json_values JSON values} *)
 
@@ -171,11 +168,10 @@ val json_string : string -> string
 
 val github : Format.formatter -> Engine.Report.t -> unit
 (** [github ppf rep] formats [rep] as GitHub workflow commands — one
-    [::warning file=…,line=…,col=…,endColumn=…,title=<rule>::<message>] line
-    per finding, values escaped per the
-    workflow-command rules (properties escape [% CR LF : ,]; the message escapes
-    [% CR LF]). Columns are 1-based on this surface; a multi-line span carries
-    [endLine] and no columns (GitHub rejects columns across lines). A finding's
-    hint is appended to the message as [hint: <sentence>], then its fix as
-    [fix (<applicability>): <what>], as on the text page. No summary or trailer
-    — annotations are the entire output. *)
+    [::warning file=…,line=…,col=…,endColumn=…,title=<rule>::<message>] line per
+    finding, values escaped per the workflow-command rules (properties escape
+    [% CR LF : ,]; the message escapes [% CR LF]). Columns are 1-based on this
+    surface; a multi-line span carries [endLine] and no columns (GitHub rejects
+    columns across lines). A finding's hint is appended to the message as
+    [hint: <sentence>], then its fix as [fix (<applicability>): <what>], as on
+    the text page. No summary or trailer — annotations are the entire output. *)

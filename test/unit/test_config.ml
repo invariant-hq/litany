@@ -118,8 +118,7 @@ let reading_tests =
             ok "(per-path (paths v) (ignore all) (reason \"a\\\"b\\n\\t\\\\\"))"
           in
           match Config.per_paths t with
-          | [ p ] ->
-              equal string "a\"b\n\t\\" (Config.Per_path.reason p)
+          | [ p ] -> equal string "a\"b\n\t\\" (Config.Per_path.reason p)
           | _ -> fail "expected one (per-path ...) form");
       test "per-path forms repeat in file order" (fun () ->
           let t =

@@ -170,8 +170,8 @@ let golden_tests =
             \                 ^^\n\
              Warning 0 [fix-int]: int constant\n\
             \  fix (safe): 42\n\n\
-             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding (1 fixable \
-             \xe2\x80\x94 run `litany check --fix`)\n"
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding (1 \
+             fixable \xe2\x80\x94 run `litany check --fix`)\n"
             (render (report ~rules:[ fixer ] [ entry_a () ])));
       test "under --fix the hint yields to the applied count" (fun () ->
           equal string
@@ -180,8 +180,8 @@ let golden_tests =
             \                 ^^\n\
              Warning 0 [fix-int]: int constant\n\
             \  fix (safe): 42\n\n\
-             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding (1 fixable) \
-             \xc2\xb7 0 fixes applied\n"
+             1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding (1 \
+             fixable) \xc2\xb7 0 fixes applied\n"
             (render ~fixes:(`Applied 0)
                (report ~rules:[ fixer ] [ entry_a () ])));
       test "a hint is one more continuation line" (fun () ->
@@ -197,8 +197,7 @@ let golden_tests =
             \  hint: spell it 42\n\n\
              1 rule selected \xc2\xb7 1 of 1 unit judged \xc2\xb7 1 finding\n"
             (render (report ~rules:[ hinted ] [ entry_a () ])));
-      test "accepted findings count in the summary; notes follow it"
-        (fun () ->
+      test "accepted findings count in the summary; notes follow it" (fun () ->
           let aliased =
             Rule.expr
               (Rule.meta ~name:"flag-int" ~renamed_from:[ "old-flag-int" ]
@@ -719,9 +718,7 @@ let vocabulary_tests =
             if not (String.starts_with ~prefix line) then []
             else
               let p = String.length prefix in
-              let code =
-                String.sub line p (String.index_from line p ']' - p)
-              in
+              let code = String.sub line p (String.index_from line p ']' - p) in
               let cause =
                 match String.rindex_opt line '[' with
                 | Some i when i > p && String.ends_with ~suffix:"]" line ->

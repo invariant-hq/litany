@@ -31,7 +31,8 @@ let construction =
           (* Sorted order puts [5;5) between [0;10) and [6;8); a naive
              adjacent-pair check would miss the outer overlap. *)
           raises_match (Exn.invalid_arg ~sub:"overlap") (fun () ->
-              Fix.v Fix.Unsafe ~title:"t" [ edit 0 10; edit ~text:"" 5 5; edit 6 8 ]));
+              Fix.v Fix.Unsafe ~title:"t"
+                [ edit 0 10; edit ~text:"" 5 5; edit 6 8 ]));
       test "v rejects an insertion strictly inside a replaced range" (fun () ->
           (* The conflict relation the applier's plan enforces — accepted
              here, the fix would die at apply time as a fixer bug instead
@@ -47,7 +48,8 @@ let construction =
           equal int 2
             (List.length
                (Fix.edits
-                  (Fix.v Fix.Unsafe ~title:"t" [ edit ~text:"a" 4 4; edit ~text:"b" 4 4 ]))));
+                  (Fix.v Fix.Unsafe ~title:"t"
+                     [ edit ~text:"a" 4 4; edit ~text:"b" 4 4 ]))));
       test "v sorts edits by span" (fun () ->
           equal (list span_t)
             [ Span.v ~start:1 ~stop:2; Span.v ~start:5 ~stop:9 ]
@@ -95,7 +97,8 @@ let constructors =
           is_true (Span.is_empty (List.hd (spans f))));
       test "replacement is None for several edits" (fun () ->
           equal (option string) None
-            (Fix.replacement (Fix.v Fix.Unsafe ~title:"t" [ edit 0 1; edit 2 3 ])));
+            (Fix.replacement
+               (Fix.v Fix.Unsafe ~title:"t" [ edit 0 1; edit 2 3 ])));
     ]
 
 let tokens =
@@ -104,19 +107,63 @@ let tokens =
        (fun s ->
          test (Printf.sprintf "admits %S" s) (fun () -> ignore (Fix.tok s)))
        [
-         " "; "("; ")"; " (fun "; " -> "; "let "; " in "; "if "; " then ";
-         " else "; " ~default:"; " ~prefix:"; " ~"; "3"; "(-3)"; " 1)";
-         "\"s\""; "'c'"; "[ "; " ]"; "begin "; ";"; ", "; " | ";
+         " ";
+         "(";
+         ")";
+         " (fun ";
+         " -> ";
+         "let ";
+         " in ";
+         "if ";
+         " then ";
+         " else ";
+         " ~default:";
+         " ~prefix:";
+         " ~";
+         "3";
+         "(-3)";
+         " 1)";
+         "\"s\"";
+         "'c'";
+         "[ ";
+         " ]";
+         "begin ";
+         ";";
+         ", ";
+         " | ";
        ]
     @ List.map
         (fun s ->
           test (Printf.sprintf "refuses %S" s) (fun () ->
-              raises_match (Exn.invalid_arg ~sub:"rebind") (fun () ->
-                  Fix.tok s)))
+              raises_match (Exn.invalid_arg ~sub:"rebind") (fun () -> Fix.tok s)))
         [
-          " = "; "&&"; " || "; "not"; "[]"; "[ ]"; "()"; "( )"; "::";
-          "true"; "false"; "x"; "Option"; " + "; "-3"; " mod "; " or ";
-          ".("; "!"; ":="; "@"; "^"; "<>"; "begin end"; "~x"; "|>"; "(*";
+          " = ";
+          "&&";
+          " || ";
+          "not";
+          "[]";
+          "[ ]";
+          "()";
+          "( )";
+          "::";
+          "true";
+          "false";
+          "x";
+          "Option";
+          " + ";
+          "-3";
+          " mod ";
+          " or ";
+          ".(";
+          "!";
+          ":=";
+          "@";
+          "^";
+          "<>";
+          "begin end";
+          "~x";
+          "|>";
+          "(*";
         ])
 
 let names =

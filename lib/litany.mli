@@ -9,9 +9,9 @@
     [Litany.Engine] is the engine and [Litany.Driver] the check driver. The
     first two sections below are the SDK — what a rule author sees, and the
     library's whole compatibility promise: the eight modules of {!section:sdk}
-    and the compiler modules of {!section:compiler}. {!section:internals} is
-    the driver machinery, exposed for the command line ([Litany_cli]) and the
-    test suites and promised to nobody.
+    and the compiler modules of {!section:compiler}. {!section:internals} is the
+    driver machinery, exposed for the command line ([Litany_cli]) and the test
+    suites and promised to nobody.
 
     [open Litany] is a rule file's single open: it re-exports Litany's own
     modules alongside the compiler's [Typedtree], [Parsetree], [Asttypes],
@@ -70,9 +70,8 @@ module Tast_iterator = Tast_iterator
     Not SDK vocabulary and no rule-author compatibility promise: these are the
     domains the check driver, [Litany_cli], and the test suites compose.
     [open Litany] does put them in scope — the price of one wrapped library —
-    but a rule that names one is out of contract, and [test/rules/] freezes
-    that discipline by grep the way it used to freeze the [Litany_*] spelling.
-    *)
+    but a rule that names one is out of contract, and [test/rules/] freezes that
+    discipline by grep the way it used to freeze the [Litany_*] spelling. *)
 
 module Adapter = Adapter
 module Apply = Apply

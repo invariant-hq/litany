@@ -134,8 +134,7 @@ let configured_rule_names { cfg; catalog; _ } =
   List.filter_map
     (fun ro ->
       let head = Config.Rule_options.name ro in
-      Option.map Litany.Rule.name
-        (resolve_rule_name ~catalog head.Config.value))
+      Option.map Litany.Rule.name (resolve_rule_name ~catalog head.Config.value))
     (Config.rules cfg)
 
 let values atoms = List.map (fun (a : Config.atom) -> a.Config.value) atoms

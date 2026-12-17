@@ -30,8 +30,7 @@ let resolve ~catalog name =
           Error
             (match Litany.Rule.suggest ~candidates name with
             | Some near ->
-                Cli_common.refuse "unknown name %S (did you mean %S?)" name
-                  near
+                Cli_common.refuse "unknown name %S (did you mean %S?)" name near
             | None -> Cli_common.refuse "unknown name %S" name))
 
 (* The doc is markdown and is printed as markdown — the maintainer decision:
@@ -61,8 +60,8 @@ let explain ~catalog name =
 
 let name_arg =
   let doc =
-    "The name to explain — a rule name, a former (renamed) name, or any \
-     other name the report page prints in brackets."
+    "The name to explain — a rule name, a former (renamed) name, or any other \
+     name the report page prints in brackets."
   in
   Arg.(required & pos 0 (some string) None & info [] ~docv:"NAME" ~doc)
 
@@ -71,17 +70,16 @@ let man =
     `S Manpage.s_description;
     `P
       "$(iname) prints one rule's full story: a header line (name and \
-       summary), its policy line (group, stability, \
-       introducing release, fix promise, default state), then the rule's \
-       complete Markdown documentation — what fires, why it matters, a \
-       bad/good pair, and what deliberately does not fire. The text is the \
-       same declaration the engine runs and the docs site renders; it cannot \
-       drift.";
+       summary), its policy line (group, stability, introducing release, fix \
+       promise, default state), then the rule's complete Markdown \
+       documentation — what fires, why it matters, a bad/good pair, and what \
+       deliberately does not fire. The text is the same declaration the engine \
+       runs and the docs site renders; it cannot drift.";
     `P
       "Every other name the report page prints in brackets is explained too: \
        $(b,not-judged) and each cause of something not judged ($(b,stale), \
-       $(b,build-failed), $(b,unvouched), $(b,rule-raised), …), \
-       $(b,withheld), and $(b,unused-allow) — what it means and what to do.";
+       $(b,build-failed), $(b,unvouched), $(b,rule-raised), …), $(b,withheld), \
+       and $(b,unused-allow) — what it means and what to do.";
     `P
       "A former name resolves to the renamed rule with a note on standard \
        error; an unknown name is a refusal with a suggestion, never a silent \
@@ -92,7 +90,6 @@ let cmd ~catalog =
   let info =
     Cmd.info "explain"
       ~doc:"Print one rule's full documentation, or what a page name means."
-      ~man
-      ~exits:Cli_common.exits
+      ~man ~exits:Cli_common.exits
   in
   Cmd.v info Term.(const (explain ~catalog) $ name_arg)

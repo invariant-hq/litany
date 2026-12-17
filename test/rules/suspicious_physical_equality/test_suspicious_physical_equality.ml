@@ -23,8 +23,8 @@ let () =
             (Rule.stability rule = Rule.Stability.Stable);
           is_true ~msg:"fix promise is Never" (Rule.fix rule = Rule.Never);
           equal string "1.0" (Rule.since rule));
-      test "fires exactly on comparisons with a value built in place"
-        (fun () -> Support.check_markers rule ~source ~cmt);
+      test "fires exactly on comparisons with a value built in place" (fun () ->
+          Support.check_markers rule ~source ~cmt);
       test "the message names the fixed answer" (fun () ->
           let messages =
             List.sort_uniq String.compare
@@ -37,8 +37,8 @@ let () =
             [
               "physical comparison with a value built in place is always \
                false; compare with =";
-              "physical comparison with a value built in place is always \
-               true; compare with <>";
+              "physical comparison with a value built in place is always true; \
+               compare with <>";
             ]
             messages);
     ]

@@ -71,7 +71,8 @@ let scope local =
   let resolver =
     Resolver.v
       (Litany.Naming.Interfaces.v ())
-      ~load_path:[ Config.standard_library ] ~imports
+      ~load_path:[ Config.standard_library ]
+      ~imports
   in
   Scope.v ~resolver ~intra:(fun _ -> []) ~local
 

@@ -17,8 +17,7 @@
     [[@@unboxed]] declarations are exempt (the attribute requires the
     single-argument form), and so are re-exports with a manifest and labelled
     tuples; a tuple among several fields and a named tuple type are silent by
-    construction. No fix — flattening changes the runtime
-    representation. *)
+    construction. No fix — flattening changes the runtime representation. *)
 
 val rule : Litany.Rule.t
 (** [rule] is [suspicious-variant-arity-tuple]. *)

@@ -88,18 +88,18 @@ let skip_meaning = function
          nothing in it can be checked against the file." )
   | Unit.Skip.Stale_import _ ->
       ( "a unit typed against an interface that has changed since",
-        "An interface the unit imports is not the one it was compiled \
-         against, so its names may resolve differently now." )
+        "An interface the unit imports is not the one it was compiled against, \
+         so its names may resolve differently now." )
   | Unit.Skip.Missing_import _ ->
       ( "a unit whose import has no interface on its load path",
-        "No directory the compiler searched for the unit holds an interface \
-         of a module it imports: the artifacts moved, or the interface was \
+        "No directory the compiler searched for the unit holds an interface of \
+         a module it imports: the artifacts moved, or the interface was \
          deleted, since the compile. Litany resolves names on the load path \
          the compiler used, so it cannot read the unit." )
   | Unit.Skip.Wrong_magic _ ->
       ( "a unit compiled by another version of OCaml",
-        "The artifact was written by a compiler other than the one this \
-         litany reads." )
+        "The artifact was written by a compiler other than the one this litany \
+         reads." )
   | Unit.Skip.Missing_source ->
       ( "a unit whose source cannot be read",
         "The file the artifact was compiled from does not exist or cannot be \
@@ -113,15 +113,14 @@ let skip_meaning = function
         "Nothing says the build that made the artifacts succeeded. A unit \
          compiled from a preprocessed input (a .pp.ml) cannot be checked \
          against its source without that, and project rules need it. On a \
-         unit, it is that unit's cause; on the run, the run cannot be clean."
-      )
+         unit, it is that unit's cause; on the run, the run cannot be clean." )
   | Unit.Skip.Unreadable _ ->
       ( "a unit whose artifact does not decode",
         "The artifact is truncated or corrupt." )
   | Unit.Skip.Partial_or_packed ->
       ( "a unit with no whole implementation",
-        "The artifact holds a partial implementation (the compile failed \
-         part way) or a packed module." )
+        "The artifact holds a partial implementation (the compile failed part \
+         way) or a packed module." )
   | Unit.Skip.Modified_during_run ->
       ( "a unit whose source changed during the run",
         "The source changed after litany read it, so findings would point at \
@@ -162,22 +161,22 @@ let vocabulary =
   @ [
       ( not_judged_tag,
         ( "something the run did not judge",
-          "A unit or a rule the run did not judge. The run is not clean \
-           (exit 1), whatever else it found. The bracketed name at the end \
-           of the message is the cause.",
+          "A unit or a rule the run did not judge. The run is not clean (exit \
+           1), whatever else it found. The bracketed name at the end of the \
+           message is the cause.",
           "run litany explain on the cause" ) );
       ( build_failed_tag,
         ( "the build failed",
-          "Its output is on standard error. The units it did not compile \
-           are not judged and project rules did not run; everything else \
-           was judged.",
+          "Its output is on standard error. The units it did not compile are \
+           not judged and project rules did not run; everything else was \
+           judged.",
           build_failed_remedy ) );
       ( rule_raised_tag,
         ( "a rule raised an exception",
           "A bug in the rule, not in the code: that rule did not judge that \
            unit. Every other rule and unit was judged.",
-          "report the bug with the message printed; --ignore the rule \
-           meanwhile" ) );
+          "report the bug with the message printed; --ignore the rule meanwhile"
+        ) );
       ( "withheld",
         ( "a rule that did not run",
           "A roster: line names it. A project rule needs a vouched build and \
@@ -188,11 +187,11 @@ let vocabulary =
            --explain-withheld says what blocked which rule" ) );
       ( "unused-allow",
         ( "an allow that matched no finding",
-          "An [@litany.allow \"RULE: REASON\"] that hid nothing while its \
-           rule judged the unit, or one that can never match: a malformed \
-           payload, an unknown rule, a retired attribute. Deleting it is an \
-           unsafe fix, so a rule that regresses does not erase the \
-           acceptances that named it.",
+          "An [@litany.allow \"RULE: REASON\"] that hid nothing while its rule \
+           judged the unit, or one that can never match: a malformed payload, \
+           an unknown rule, a retired attribute. Deleting it is an unsafe fix, \
+           so a rule that regresses does not erase the acceptances that named \
+           it.",
           "delete the allow when the code it accepted is gone (litany check \
            --fix --unsafe does), or correct it" ) );
     ]
@@ -794,9 +793,8 @@ let json ppf rep =
   raw
     "{\"summary\":{\"schema\":1,\"rules_selected\":%d,\"findings\":%d,\"fixable\":%d,\"fixable_unsafe\":%d,\"units\":%d,\"linted\":%d,\"facts_only\":%d,\"suppressed\":%d,\"not_judged\":%d,\"ignored\":%d,\"rules_withheld\":%d,\"build_failed\":%b,\"vouched\":%b,\"skipped\":["
     s.rules_selected s.findings s.fixable s.fixable_unsafe s.units s.linted
-    s.facts_only
-    s.suppressed s.not_judged s.ignored s.rules_withheld s.build_failed
-    s.vouched;
+    s.facts_only s.suppressed s.not_judged s.ignored s.rules_withheld
+    s.build_failed s.vouched;
   (* Every skipped unit with its reason; [ignored] marks the ones under a
      path the configuration ignores — skipped, but never asked about. *)
   List.iteri
@@ -970,8 +968,7 @@ let github ppf rep =
           (q.pos_cnum - q.pos_bol + 1)
           (github_prop rule) (github_data message)
       else
-        Printf.bprintf buf
-          "::warning file=%s,line=%d,endLine=%d,title=%s::%s\n"
+        Printf.bprintf buf "::warning file=%s,line=%d,endLine=%d,title=%s::%s\n"
           (github_prop p.pos_fname) p.pos_lnum q.pos_lnum (github_prop rule)
           (github_data message));
   Format.pp_print_string ppf (Buffer.contents buf)

@@ -141,12 +141,11 @@ module Result_cache : sig
       stored rows' reads are re-checked. On a hit the driver's [load] never
       runs, so the adapter fills the driver's per-unit tables itself from the
       bytes the rejoin read: the render/revalidation snapshot, the fix-baseline
-      digest (BLAKE128, the loader's) and the
-      row's [check]. [store] keeps the [check] the driver's [load] recorded for
-      the entry ({!check_of_unit}). Key derivation is memoized per pass. Stored
-      bytes that do not decode, or whose recorded reads or pairing no longer
-      hold, count as a miss, never a hit — they cannot replay, and the recompute
-      re-stores the entry. *)
+      digest (BLAKE128, the loader's) and the row's [check]. [store] keeps the
+      [check] the driver's [load] recorded for the entry ({!check_of_unit}). Key
+      derivation is memoized per pass. Stored bytes that do not decode, or whose
+      recorded reads or pairing no longer hold, count as a miss, never a hit —
+      they cannot replay, and the recompute re-stores the entry. *)
 
   val absorb_counts :
     t -> hits:int -> misses:int -> stores:int -> Cache.Key.t list -> unit

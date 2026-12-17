@@ -13,11 +13,11 @@
     ([[\@\@\@litany.allow …]]) scope to the rest of the file, and every
     [litany.]-namespaced attribute that fails the payload grammar becomes a
     {!Malformed.t}. [[\@litany.expect "rule: reason"]] is the deprecated
-    spelling of [allow] and reads exactly as it; [[\@\@litany.root]] is
-    retired and always a {!Malformed.t} naming its replacement. Matching is
-    byte-span containment ([Span.includes]) against finding spans, so
-    suppression works even when a PPX rewrites the node away — the directive
-    lives in the source the user edits, not in the expanded tree.
+    spelling of [allow] and reads exactly as it; [[\@\@litany.root]] is retired
+    and always a {!Malformed.t} naming its replacement. Matching is byte-span
+    containment ([Span.includes]) against finding spans, so suppression works
+    even when a PPX rewrites the node away — the directive lives in the source
+    the user edits, not in the expanded tree.
 
     The module is pure syntax: it parses payloads and computes scopes, and knows
     nothing of rule registries. Whether a directive's rule name is known,
@@ -151,8 +151,8 @@ val of_structure : source_length:int -> Parsetree.structure -> t
 
 val interface_malformed : Typedtree.signature -> Malformed.t list
 (** [interface_malformed sg] is the malformed [litany.] attributes of the
-    interface [sg], in source order, by the same grammar as {!of_structure}.
-    The engine matches no directive written in an interface (no finding there
+    interface [sg], in source order, by the same grammar as {!of_structure}. The
+    engine matches no directive written in an interface (no finding there
     answers to one; the dead-code collector reads an [allow] for [dead-code]
     there itself), but a malformed or retired attribute is reported wherever it
     is written. Spans are byte offsets in the interface source. *)

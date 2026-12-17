@@ -303,9 +303,7 @@ let collect_unit ~closed_world u =
     let prefix =
       match mb.mb_name.txt with Some n -> prefix ^ n ^ "." | None -> prefix
     in
-    module_expr ~prefix
-      ~rooted:(rooted || has_root mb.mb_attributes)
-      mb.mb_expr
+    module_expr ~prefix ~rooted:(rooted || has_root mb.mb_attributes) mb.mb_expr
   and module_expr ~prefix ~rooted (me : Typedtree.module_expr) =
     match me.mod_desc with
     | Typedtree.Tmod_structure str -> structure ~prefix ~rooted str
@@ -372,7 +370,8 @@ let collect_unit ~closed_world u =
      check site offers it, by the unit's module level. *)
   let same = ref [] and required = Shape.Uid.Tbl.create 8 in
   List.iter
-    (fun ((_ : Shape.Uid.Deps.kind), (src : Shape.Uid.t), (dst : Shape.Uid.t)) ->
+    (fun ((_ : Shape.Uid.Deps.kind), (src : Shape.Uid.t), (dst : Shape.Uid.t))
+       ->
       match dst with
       | Item { comp_unit; from = Unit_info.Intf; _ }
         when String.equal comp_unit name -> (
@@ -472,7 +471,13 @@ let solve facts =
   let units = Array.make n { dir = ""; name = "" } in
   let decls =
     Array.make n
-      { uid = Shape.Uid.internal_not_actually_unique; name = ""; anchor = None; root = false; exported = false }
+      {
+        uid = Shape.Uid.internal_not_actually_unique;
+        name = "";
+        anchor = None;
+        root = false;
+        exported = false;
+      }
   in
   List.iteri
     (fun k (unit, d) ->

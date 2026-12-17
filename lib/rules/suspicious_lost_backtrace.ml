@@ -187,8 +187,7 @@ let ignore_ = Pat.(apply (ident "Stdlib.ignore") (__ ^:: nil))
    [external] primitive on plain operands, a field assignment of plain
    operands, a plain expression (a [let x = y]), or [ignore] of one. *)
 let rec inert u (e : Typedtree.expression) =
-  plain u e
-  || external_call u e
+  plain u e || external_call u e
   ||
   match Pat.run primitive_call u e Fun.id with
   | Some args -> List.for_all (plain u) args

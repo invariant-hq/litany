@@ -184,8 +184,7 @@ let own_crcs dirs =
             | { Cmi_format.cmi_crcs = []; _ } -> None
             | { Cmi_format.cmi_crcs = (_, crc) :: _; cmi_name; _ } ->
                 Some (cmi_name, crc)
-            | exception (Cmi_format.Error _ | Sys_error _ | End_of_file) ->
-                None))
+            | exception (Cmi_format.Error _ | Sys_error _ | End_of_file) -> None))
     dirs
 
 (* The mechanism tests resolve as a unit would whose compiler read every
@@ -383,8 +382,7 @@ let resolver_tests =
           write_file dir "trunc.cmi" (corrupt_cmi ~name:"Trunc" ~crc);
           let store = Litany.Naming.Interfaces.v () in
           let unit_ () =
-            Resolver.v store ~load_path:[ dir ]
-              ~imports:[ ("Trunc", Some crc) ]
+            Resolver.v store ~load_path:[ dir ] ~imports:[ ("Trunc", Some crc) ]
           in
           let first = unit_ () and second = unit_ () in
           ignore (Resolver.resolve first (name "Trunc.foo"));
@@ -457,16 +455,14 @@ let resolver_tests =
               ~load_path:[ stdlib_dir () ]
               ~imports:[ ("Stdlib", None); ("Stdlib__List", None) ]
           in
-          equal (list uid_t) []
-            (Resolver.resolve r (name "Stdlib.List.length")));
+          equal (list uid_t) [] (Resolver.resolve r (name "Stdlib.List.length")));
       test "reads record every lookup and recheck replays them" (fun () ->
           let dir = temp_dir () in
           let crc = Digest.BLAKE128.string "a" in
           write_file dir "trunc.cmi" (corrupt_cmi ~name:"Trunc" ~crc);
           let store = Litany.Naming.Interfaces.v () in
           let r =
-            Resolver.v store ~load_path:[ dir ]
-              ~imports:[ ("Trunc", Some crc) ]
+            Resolver.v store ~load_path:[ dir ] ~imports:[ ("Trunc", Some crc) ]
           in
           ignore (Resolver.check_imports r ~own:"");
           let reads = Resolver.reads r in
@@ -529,8 +525,7 @@ let resolver_tests =
               let store = Litany.Naming.Interfaces.v () in
               List.iter
                 (fun imports ->
-                  same ~msg:"shared = alone" (run store imports)
-                    (alone imports))
+                  same ~msg:"shared = alone" (run store imports) (alone imports))
                 order)
             [ [ full; partial ]; [ partial; full ] ]);
       test "resolutions are memoized" (fun () ->

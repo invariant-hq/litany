@@ -90,8 +90,7 @@ let write_only u id body =
         | _ -> (
             match Pat.run deref u e Fun.id with
             | Some t when !in_rhs > 0 && is_var id t -> ()
-            | _ ->
-                if is_var id e then incr reads else default.expr sub e))
+            | _ -> if is_var id e then incr reads else default.expr sub e))
   in
   let it = { default with Tast_iterator.expr } in
   it.expr it body;

@@ -55,8 +55,8 @@ let inert_message name =
    member): it extracts as a plain [let] placed after what it uses. *)
 let acyclic_message name =
   Printf.sprintf
-    "%s is in no cycle with its group and does not call itself — extract it \
-     as a plain let after the bindings it uses"
+    "%s is in no cycle with its group and does not call itself — extract it as \
+     a plain let after the bindings it uses"
     name
 
 let span_of_loc (loc : Location.t) =

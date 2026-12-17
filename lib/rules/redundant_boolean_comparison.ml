@@ -6,9 +6,8 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"redundant-boolean-comparison" ~group:Rule.Style
-    ~since:"1.0" ~fix:Rule.Sometimes
-    ~summary:"comparison with a boolean constant"
+  Rule.meta ~name:"redundant-boolean-comparison" ~group:Rule.Style ~since:"1.0"
+    ~fix:Rule.Sometimes ~summary:"comparison with a boolean constant"
     ~doc:
       {|Comparing a boolean with `true` or `false` restates the operand:
 `x = true` is `x`, `x = false` is `not x`. The comparison adds noise and
@@ -72,7 +71,8 @@ let rule =
       let fix =
         if negate then
           Fix.safe e.exp_loc
-            (Unit.delimit u e (Fix.name not_ :: Fix.tok " " :: Unit.operand u x))
+            (Unit.delimit u e
+               (Fix.name not_ :: Fix.tok " " :: Unit.operand u x))
             ~title:"negate the operand"
         else Fix.safe e.exp_loc (Unit.operand u x) ~title:"use the operand"
       in

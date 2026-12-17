@@ -6,7 +6,12 @@
 (tests
  (names test_long_function test_deep_nesting)
  (modules test_long_function test_deep_nesting)
- (libraries windtrap rules_test_support compiler-libs.common litany litany_rules)
+ (libraries
+  windtrap
+  rules_test_support
+  compiler-libs.common
+  litany
+  litany_rules)
  (deps
   (glob_files fixtures/.fix_lf.objs/byte/*.cmi)
   (glob_files fixtures/.fix_dn.objs/byte/*.cmi)

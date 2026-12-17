@@ -135,7 +135,10 @@ let fix u (e : Typedtree.expression) { take; succ } bound list =
     | Some k ->
         let k = if succ then k + 1 else k in
         Some
-          [ Fix.tok (if k < 0 then "(" ^ string_of_int k ^ ")" else string_of_int k) ]
+          [
+            Fix.tok
+              (if k < 0 then "(" ^ string_of_int k ^ ")" else string_of_int k);
+          ]
     | None ->
         let b = Unit.operand u bound in
         Some
@@ -150,7 +153,8 @@ let fix u (e : Typedtree.expression) { take; succ } bound list =
   | Some count ->
       let fix =
         Fix.safe e.exp_loc
-          (Unit.delimit u e ((Fix.name fn :: Fix.tok " " :: count) @ list_pieces))
+          (Unit.delimit u e
+             ((Fix.name fn :: Fix.tok " " :: count) @ list_pieces))
           ~title
       in
       let safe = literal <> None || (pure u bound && not succ) in

@@ -42,12 +42,26 @@ let () =
             (List.mem (prefix ^ "eta-reducible to ( + )") messages));
       cases "an operator is named as an expression" ~id:Fun.id
         [
-          "( mod )"; "( land )"; "( lor )"; "( lxor )"; "( lsl )"; "( lsr )";
-          "( asr )"; "( or )"; "( * )"; "( ** )"; "( ! )"; "( let* )";
-          "( and+ )"; "( .%() )"; "Ops.( + )"; "Ops.( mod )"; "Ops.( let* )";
-          "modulo"; "letter";
-        ]
-        (fun name ->
+          "( mod )";
+          "( land )";
+          "( lor )";
+          "( lxor )";
+          "( lsl )";
+          "( lsr )";
+          "( asr )";
+          "( or )";
+          "( * )";
+          "( ** )";
+          "( ! )";
+          "( let* )";
+          "( and+ )";
+          "( .%() )";
+          "Ops.( + )";
+          "Ops.( mod )";
+          "Ops.( let* )";
+          "modulo";
+          "letter";
+        ] (fun name ->
           let rep = Support.report rule ~source ~cmt in
           let named =
             List.filter_map

@@ -13,17 +13,17 @@ let comparison =
       (idents
          ([
             "Stdlib.(=)";
-           "Stdlib.(<>)";
-           "Stdlib.(<)";
-           "Stdlib.(>)";
-           "Stdlib.(<=)";
-           "Stdlib.(>=)";
-           "Stdlib.compare";
-           "Stdlib.min";
-           "Stdlib.max";
-         ]
-        @ Stdlib_repr.equal @ Stdlib_repr.compare @ Stdlib_repr.min
-        @ Stdlib_repr.max))
+            "Stdlib.(<>)";
+            "Stdlib.(<)";
+            "Stdlib.(>)";
+            "Stdlib.(<=)";
+            "Stdlib.(>=)";
+            "Stdlib.compare";
+            "Stdlib.min";
+            "Stdlib.max";
+          ]
+         @ Stdlib_repr.equal @ Stdlib_repr.compare @ Stdlib_repr.min
+         @ Stdlib_repr.max))
       (__ ^:: __ ^:: nil))
 
 let membership =

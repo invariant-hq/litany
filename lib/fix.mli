@@ -13,14 +13,12 @@
     names ({!tok}). Before a safe fix is offered the engine proves it at the
     site, against the unit it was found in:
 
-    + {e Names.} For each name piece, the shortest spelling that resolves at
-      the site to the declaration the rule named: the last component, then each
+    + {e Names.} For each name piece, the shortest spelling that resolves at the
+      site to the declaration the rule named: the last component, then each
       longer suffix of its canonical path ([map], [Option.map],
-      [Stdlib.Option.map]); an operator only bare, since a qualified operator
-      is not infix. No spelling proves: the fix is not offered, the finding
-      stays.
-    + {e Bytes.} Every {!src} location slices cleanly out of the unit's
-      source.
+      [Stdlib.Option.map]); an operator only bare, since a qualified operator is
+      not infix. No spelling proves: the fix is not offered, the finding stays.
+    + {e Bytes.} Every {!src} location slices cleanly out of the unit's source.
     + {e Comments.} No comment inside the replaced span is lost.
 
     The applier then refuses a result that does not parse with the parser for
@@ -78,16 +76,16 @@ type name = private
 
 val value : string -> name
 (** [value canonical] names the value whose canonical name is [canonical], in
-    the grammar of [Pat.ident] ([Stdlib.Option.map], [Stdlib.(&&)]). Hoist it
-    as a pattern is hoisted: the name is parsed and numbered once.
+    the grammar of [Pat.ident] ([Stdlib.Option.map], [Stdlib.(&&)]). Hoist it as
+    a pattern is hoisted: the name is parsed and numbered once.
 
     Raises [Invalid_argument] on a malformed name — a programmer error at the
     rule, as in [Pat.ident]. *)
 
 val nil : name
-(** [nil] names the predefined [[]]. It is written [[]] where no type,
-    exception or open in scope declares a constructor [[]], and withholds the
-    fix elsewhere: the predefined constructor has no qualified spelling. *)
+(** [nil] names the predefined [[]]. It is written [[]] where no type, exception
+    or open in scope declares a constructor [[]], and withholds the fix
+    elsewhere: the predefined constructor has no qualified spelling. *)
 
 (** {1:pieces Pieces} *)
 
@@ -108,13 +106,13 @@ val name : name -> piece
 (** [name n] is [n], spelled by the engine where it is written. *)
 
 val tok : string -> piece
-(** [tok s] is [s] verbatim. Raises [Invalid_argument] when [s] holds anything
-    a program can rebind: an identifier, an operator ([=], [&&], [::],
-    [.()], …), a constructor keyword ([true], [false]), or [()], [[]] and
-    [begin end]. What passes: whitespace, keywords other than the operator
-    keywords ([or], [mod], [land], …), [( ) \[ \] { } , ; : :> | -> ~ ?],
-    labels ([~default:]), integer literals (a negative one only right after
-    [(]), and string and character literals. *)
+(** [tok s] is [s] verbatim. Raises [Invalid_argument] when [s] holds anything a
+    program can rebind: an identifier, an operator ([=], [&&], [::], [.()], …),
+    a constructor keyword ([true], [false]), or [()], [[]] and [begin end]. What
+    passes: whitespace, keywords other than the operator keywords ([or], [mod],
+    [land], …), [( ) [ ] { } , ; : :> | -> ~ ?], labels ([~default:]), integer
+    literals (a negative one only right after [(]), and string and character
+    literals. *)
 
 (** {1:fixes Fixes} *)
 
@@ -136,8 +134,8 @@ val safe : Location.t -> piece list -> title:string -> t
     dummy location is a rule failure, not a dropped finding. *)
 
 val unsafe : Location.t -> string -> title:string -> t
-(** [unsafe loc text ~title] is the [Unsafe] fix replacing the bytes under
-    [loc] with [text]. Nothing in [text] is proven. *)
+(** [unsafe loc text ~title] is the [Unsafe] fix replacing the bytes under [loc]
+    with [text]. Nothing in [text] is proven. *)
 
 val delete : Location.t -> title:string -> t
 (** [delete loc ~title] is [safe loc [] ~title]: a deletion writes no name, so
@@ -161,8 +159,8 @@ val edits : t -> edit list
     every fix a report carries is proven. *)
 
 val replacement : t -> string option
-(** [replacement f] is the text [f] writes when it is a single edit, [None]
-    when it has several. Raises as {!edits}. *)
+(** [replacement f] is the text [f] writes when it is a single edit, [None] when
+    it has several. Raises as {!edits}. *)
 
 (** {1:fmt Formatting} *)
 
@@ -180,8 +178,8 @@ val pieces : t -> (Location.t * piece list) option
     them, [None] once [f] is text. *)
 
 val proven : t -> string -> t
-(** [proven f text] is the piece fix [f] with its pieces rendered to [text]:
-    one edit of [f]'s span. Raises [Invalid_argument] if [f] is text. *)
+(** [proven f text] is the piece fix [f] with its pieces rendered to [text]: one
+    edit of [f]'s span. Raises [Invalid_argument] if [f] is text. *)
 
 val v : applicability -> title:string -> edit list -> t
 (** [v a ~title edits] is a fix of text edits: the engine's own fixes and the
@@ -190,5 +188,5 @@ val v : applicability -> title:string -> edit list -> t
     the relation [Apply.plan] documents. *)
 
 val names : unit -> Naming.Name.t list
-(** [names ()] is every name {!value} made in this process, sorted: the
-    literal audit's list. *)
+(** [names ()] is every name {!value} made in this process, sorted: the literal
+    audit's list. *)

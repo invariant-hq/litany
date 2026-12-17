@@ -3,5 +3,4 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-let () =
-  Litany_cli.main (Litany_rules.all @ [ House_exit.v ~name:"dead-code" ])
+let () = Litany_cli.main (Litany_rules.all @ [ House_exit.v ~name:"dead-code" ])

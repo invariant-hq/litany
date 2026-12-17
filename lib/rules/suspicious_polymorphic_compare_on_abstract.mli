@@ -3,8 +3,8 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-(** Polymorphic comparison of another module's abstract type that ships its
-    own equality.
+(** Polymorphic comparison of another module's abstract type that ships its own
+    equality.
 
     Reports the comparisons [suspicious-polymorphic-compare-on-opaque] matches
     ({!Polymorphic_compare.find}) whose operand type is, or holds in a [list],

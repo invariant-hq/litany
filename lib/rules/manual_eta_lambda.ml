@@ -8,8 +8,8 @@ open Litany
 let meta =
   Rule.meta ~name:"manual-eta-lambda"
     ~renamed_from:[ "needless-identity-function" ]
-    ~group:Rule.Style
-    ~stability:Rule.Stability.Nursery ~since:"1.0" ~fix:Rule.Sometimes
+    ~group:Rule.Style ~stability:Rule.Stability.Nursery ~since:"1.0"
+    ~fix:Rule.Sometimes
     ~summary:"anonymous function that only forwards its parameters"
     ~doc:
       {|An anonymous function whose body only forwards its parameters, in

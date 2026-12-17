@@ -8,7 +8,9 @@ module Support = Rules_test_support
 
 let suite name rule =
   let source = Printf.sprintf "fixtures/fix_repr_%s.ml" name in
-  let cmt = Printf.sprintf "fixtures/.fix_repr.objs/byte/fix_repr_%s.cmt" name in
+  let cmt =
+    Printf.sprintf "fixtures/.fix_repr.objs/byte/fix_repr_%s.cmt" name
+  in
   test
     (Printf.sprintf "%s fires on the marked Repr comparisons"
        (Litany.Rule.name rule))

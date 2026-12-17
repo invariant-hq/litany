@@ -20,12 +20,12 @@
     [Mty_ident] via [Sig_modtype], and descends [Mty_functor] results for
     functor-body names. External use sites carry exactly the UID stored in the
     defining unit's cmi, with or without an [.mli], so the walk cannot disagree
-    with them. The interface read for a unit is the one its compiler found:
-    the first file along the unit's own recorded load path, with the CRC the
-    unit imported ({!Resolver}). No [Load_path] and no compiler-libs global
-    state is touched, no [Env] is rebuilt ({!Scope.resolves} reads only the
-    summary a [.cmt] keeps of each typing environment), and only [.cmi]
-    files — which installed dependencies always have — are read.
+    with them. The interface read for a unit is the one its compiler found: the
+    first file along the unit's own recorded load path, with the CRC the unit
+    imported ({!Resolver}). No [Load_path] and no compiler-libs global state is
+    touched, no [Env] is rebuilt ({!Scope.resolves} reads only the summary a
+    [.cmt] keeps of each typing environment), and only [.cmi] files — which
+    installed dependencies always have — are read.
 
     Documented limits of the matching relation (verified against compiled
     fixtures): a module ascription ([module M : S = List]) mints fresh UIDs —
@@ -80,8 +80,8 @@ module Name : sig
       parenthesized-operator leaf form. [of_string (to_string n)] is [Ok n]. *)
 
   val modules : t -> string list
-  (** [modules n] is [n]'s module components, outermost first: [["Stdlib";
-      "Option"]] for [Stdlib.Option.map]. *)
+  (** [modules n] is [n]'s module components, outermost first:
+      [["Stdlib"; "Option"]] for [Stdlib.Option.map]. *)
 
   val leaf : t -> string
   (** [leaf n] is [n]'s last component, an operator bare: ["map"], ["&&"]. *)
@@ -173,17 +173,16 @@ end
 (** The interface files one process reads.
 
     A unit's names resolve through the [.cmi] files its compiler found, so the
-    files are named by path, never by compilation unit name alone: one name
-    maps to a different file in each load path that holds it (every
-    multi-module dune executable has its own [Dune__exe]). This store memoizes,
-    by path, what the process has read: each load-path directory's listing,
-    each interface's stored CRC, and each interface's signature. A file is read
-    at most once per process; later reads are lookups. It also keeps each
-    name's resolution walk per load path, with the interfaces the walk
-    consulted, for the units on that load path to share
-    ({!Resolver.resolve}). A store is shared by
-    every unit a process judges and is not safe for concurrent use — parallel
-    workers each hold their own. *)
+    files are named by path, never by compilation unit name alone: one name maps
+    to a different file in each load path that holds it (every multi-module dune
+    executable has its own [Dune__exe]). This store memoizes, by path, what the
+    process has read: each load-path directory's listing, each interface's
+    stored CRC, and each interface's signature. A file is read at most once per
+    process; later reads are lookups. It also keeps each name's resolution walk
+    per load path, with the interfaces the walk consulted, for the units on that
+    load path to share ({!Resolver.resolve}). A store is shared by every unit a
+    process judges and is not safe for concurrent use — parallel workers each
+    hold their own. *)
 module Interfaces : sig
   type t
   (** The type for interface stores. *)
@@ -194,16 +193,15 @@ module Interfaces : sig
   type read = {
     unit_name : string;  (** The compilation unit looked up, e.g. [Stdlib]. *)
     file : string option;
-        (** The first [.cmi] for [unit_name] along the load path, or [None]
-            when no directory of the path holds one. *)
+        (** The first [.cmi] for [unit_name] along the load path, or [None] when
+            no directory of the path holds one. *)
     crc : Digest.t option;
         (** The CRC stored in [file] (the digest the compiler wrote of the
             file's signature part, the one importers record), or [None] when
             there is no file or its CRC cannot be read. *)
   }
-  (** The type for one interface lookup: what a unit's admission or
-      resolution read, and what a later run re-checks before replaying a
-      cached row. *)
+  (** The type for one interface lookup: what a unit's admission or resolution
+      read, and what a later run re-checks before replaying a cached row. *)
 
   val recheck : t -> load_path:string list -> read list -> bool
   (** [recheck s ~load_path reads] is [true] iff every lookup of [reads], run
@@ -217,28 +215,27 @@ end
     A resolver belongs to one unit: it searches that unit's load path — the
     directories its compiler searched ([cmt_loadpath], visible entries then
     hidden, each relative entry anchored at the compile directory) — for
-    [uncapitalize(unit) ^ ".cmi"], first hit wins, as the compiler's own
-    lookup does. Nothing else is searched: the standard library and the
-    [+unix]-style directories are on the path because the build named them.
+    [uncapitalize(unit) ^ ".cmi"], first hit wins, as the compiler's own lookup
+    does. Nothing else is searched: the standard library and the [+unix]-style
+    directories are on the path because the build named them.
 
     Two rules tie the files read to the unit's typing:
 
     - {e The import filter} ({!check_imports}): every interface the unit
       imported with a CRC must be the first [.cmi] of its name along the path
-      and carry that CRC, or be on no directory of the path and listed at
-      that CRC by an import found so. Admission refuses the unit otherwise.
+      and carry that CRC, or be on no directory of the path and listed at that
+      CRC by an import found so. Admission refuses the unit otherwise.
     - {e Matching reads only imports.} A canonical name resolves through an
-      interface only when the unit imported that compilation unit with a CRC:
-      a name whose unit the unit does not import cannot occur in it, so the
-      name matches nothing there and no file is read for it. The one
-      exception is a fix's spelling check ({!Scope.resolves}), which asks
-      about a name the source does not write yet: it reads the first
-      interface along the path, exactly as the compiler would when it
-      compiles the fixed source.
+      interface only when the unit imported that compilation unit with a CRC: a
+      name whose unit the unit does not import cannot occur in it, so the name
+      matches nothing there and no file is read for it. The one exception is a
+      fix's spelling check ({!Scope.resolves}), which asks about a name the
+      source does not write yet: it reads the first interface along the path,
+      exactly as the compiler would when it compiles the fixed source.
 
-    Every lookup is recorded ({!reads}), so the files a unit's result depends
-    on are known and a cached result can be re-checked against them. A
-    resolver is not safe for concurrent use. *)
+    Every lookup is recorded ({!reads}), so the files a unit's result depends on
+    are known and a cached result can be re-checked against them. A resolver is
+    not safe for concurrent use. *)
 module Resolver : sig
   type t
   (** The type for one unit's resolvers. *)
@@ -250,33 +247,32 @@ module Resolver : sig
     t
   (** [v s ~load_path ~imports] is the resolver of a unit whose anchored load
       path is [load_path] and whose recorded imports ([cmt_imports]) are
-      [imports]. Files are read through [s]. Creation performs no IO. A
-      resolver for no unit in particular (a literal audit) passes
-      [~imports:[]]: matching then resolves nothing, and {!probe} still
-      answers about the interfaces on [load_path]. *)
+      [imports]. Files are read through [s]. Creation performs no IO. A resolver
+      for no unit in particular (a literal audit) passes [~imports:[]]: matching
+      then resolves nothing, and {!probe} still answers about the interfaces on
+      [load_path]. *)
 
   val check_imports :
     t -> own:string -> (unit, [ `Missing of string | `Stale of string ]) result
   (** [check_imports r ~own] is the import filter: [Ok ()] iff for each
       [(name, Some crc)] of [r]'s imports the first [name.cmi] along its load
       path exists and carries [crc], or no directory holds it and the cmi of
-      another import that passes this way lists [(name, Some crc)]. The
-      compiler records every entry of the crcs list of each cmi it read as an
-      import, looked up or not: an installed library's private module, whose
-      cmi dune puts in the library's [.private/] directory on no load path,
-      is listed by the public cmis that expose its types. The compiler found
-      no file for it, and resolution finds none either. Otherwise the first
-      failing import in name order: [`Missing name] when no directory holds
-      the file, [`Stale name] when the file found carries another CRC or its
-      CRC cannot be read. The stored CRC is read without unmarshalling the
-      signature.
+      another import that passes this way lists [(name, Some crc)]. The compiler
+      records every entry of the crcs list of each cmi it read as an import,
+      looked up or not: an installed library's private module, whose cmi dune
+      puts in the library's [.private/] directory on no load path, is listed by
+      the public cmis that expose its types. The compiler found no file for it,
+      and resolution finds none either. Otherwise the first failing import in
+      name order: [`Missing name] when no directory holds the file,
+      [`Stale name] when the file found carries another CRC or its CRC cannot be
+      read. The stored CRC is read without unmarshalling the signature.
 
-      Two kinds of import are not checked. Imports without a CRC (dune's
-      alias modules under [-no-alias-deps]: the compiler read no file for
-      them). And [own], the unit's own compilation unit: the compiler never
-      looks its interface up along the load path — it writes it, or reads it
-      beside its output ([-o]) — so the load path need not hold it (an
-      in-place [ocamlc -c dir/a.ml] puts [a.cmi] in [dir/], off the path). *)
+      Two kinds of import are not checked. Imports without a CRC (dune's alias
+      modules under [-no-alias-deps]: the compiler read no file for them). And
+      [own], the unit's own compilation unit: the compiler never looks its
+      interface up along the load path — it writes it, or reads it beside its
+      output ([-o]) — so the load path need not hold it (an in-place
+      [ocamlc -c dir/a.ml] puts [a.cmi] in [dir/], off the path). *)
 
   val load_path : t -> string list
   (** [load_path r] is the anchored load path [r] searches. *)
@@ -286,32 +282,31 @@ module Resolver : sig
       and resolution's — one per compilation unit name, sorted by name. *)
 
   val resolve : t -> Name.t -> Shape.Uid.t list
-  (** [resolve r n] is the declaration UIDs [n] denotes — the interface UID
-      from the defining unit's cmi, in a list because tombstoned re-exports
-      can add aliases later. It is [[]] when resolution fails: a unit on the
-      way that [r]'s unit does not import with a CRC (no file is read for
-      it), a name absent from the walked signature, an opaque step
-      ([Papply], a first-class module), or a cmi that cannot be read. An
-      unresolved name makes patterns that mention it match nothing — a
-      workspace without [Base] must not error on a rule mentioning [Base.*];
-      the rule test suites alone harden this into a failure.
+  (** [resolve r n] is the declaration UIDs [n] denotes — the interface UID from
+      the defining unit's cmi, in a list because tombstoned re-exports can add
+      aliases later. It is [[]] when resolution fails: a unit on the way that
+      [r]'s unit does not import with a CRC (no file is read for it), a name
+      absent from the walked signature, an opaque step ([Papply], a first-class
+      module), or a cmi that cannot be read. An unresolved name makes patterns
+      that mention it match nothing — a workspace without [Base] must not error
+      on a rule mentioning [Base.*]; the rule test suites alone harden this into
+      a failure.
 
-      A cmi that passed the import filter and still cannot be read (its CRC
-      is intact, its signature is not) also resolves to [[]] — matching
-      against bytes Litany cannot decode would be a guess — and the failure
-      is recorded in {!read_failures} of this resolver, whichever unit read
-      the file first: the driver surfaces it as this unit's degradation,
-      never as a clean run. Signatures are read once per process, and a
-      name's walk along one load path is shared by the units on it
-      ({!Interfaces}): a unit that may consult every interface the walk
-      consulted takes its answer, one that may not resolves [n] to [[]],
-      and both record the reads their own walk would have. *)
+      A cmi that passed the import filter and still cannot be read (its CRC is
+      intact, its signature is not) also resolves to [[]] — matching against
+      bytes Litany cannot decode would be a guess — and the failure is recorded
+      in {!read_failures} of this resolver, whichever unit read the file first:
+      the driver surfaces it as this unit's degradation, never as a clean run.
+      Signatures are read once per process, and a name's walk along one load
+      path is shared by the units on it ({!Interfaces}): a unit that may consult
+      every interface the walk consulted takes its answer, one that may not
+      resolves [n] to [[]], and both record the reads their own walk would have.
+  *)
 
   val read_failures : t -> (string * string) list
-  (** [read_failures r] is the (cmi path, reason) pairs of every interface
-      [r]'s resolution needed and could not read, in discovery order, one
-      entry per file. Reasons are fixed one-line strings (deterministic
-      bytes). *)
+  (** [read_failures r] is the (cmi path, reason) pairs of every interface [r]'s
+      resolution needed and could not read, in discovery order, one entry per
+      file. Reasons are fixed one-line strings (deterministic bytes). *)
 
   val resolve_type : t -> Name.t -> Shape.Uid.t list
   (** [resolve_type r n] is {!resolve} in the {e type} namespace: the same
@@ -326,14 +321,14 @@ module Resolver : sig
   *)
 
   val probe : t -> Name.t -> [ `Resolved | `Absent_unit | `Unresolved ]
-  (** [probe r n] classifies [n]'s value-namespace resolution through the
-      first interfaces along [r]'s load path, imported or not, for literal
-      audits ([Pat.Registry]): [`Resolved] — [n] denotes a declaration;
-      [`Absent_unit] — [n]'s defining unit has no readable cmi on the path, so
-      nothing can be said about [n] (a workspace without [Base] must not fail
-      an audit over a rule mentioning [Base.*]); [`Unresolved] — the defining
-      unit's signature is in hand and [n] denotes nothing in it: the typo
-      signal the rule harness hardens into a failing test. *)
+  (** [probe r n] classifies [n]'s value-namespace resolution through the first
+      interfaces along [r]'s load path, imported or not, for literal audits
+      ([Pat.Registry]): [`Resolved] — [n] denotes a declaration; [`Absent_unit]
+      — [n]'s defining unit has no readable cmi on the path, so nothing can be
+      said about [n] (a workspace without [Base] must not fail an audit over a
+      rule mentioning [Base.*]); [`Unresolved] — the defining unit's signature
+      is in hand and [n] denotes nothing in it: the typo signal the rule harness
+      hardens into a failing test. *)
 
   val probe_type : t -> Name.t -> [ `Resolved | `Absent_unit | `Unresolved ]
   (** [probe_type r n] is {!probe} in the {e type} namespace ({!resolve_type}),
@@ -398,25 +393,24 @@ module Scope : sig
       resolves to a declaration UID that {!matches} [n]. This is the use-site
       direction {!matches} lacks: there the compiler already resolved a written
       identifier; here the identifier is not written yet (a fix is about to
-      write it), so the compiler's lookup is replayed over [env]'s {e summary}
-      — the construction log a [.cmt] keeps of every typing environment —
-      newest entry first: a value or module binding shadows everything older,
-      an [open] contributes the opened module's signature at its position
-      (dune's [-open Lib__] alias module included, so a library's own
-      [option.ml] shadows [Stdlib.Option] here exactly as it does for the
-      compiler), and a module head found nowhere is the persistent unit of
-      that name. One step reads the load path instead of the summary: at the
-      initial [Stdlib] open, a unit of the head's name in a directory before
-      [Stdlib]'s shadows [Stdlib]'s member, as the compiler's initial
-      environment has it — an unwrapped library's sibling [option.ml] — since
-      the summary records that shadow only when the sibling was compiled
-      before the unit, and a fix naming it will be compiled after. Only
-      [Env.summary] is read: no environment is rebuilt, no
-      load path or global state is touched, and the signatures consulted are
-      the summary's own declarations plus the first cmis along the unit's
-      load path — imported or not, since the fix will make the compiler read
-      them — and [n] itself resolves the same way here. Those lookups are
-      recorded in the resolver's {!Resolver.reads} like any other.
+      write it), so the compiler's lookup is replayed over [env]'s {e summary} —
+      the construction log a [.cmt] keeps of every typing environment — newest
+      entry first: a value or module binding shadows everything older, an [open]
+      contributes the opened module's signature at its position (dune's
+      [-open Lib__] alias module included, so a library's own [option.ml]
+      shadows [Stdlib.Option] here exactly as it does for the compiler), and a
+      module head found nowhere is the persistent unit of that name. One step
+      reads the load path instead of the summary: at the initial [Stdlib] open,
+      a unit of the head's name in a directory before [Stdlib]'s shadows
+      [Stdlib]'s member, as the compiler's initial environment has it — an
+      unwrapped library's sibling [option.ml] — since the summary records that
+      shadow only when the sibling was compiled before the unit, and a fix
+      naming it will be compiled after. Only [Env.summary] is read: no
+      environment is rebuilt, no load path or global state is touched, and the
+      signatures consulted are the summary's own declarations plus the first
+      cmis along the unit's load path — imported or not, since the fix will make
+      the compiler read them — and [n] itself resolves the same way here. Those
+      lookups are recorded in the resolver's {!Resolver.reads} like any other.
 
       Proof-shaped: every step the walk cannot see through — an opened or
       aliased module whose signature cannot be read, a functor, a local named
@@ -428,10 +422,9 @@ module Scope : sig
       typing environment, is the predefined empty list: no type, exception or
       open newer in [env]'s summary declares a constructor [[]]. The
       constructor-namespace counterpart of {!resolves}, read the same way and
-      proof-shaped the same way: an open whose signature cannot be read
-      answers [false]. Type-directed disambiguation, which can pick the
-      predefined [[]] past a shadow, is not replayed: such a site answers
-      [false]. *)
+      proof-shaped the same way: an open whose signature cannot be read answers
+      [false]. Type-directed disambiguation, which can pick the predefined [[]]
+      past a shadow, is not replayed: such a site answers [false]. *)
 
   val matches_module : t -> Module_path.t -> Shape.Uid.t -> bool
   (** [matches_module sc p uid] is [true] iff [uid] is inside the module [p]
@@ -455,8 +448,8 @@ module Scope : sig
   val read_failures : t -> (string * string) list
   (** [read_failures sc] is {!Resolver.read_failures} of the scope's resolver —
       the engine's channel: after analyzing a unit it reads the failures its
-      matching demanded through here and reports them as that unit's
-      degradation notes. Rules never consult it. *)
+      matching demanded through here and reports them as that unit's degradation
+      notes. Rules never consult it. *)
 
   val matches_type : t -> Name.t -> Path.t -> bool
   (** [matches_type sc n p] is [true] iff the type-constructor path [p] — a
@@ -493,14 +486,13 @@ module Scope : sig
 
   val abstract_equality : t -> Path.t -> (Path.t * string) option
   (** [abstract_equality sc p] is [Some (a, f)] when the type-constructor path
-      [p], walked as {!matches_type} walks it, reaches a declaration read from
-      a cmi that is abstract there (no manifest, no constructors or labels, not
-      immediate) in a signature that also exports a value [f], ["equal"] or
-      else ["compare"]; [a] is [p]. A variant or record declaration reached
-      the same way is looked into one level: the first field whose type's head
-      (through the predefined [list], [array] and [option]) is such a type
-      declared in the same signature answers, [a] being that head spelled
-      under [p]'s prefix; fields typed in another module are not followed.
-      [None] otherwise, including for declarations the linted unit makes
-      itself. *)
+      [p], walked as {!matches_type} walks it, reaches a declaration read from a
+      cmi that is abstract there (no manifest, no constructors or labels, not
+      immediate) in a signature that also exports a value [f], ["equal"] or else
+      ["compare"]; [a] is [p]. A variant or record declaration reached the same
+      way is looked into one level: the first field whose type's head (through
+      the predefined [list], [array] and [option]) is such a type declared in
+      the same signature answers, [a] being that head spelled under [p]'s
+      prefix; fields typed in another module are not followed. [None] otherwise,
+      including for declarations the linted unit makes itself. *)
 end

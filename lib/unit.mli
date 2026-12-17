@@ -67,7 +67,7 @@ module Witness : sig
   (** [source_digest w] is the 16-byte raw digest of the origin captured at join
       time — for [Copied] and [Derived] units too, where the anchor digest is
       the input's. It is the write baseline for fixes: an edit is discarded, not
-      written, if the file's digest no longer equals it at write time.  The
+      written, if the file's digest no longer equals it at write time. The
       write-time comparison is admission's ([Digest0]). *)
 
   val pp : Format.formatter -> t -> unit
@@ -201,17 +201,18 @@ val load :
     [.mli]); an input whose first line is [# 1 "PATH"], [PATH] of the input's
     own basename, was copied from [PATH] ([copy_files#], [copy#]), and is
     [Skip.Stale] unless its remaining bytes are exactly [PATH]'s — the origin
-    changed since the build (a directive naming another file, a generator's
-    own, names no origin). Else the unit is {e generated}: its
-    input is its only file, it is reported at that build-tree path, and it is
-    facts-only ({!generated}).
+    changed since the build (a directive naming another file, a generator's own,
+    names no origin). Else the unit is {e generated}: its input is its only
+    file, it is reported at that build-tree path, and it is facts-only
+    ({!generated}).
 
     {e The witness.} [Direct] when the origin's digest equals
-    [cmt_source_digest]. [Copied] when the copy's does and the copy holds the origin's bytes. [Derived] when the input
-    was made from the origin — a [.pp.ml], or a stated origin under another name
-    — and the input's digest equals [cmt_source_digest], {e and} [vouched] holds
-    ([Skip.Unvouched] otherwise): nothing local can check that the input was
-    made from the current origin. A digest that matches nothing is [Skip.Stale].
+    [cmt_source_digest]. [Copied] when the copy's does and the copy holds the
+    origin's bytes. [Derived] when the input was made from the origin — a
+    [.pp.ml], or a stated origin under another name — and the input's digest
+    equals [cmt_source_digest], {e and} [vouched] holds ([Skip.Unvouched]
+    otherwise): nothing local can check that the input was made from the current
+    origin. A digest that matches nothing is [Skip.Stale].
 
     Last, the {e import filter}: the unit's load path is its own [cmt_loadpath],
     visible entries then hidden, each relative entry (the empty entry, the
@@ -353,8 +354,8 @@ val object_dir : t -> string
 val import_dir : t -> string -> string option
 (** [import_dir u name] is the directory of the interface of the compilation
     unit [name] that [u]'s load path holds first, as [u]'s admission and
-    resolution read it ({!Naming.Resolver.reads}), or [None] when no lookup
-    of [name] found one. Every unit [u] imports with a CRC is looked up at
+    resolution read it ({!Naming.Resolver.reads}), or [None] when no lookup of
+    [name] found one. Every unit [u] imports with a CRC is looked up at
     admission. *)
 
 (** {1:substrates Substrates}
@@ -439,9 +440,9 @@ val delimited : t -> Typedtree.expression -> string -> string
 
 val operand : t -> Typedtree.expression -> Fix.piece list
 (** [operand u e] is [e] as written, for an operand position: the pieces
-    {!splice} would write, the source bytes verbatim ({!Fix.src}) in
-    parentheses unless atomic. When [e] does not slice ({!splice}'s
-    conditions) the piece withholds the fix where the engine proves it. *)
+    {!splice} would write, the source bytes verbatim ({!Fix.src}) in parentheses
+    unless atomic. When [e] does not slice ({!splice}'s conditions) the piece
+    withholds the fix where the engine proves it. *)
 
 val written : t -> Typedtree.expression -> Fix.piece
 (** [written u e] is [e] as written, undelimited: {!text}'s piece, for the
@@ -449,9 +450,8 @@ val written : t -> Typedtree.expression -> Fix.piece
 
 val delimit : t -> Typedtree.expression -> Fix.piece list -> Fix.piece list
 (** [delimit u e pieces] is {!delimited} for pieces: [pieces] in parentheses
-    when [e] is {!parenthesized} and [pieces] is not atomic: one atomic
-    slice, one slice in parentheses, a value name that is not an operator,
-    or [[]]. *)
+    when [e] is {!parenthesized} and [pieces] is not atomic: one atomic slice,
+    one slice in parentheses, a value name that is not an operator, or [[]]. *)
 
 val slice : t -> Location.t -> string option
 (** [slice u loc] is the bytes of [u]'s editable source under [loc] — what a
@@ -474,13 +474,13 @@ val keeps_comments : t -> Location.t -> string -> bool
 
 val resolves : t -> Env.t -> modules:string list -> Fix.name -> bool
 (** [resolves u env ~modules n] is [true] iff [n], written qualified by
-    [modules] where [env] is the typing environment, resolves to the
-    declaration [n] names: for a value, [modules] then [n]'s leaf ([["Option"]]
-    then [map]) under {!Naming.Scope.resolves}' relation; for {!Fix.nil}, [[]]
-    unqualified under {!Naming.Scope.resolves_nil}'. The resolution is the
-    compiler's, replayed over [env]'s summary: a local [module Option], a
-    [let ( && ) = …], an [open] of a module providing either, and a dune
-    library's own [option.ml] all make it [false].
+    [modules] where [env] is the typing environment, resolves to the declaration
+    [n] names: for a value, [modules] then [n]'s leaf ([["Option"]] then [map])
+    under {!Naming.Scope.resolves}' relation; for {!Fix.nil}, [[]] unqualified
+    under {!Naming.Scope.resolves_nil}'. The resolution is the compiler's,
+    replayed over [env]'s summary: a local [module Option], a [let ( && ) = …],
+    an [open] of a module providing either, and a dune library's own [option.ml]
+    all make it [false].
 
     Proof-shaped: [false] means not proven — an open or alias the walk cannot
     read through answers [false] too. This is the engine's check before it
@@ -488,9 +488,9 @@ val resolves : t -> Env.t -> modules:string list -> Fix.name -> bool
 
 val spell : t -> Env.t -> Fix.name -> string option
 (** [spell u env n] is the shortest spelling of [n] that {!resolves} in [env]:
-    the leaf alone, then each longer suffix of the canonical path
-    ([map], [Option.map], [Stdlib.Option.map]); an operator only bare, [[]] only
-    as itself. [None] when none proves. *)
+    the leaf alone, then each longer suffix of the canonical path ([map],
+    [Option.map], [Stdlib.Option.map]); an operator only bare, [[]] only as
+    itself. [None] when none proves. *)
 
 val scope : t -> Naming.Scope.t
 (** [scope u] is the identity view [Pat] matches [u] under: [u]'s own resolver
@@ -568,8 +568,8 @@ module Export : sig
 
   val uid : t -> Shape.Uid.t
   (** [uid x] is the declaration UID of [x] — the identity use sites in other
-      units carry, so the join key against {!Unit.uses} queries. Whose UID it
-      is depends on the unit's source case, stated at {!Unit.exports}. *)
+      units carry, so the join key against {!Unit.uses} queries. Whose UID it is
+      depends on the unit's source case, stated at {!Unit.exports}. *)
 
   val name : t -> string
   (** [name x] is [x]'s dotted path from the unit's top level — ["shout"],
@@ -586,17 +586,17 @@ module Export : sig
       anchor only in the editable source, per the emit contract. *)
 
   val implementation : t -> (Shape.Uid.t * Location.t) option
-  (** [implementation x] is [x]'s declaration in the unit's implementation:
-      its definition UID and the location of the name it declares — a [let]
-      binder, an [external], a type's or an exception's name — in the
-      editable source, where a finding about the row anchors. For a derived
-      row it is the row's own UID; for an interface-sourced row, the
-      definition the artifact pairs with the interface declaration (its
-      [cmt_declaration_dependencies]), never a declaration that only shares
-      the name. [None] for module rows, and for a row whose definition no
-      structure of the implementation declares that its root reaches through
-      module bindings, [include]s and ascriptions (an [include] of another
-      module, a functor's result). Computed with the rows. *)
+  (** [implementation x] is [x]'s declaration in the unit's implementation: its
+      definition UID and the location of the name it declares — a [let] binder,
+      an [external], a type's or an exception's name — in the editable source,
+      where a finding about the row anchors. For a derived row it is the row's
+      own UID; for an interface-sourced row, the definition the artifact pairs
+      with the interface declaration (its [cmt_declaration_dependencies]), never
+      a declaration that only shares the name. [None] for module rows, and for a
+      row whose definition no structure of the implementation declares that its
+      root reaches through module bindings, [include]s and ascriptions (an
+      [include] of another module, a functor's result). Computed with the rows.
+  *)
 
   val pp : Format.formatter -> t -> unit
   (** [pp ppf x] formats [x] for debugging. The output is not stable. *)
@@ -642,8 +642,8 @@ val declaration_dependencies :
   t -> (Shape.Uid.Deps.kind * Shape.Uid.t * Shape.Uid.t) list
 (** [declaration_dependencies u] is the artifact's
     [cmt_declaration_dependencies], as recorded: one [(kind, source, target)]
-    pair per value an inclusion check matched — [u]'s implementation against
-    its own interface (source an implementation item, target an interface
-    item), a module ascription, a functor application, packing a first-class
-    module. Retained from the load-time decode. The compiler's occurrence
-    table is not read: it omits every ghost-located identifier. *)
+    pair per value an inclusion check matched — [u]'s implementation against its
+    own interface (source an implementation item, target an interface item), a
+    module ascription, a functor application, packing a first-class module.
+    Retained from the load-time decode. The compiler's occurrence table is not
+    read: it omits every ghost-located identifier. *)

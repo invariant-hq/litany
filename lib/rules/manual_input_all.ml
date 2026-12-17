@@ -53,7 +53,6 @@ let read =
   Pat.(apply (ident "Stdlib.really_input_string") (as__ var ^:: __ ^:: nil))
 
 let title = "use In_channel.input_all"
-
 let input_all = Fix.value "Stdlib.In_channel.input_all"
 
 (* The rewrite of [call]: [In_channel.input_all ic], and, when [binding]

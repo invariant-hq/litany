@@ -180,8 +180,7 @@ let diverges u rhs =
 (* {1 Teardown guards} *)
 
 (* [try c with _ -> ()] with [c] one application of type [unit]. *)
-let teardown_guard (body : Typedtree.expression) (rhs : Typedtree.expression)
-    =
+let teardown_guard (body : Typedtree.expression) (rhs : Typedtree.expression) =
   (match body.exp_desc with Typedtree.Texp_apply _ -> true | _ -> false)
   && is_unit body
   &&
@@ -260,8 +259,8 @@ let rule =
     List.filter_map
       (fun c ->
         match classify any var c with
-        | Some ((pat : Typedtree.pattern), kind, rhs) when not (exempt ~body rhs)
-          ->
+        | Some ((pat : Typedtree.pattern), kind, rhs)
+          when not (exempt ~body rhs) ->
             let message =
               match kind with
               | Wildcard -> wildcard_message

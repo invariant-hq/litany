@@ -201,7 +201,8 @@ let selection_tests =
             (pair (list string) (list string))
             ([ "broken-thing"; "odd-thing"; "slow-thing"; "renamed-thing" ], [])
             (selected ()));
-      test "all is every stable rule; nursery, pedantic and restriction stay out"
+      test
+        "all is every stable rule; nursery, pedantic and restriction stay out"
         (fun () ->
           equal
             (pair (list string) (list string))
@@ -220,8 +221,7 @@ let selection_tests =
             (fst (selected ~select:[ "pedantic" ] ()));
           equal (list string) [ "fussy-thing" ]
             (fst (selected ~select:[ "fussy-thing" ] ()));
-          equal (list string) []
-            (snd (selected ~select:[ "pedantic" ] ())));
+          equal (list string) [] (snd (selected ~select:[ "pedantic" ] ())));
       test "a group name selects its stable rules alone" (fun () ->
           equal (list string)
             [ "ugly-thing"; "young-thing" ]

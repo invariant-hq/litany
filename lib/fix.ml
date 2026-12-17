@@ -32,7 +32,8 @@ let value canonical =
 let nil = Nil
 
 let names () =
-  List.sort Naming.Name.compare (Hashtbl.fold (fun _ n acc -> n :: acc) registry [])
+  List.sort Naming.Name.compare
+    (Hashtbl.fold (fun _ n acc -> n :: acc) registry [])
 
 (* {1 Pieces} *)
 
@@ -47,18 +48,59 @@ let name n = Name n
    written name. *)
 let keywords =
   [
-    "and"; "as"; "assert"; "begin"; "class"; "constraint"; "do"; "done";
-    "downto"; "else"; "end"; "exception"; "external"; "for"; "fun";
-    "function"; "functor"; "if"; "in"; "include"; "inherit"; "initializer";
-    "lazy"; "let"; "match"; "method"; "module"; "mutable"; "new"; "nonrec";
-    "object"; "of"; "open"; "private"; "rec"; "sig"; "struct"; "then"; "to";
-    "try"; "type"; "val"; "virtual"; "when"; "while"; "with";
+    "and";
+    "as";
+    "assert";
+    "begin";
+    "class";
+    "constraint";
+    "do";
+    "done";
+    "downto";
+    "else";
+    "end";
+    "exception";
+    "external";
+    "for";
+    "fun";
+    "function";
+    "functor";
+    "if";
+    "in";
+    "include";
+    "inherit";
+    "initializer";
+    "lazy";
+    "let";
+    "match";
+    "method";
+    "module";
+    "mutable";
+    "new";
+    "nonrec";
+    "object";
+    "of";
+    "open";
+    "private";
+    "rec";
+    "sig";
+    "struct";
+    "then";
+    "to";
+    "try";
+    "type";
+    "val";
+    "virtual";
+    "when";
+    "while";
+    "with";
   ]
 
 let tok s =
   let n = String.length s in
   let refuse what =
-    invalid_arg (Printf.sprintf "Fix.tok %S: %s is a name a program can rebind" s what)
+    invalid_arg
+      (Printf.sprintf "Fix.tok %S: %s is a name a program can rebind" s what)
   in
   let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r' in
   let is_ident c =
@@ -86,7 +128,11 @@ let tok s =
   in
   let rec string_end i =
     if i >= n then refuse "an unterminated string"
-    else match s.[i] with '\\' -> string_end (i + 2) | '"' -> i + 1 | _ -> string_end (i + 1)
+    else
+      match s.[i] with
+      | '\\' -> string_end (i + 2)
+      | '"' -> i + 1
+      | _ -> string_end (i + 1)
   in
   (* [prev] is the previous token, for the pairs that spell a constructor:
      [()], [[]] and [begin end]. *)
@@ -103,11 +149,13 @@ let tok s =
           else if String.equal prev "begin" && String.equal w "end" then
             refuse "begin end"
           else go w j
-      | 'A' .. 'Z' -> refuse (Printf.sprintf "%S" (String.sub s i (ident_end i - i)))
+      | 'A' .. 'Z' ->
+          refuse (Printf.sprintf "%S" (String.sub s i (ident_end i - i)))
       | '0' .. '9' -> go "0" (digits_end i)
       | '"' -> go "\"" (string_end (i + 1))
       | '\'' ->
-          if i + 2 < n && s.[i + 1] <> '\\' && s.[i + 2] = '\'' then go "'" (i + 3)
+          if i + 2 < n && s.[i + 1] <> '\\' && s.[i + 2] = '\'' then
+            go "'" (i + 3)
           else if i + 3 < n && s.[i + 1] = '\\' && s.[i + 3] = '\'' then
             go "'" (i + 4)
           else refuse "a character literal it cannot read"
@@ -205,8 +253,7 @@ let edits f =
   | Edits es -> es
   | Pieces _ -> invalid_arg "Fix.edits: the engine has not proven this fix"
 
-let replacement f =
-  match edits f with [ e ] -> Some e.text | _ -> None
+let replacement f = match edits f with [ e ] -> Some e.text | _ -> None
 
 let pieces f =
   match f.body with Pieces (loc, _, ps) -> Some (loc, ps) | Edits _ -> None

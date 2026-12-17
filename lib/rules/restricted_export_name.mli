@@ -19,10 +19,10 @@
     exports every root declaration. The main module of an executable or a test
     has an interface even when no [.mli] is written: from [(lang dune 3.0)] dune
     generates an empty one, so it exports nothing unless the project sets
-    [(executables_implicit_empty_intf false)].
-    Findings anchor at the implementation's matching root declaration, never in
-    the [.mli]. Restrictions are tried in configured order; the first condemning
-    one reports, one finding per offending name.
+    [(executables_implicit_empty_intf false)]. Findings anchor at the
+    implementation's matching root declaration, never in the [.mli].
+    Restrictions are tried in configured order; the first condemning one
+    reports, one finding per offending name.
 
     Unconfigured, or configured with no restrictions, the rule is inert.
     Malformed suffixes and counts, duplicates, and unknown forms are positioned

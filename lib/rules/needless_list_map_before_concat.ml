@@ -46,8 +46,7 @@ let shape =
   Pat.(
     apply
       (as__ (idents [ "Stdlib.List.concat"; "Stdlib.List.flatten" ]))
-      (as__ (apply (as__ (ident "Stdlib.List.map")) (__ ^:: __ ^:: nil))
-      ^:: nil))
+      (as__ (apply (as__ (ident "Stdlib.List.map")) (__ ^:: __ ^:: nil)) ^:: nil))
 
 let concat_map = Fix.value "Stdlib.List.concat_map"
 

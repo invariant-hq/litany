@@ -67,8 +67,8 @@ let message ~whole = function
         (names members)
   | members ->
       Printf.sprintf
-        "%s are declared with 'and' but are not mutually recursive with \
-         their group — declare each as its own type"
+        "%s are declared with 'and' but are not mutually recursive with their \
+         group — declare each as its own type"
         (names members)
 
 (* Edges by declaration identity: [di -> dj] iff [dj]'s ident appears as
@@ -81,7 +81,7 @@ let rule =
   Rule.type_decl meta @@ fun _ctx ds ->
   match ds with
   | [] | [ _ ] -> []
-  | _ ->
+  | _ -> (
       let arr = Array.of_list ds in
       let n = Array.length arr in
       let ids = Array.map (fun d -> d.Typedtree.typ_id) arr in
@@ -140,4 +140,4 @@ let rule =
                  (List.map
                     (fun (d : Typedtree.type_declaration) -> d.typ_name.txt)
                     extractable));
-          ]
+          ])

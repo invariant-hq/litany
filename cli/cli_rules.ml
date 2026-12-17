@@ -58,8 +58,8 @@ let table catalog =
      can see it from the table alone. *)
   Printf.printf
     "%d rules · %d on by default (stable correctness, suspicious, perf) · %d \
-     pedantic (outside all) · %d restriction (cherry-picked; outside all) · \
-     %d nursery\n"
+     pedantic (outside all) · %d restriction (cherry-picked; outside all) · %d \
+     nursery\n"
     n on pedantic restriction nursery
 
 let rules ~catalog format =
@@ -72,8 +72,8 @@ let format_arg =
   let doc =
     "Output format: $(b,text) (the table and its census line) or $(b,json) \
      (JSON Lines: one object per rule with its name, group, stability, fix \
-     promise, the option keys it accepts, whether it is on by default, and \
-     its summary)."
+     promise, the option keys it accepts, whether it is on by default, and its \
+     summary)."
   in
   Arg.(
     value
@@ -89,8 +89,8 @@ let man =
        stability tier (stable or nursery), fix promise (never, sometimes, \
        always), whether the rule is on by default, and its one-line summary. \
        The table derives from the same declarations the engine runs, so it \
-       cannot drift. $(b,--format json) prints the same catalog as JSON \
-       Lines, with the option keys each rule accepts.";
+       cannot drift. $(b,--format json) prints the same catalog as JSON Lines, \
+       with the option keys each rule accepts.";
     `P
       "Group is policy: stable correctness, suspicious, and perf rules are the \
        default set. Nursery rules are off under every group and set until \

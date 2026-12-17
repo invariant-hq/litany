@@ -6,7 +6,12 @@
 (test
  (name test_resolves_differential)
  (modules differential test_resolves_differential)
- (libraries windtrap rules_test_support litany litany_rules compiler-libs.common)
+ (libraries
+  windtrap
+  rules_test_support
+  litany
+  litany_rules
+  compiler-libs.common)
  (deps
   %{lib:unix:unix.cmi}
   (glob_files ../manual_input_all/fixtures/.fix_mia.objs/byte/*.cmi)
@@ -33,7 +38,8 @@
   (glob_files ../needless_list_length/fixtures/.fix_nll.objs/byte/*.cmi)
   ../needless_list_length/fixtures/fix_nll.ml
   ../needless_list_length/fixtures/.fix_nll.objs/byte/fix_nll.cmt
-  (glob_files ../redundant_boolean_comparison/fixtures/.fix_rbc.objs/byte/*.cmi)
+  (glob_files
+   ../redundant_boolean_comparison/fixtures/.fix_rbc.objs/byte/*.cmi)
   ../redundant_boolean_comparison/fixtures/fix_rbc.ml
   ../redundant_boolean_comparison/fixtures/.fix_rbc.objs/byte/fix_rbc.cmt
   (glob_files ../redundant_if_bool/fixtures/.fix_rib.objs/byte/*.cmi)
@@ -42,12 +48,14 @@
   (glob_files ../redundant_nested_if/fixtures/.fix_rni.objs/byte/*.cmi)
   ../redundant_nested_if/fixtures/fix_rni.ml
   ../redundant_nested_if/fixtures/.fix_rni.objs/byte/fix_rni.cmt
-  (glob_files ../redundant_option_comparison/fixtures/.fix_roc.objs/byte/*.cmi)
+  (glob_files
+   ../redundant_option_comparison/fixtures/.fix_roc.objs/byte/*.cmi)
   ../redundant_option_comparison/fixtures/fix_roc.ml
   ../redundant_option_comparison/fixtures/.fix_roc.objs/byte/fix_roc.cmt
   (glob_files ../suspicious_float_min_max/fixtures/.fix_sfmm.objs/byte/*.cmi)
   ../suspicious_float_min_max/fixtures/fix_sfmm.ml
   ../suspicious_float_min_max/fixtures/.fix_sfmm.objs/byte/fix_sfmm.cmt
-  (glob_files ../manual_option_value/fixtures/.fix_mov_open_lib.objs/byte/*.cmi)
+  (glob_files
+   ../manual_option_value/fixtures/.fix_mov_open_lib.objs/byte/*.cmi)
   ../manual_option_value/fixtures/fix_mov_open.ml
   ../manual_option_value/fixtures/.fix_mov_open_lib.objs/byte/fix_mov_open_lib__Fix_mov_open.cmt))

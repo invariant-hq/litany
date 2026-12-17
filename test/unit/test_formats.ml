@@ -88,7 +88,10 @@ let json_tests =
           let fixer =
             on_41 ~fix:Rule.Sometimes "fix-int" (fun loc ->
                 Finding.v ~loc
-                  ~fix:(Litany.Fix.safe loc [ Litany.Fix.tok "42" ] ~title:"use 42")
+                  ~fix:
+                    (Litany.Fix.safe loc
+                       [ Litany.Fix.tok "42" ]
+                       ~title:"use 42")
                   "int constant")
           in
           equal string
@@ -104,7 +107,9 @@ let json_tests =
                 Finding.v ~loc ~hint:"spell it 42" "int constant")
           in
           let out = json (report ~rules:[ hinted ] [ entry_a () ]) in
-          let needle = "\"message\":\"int constant\",\"hint\":\"spell it 42\"}" in
+          let needle =
+            "\"message\":\"int constant\",\"hint\":\"spell it 42\"}"
+          in
           let n = String.length needle in
           let rec at i =
             i + n <= String.length out
@@ -142,8 +147,7 @@ let json_tests =
           let fixer =
             on_41 ~fix:Rule.Sometimes "raw-fix" (fun loc ->
                 Finding.v ~loc
-                  ~fix:
-                    (Litany.Fix.unsafe loc "caf\xe9" ~title:"raw bytes")
+                  ~fix:(Litany.Fix.unsafe loc "caf\xe9" ~title:"raw bytes")
                   "int constant")
           in
           let out = json (report ~rules:[ fixer ] [ entry_a () ]) in
@@ -211,7 +215,10 @@ let github_tests =
           let fixer =
             on_41 ~fix:Rule.Sometimes "fix-int" (fun loc ->
                 Finding.v ~loc
-                  ~fix:(Litany.Fix.safe loc [ Litany.Fix.tok "42" ] ~title:"use 42")
+                  ~fix:
+                    (Litany.Fix.safe loc
+                       [ Litany.Fix.tok "42" ]
+                       ~title:"use 42")
                   "int constant")
           in
           equal string

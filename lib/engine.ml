@@ -326,8 +326,7 @@ module Report = struct
             else (p, row))
           rep.rows
       in
-      remake rep ~rows ~project_findings:rep.project_findings
-        ~within:rep.within
+      remake rep ~rows ~project_findings:rep.project_findings ~within:rep.within
     else
       (* A path that is no unit's own but anchors findings — an interface
          source of the text lane: exactly those findings go, project
@@ -348,9 +347,7 @@ module Report = struct
                       kept = List.filter (fun (_, f) -> elsewhere f) c.kept;
                       audits = List.filter (fun (_, f) -> elsewhere f) c.audits;
                       suppressed =
-                        List.filter
-                          (fun (_, _, f) -> elsewhere f)
-                          c.suppressed;
+                        List.filter (fun (_, _, f) -> elsewhere f) c.suppressed;
                     } ))
           rep.rows
       in
@@ -826,11 +823,13 @@ let prove u ancestors fx =
       let place i =
         let rec back j =
           if j < 0 then cnum loc.loc_start
-          else match ends pieces.(j) with Some (_, e) -> e | None -> back (j - 1)
+          else
+            match ends pieces.(j) with Some (_, e) -> e | None -> back (j - 1)
         in
         let rec ahead j =
           if j >= n then cnum loc.loc_end
-          else match ends pieces.(j) with Some (s, _) -> s | None -> ahead (j + 1)
+          else
+            match ends pieces.(j) with Some (s, _) -> s | None -> ahead (j + 1)
         in
         (back (i - 1), ahead (i + 1))
       in
@@ -1467,8 +1466,8 @@ let analyze ~kinds ~suppress u =
                     if Hashtbl.mem failed canonical || consumed d then ()
                     else
                       audit_at ~fix:(deletion_fix d) audit_allow (D.span d)
-                        (Printf.sprintf "allow %S matched no finding"
-                           canonical)))
+                        (Printf.sprintf "allow %S matched no finding" canonical)
+                ))
           (Suppress.directives p);
         List.iter
           (fun m ->
@@ -1484,9 +1483,7 @@ let analyze ~kinds ~suppress u =
         in
         let claimed = List.rev !hidden in
         ( kept,
-          List.map
-            (fun (d, rname, f) -> (rname, D.reason d, f))
-            claimed,
+          List.map (fun (d, rname, f) -> (rname, D.reason d, f)) claimed,
           List.rev !audits,
           dedup (List.rev !notes) )
   in

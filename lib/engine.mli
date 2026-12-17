@@ -230,8 +230,8 @@ module Report : sig
       [dead-code] (project findings answer to configuration only in this release
       — the directive matches nothing and its audit is withheld, so the note is
       the enumerated silence; the dead-code collector reads an allow for
-      [dead-code] on a declaration as a root).
-      A note is neither a finding nor a degradation; summaries list them. *)
+      [dead-code] on a declaration as a root). A note is neither a finding nor a
+      degradation; summaries list them. *)
 
   val project_rules : t -> (string * project_block option) list
   (** [project_rules rep] is the per-rule project disposition — every selected
@@ -343,9 +343,9 @@ module Report : sig
   (** [restrict within rep] is [rep] showing only the findings, accepted
       findings included, whose file satisfies [within] — the paths given to
       [litany check PATH…]. Every count, the exit code, and {!demote} follow.
-      What was judged is untouched, and what was not judged is never
-      restricted: {!not_judged}, {!failures}, {!project_rules},
-      {!withheld_rules}, the voucher and the build stay the whole run's. *)
+      What was judged is untouched, and what was not judged is never restricted:
+      {!not_judged}, {!failures}, {!project_rules}, {!withheld_rules}, the
+      voucher and the build stay the whole run's. *)
 end
 
 (** One summary, one derivation. *)
@@ -357,8 +357,8 @@ module Summary : sig
     units : int;  (** [linted + facts_only]: the units judged. *)
     findings : int;
     fixable : int;
-        (** The subset of [findings] carrying a safe fix: what [--fix]
-            applies. *)
+        (** The subset of [findings] carrying a safe fix: what [--fix] applies.
+        *)
     fixable_unsafe : int;
         (** The subset of [findings] carrying an unsafe fix: what
             [--fix --unsafe] applies besides. *)
@@ -454,12 +454,11 @@ end
 (** {1:running Running} *)
 
 val audit_rules : string list
-(** [audit_rules] is the engine-owned audit rule names —
-    [["unused-allow"]]. No catalog rule or alias may claim
-    them ({!run} raises [Invalid_argument]), no directive suppresses their
-    findings, and they are not selection vocabulary — drivers use this list to
-    refuse [--select]/[--ignore] of an audit name with an honest message instead
-    of "unknown". *)
+(** [audit_rules] is the engine-owned audit rule names — [["unused-allow"]]. No
+    catalog rule or alias may claim them ({!run} raises [Invalid_argument]), no
+    directive suppresses their findings, and they are not selection vocabulary —
+    drivers use this list to refuse [--select]/[--ignore] of an audit name with
+    an honest message instead of "unknown". *)
 
 val asked :
   ?keep:(path:string -> rule:string -> bool) -> Rule.t list -> string -> bool
@@ -488,10 +487,10 @@ val run :
     options resolve in the driver ([Rule.select]). Duplicate rule names are a
     programmer error: raises [Invalid_argument] before any unit loads, as does a
     rule (or tombstone alias) in [rules] or [catalog] claiming an engine-owned
-    audit name ([unused-allow]). Checked in that order:
-    the duplicate check over [rules] first, then audit-name claims over
-    [catalog] then [rules], each rule's name before its aliases — a set with
-    both defects reports the duplicate.
+    audit name ([unused-allow]). Checked in that order: the duplicate check over
+    [rules] first, then audit-name claims over [catalog] then [rules], each
+    rule's name before its aliases — a set with both defects reports the
+    duplicate.
 
     [catalog] is the rule universe suppression validates directive names against
     — the driver passes every rule it knows, selected or not. A directive naming
@@ -505,13 +504,12 @@ val run :
     a per-unit note ({!Report.notes}) so the withheld audit does not read as a
     working suppression. An allow for [dead-code] is the exception: the
     dead-code collector reads it on a declaration as a root, and no note names
-    it. A name in neither is unknown and audited
-    unconditionally with a did-you-mean hint over the catalog's names and
-    aliases. The label is required because no default is safe to guess: a
-    catalog narrower than what the driver knows mislabels known-rule directives
-    as unknown-rule audit findings. A driver whose whole universe is the
-    selected set — a rule-test harness, a single-rule invocation — passes
-    [~catalog:rules] and says so.
+    it. A name in neither is unknown and audited unconditionally with a
+    did-you-mean hint over the catalog's names and aliases. The label is
+    required because no default is safe to guess: a catalog narrower than what
+    the driver knows mislabels known-rule directives as unknown-rule audit
+    findings. A driver whose whole universe is the selected set — a rule-test
+    harness, a single-rule invocation — passes [~catalog:rules] and says so.
 
     [keep] is per-path report selection — the config file's [per-path.ignore]
     ring, defaulting to keep-everything. It is selection of {e reports}, never
@@ -587,9 +585,9 @@ val run :
     fact-skip blocks every project [report]; local rules and [collect] are never
     blocked. A raising [collect] is a rule failure on that unit and additionally
     blocks that rule's own [report] (its universe has a hole); a raising
-    [report] is a rule failure at ["(workspace)"]. Project findings answer to a reduced emit
-    contract — by [report] time the units are dropped, so there is no
-    corroboration and no attribute suppression (a directive naming a project
+    [report] is a rule failure at ["(workspace)"]. Project findings answer to a
+    reduced emit contract — by [report] time the units are dropped, so there is
+    no corroboration and no attribute suppression (a directive naming a project
     rule is inert but never silent — the [catalog] paragraph above names it in a
     per-unit note; config's [keep] ring applies, keyed by the finding's own path
     in the view): ghost locations are dropped and counted, the fix promise is

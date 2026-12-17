@@ -79,7 +79,8 @@ let rule =
          result, effects, and physical identity are all preserved. *)
       finding list_message
         (fun other ->
-          Some (Fix.safe e.exp_loc (Unit.operand u other) ~title:"drop the append"))
+          Some
+            (Fix.safe e.exp_loc (Unit.operand u other) ~title:"drop the append"))
         other
   | None -> (
       match Pat.run list_right u e Fun.id with

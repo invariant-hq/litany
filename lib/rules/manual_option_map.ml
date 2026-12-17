@@ -130,10 +130,13 @@ let build_fix u (e : Typedtree.expression) ~scrut ~pat ~x ~ee ~identity =
           match Pat.bound_var pat with
           | Some (name, _) ->
               Some
-                ([ map; Fix.tok " (fun "; Fix.src name.Location.loc;
-                   Fix.tok " -> " ]
-                @ Unit.operand u ee
-                @ (Fix.tok ") " :: o))
+                ([
+                   map;
+                   Fix.tok " (fun ";
+                   Fix.src name.Location.loc;
+                   Fix.tok " -> ";
+                 ]
+                @ Unit.operand u ee @ (Fix.tok ") " :: o))
           | None -> None)
     in
     Option.map

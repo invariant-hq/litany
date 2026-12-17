@@ -184,7 +184,7 @@ let rule =
                         || constrained vb.Typedtree.vb_expr
                         || List.exists constrained args)
                        && type_pinned callee))
-                 && not (infix callee args)
+                 && (not (infix callee args))
                  && (match path with
                    | Path.Pident c ->
                        (not (Ident.same c self))

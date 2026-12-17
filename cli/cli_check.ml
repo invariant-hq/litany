@@ -258,8 +258,8 @@ let paths_of_args args =
         then
           Error
             (Cli_common.refuse
-               "%s names no file or directory under the workspace root \
-                (give paths relative to it)"
+               "%s names no file or directory under the workspace root (give \
+                paths relative to it)"
                arg)
         else go (String.concat "/" segs :: acc) rest
   in
@@ -643,9 +643,9 @@ let format_arg =
      reach editors over dune RPC with nothing to configure), $(b,json) (JSON \
      Lines: one finding object per line, one summary trailer, on standard \
      output), or $(b,github) (workflow annotations). The environment never \
-     selects a format. The two machine formats render the report page only \
-     and refuse $(b,--fix) and $(b,--list-units); anything else the run \
-     prints (a failed build's output, rename warnings) keeps its own channel."
+     selects a format. The two machine formats render the report page only and \
+     refuse $(b,--fix) and $(b,--list-units); anything else the run prints (a \
+     failed build's output, rename warnings) keeps its own channel."
   in
   Arg.(
     value
@@ -736,8 +736,8 @@ let man =
        unselected rule is not run at all. To silence one finding, annotate the \
        code instead: [@litany.allow \"rule-name: reason\"] on the construct \
        (floating [@@@litany.allow ...] covers the rest of the file); the \
-       reason is mandatory. A directive that hides nothing while its rule \
-       ran is itself a finding (unused-allow).";
+       reason is mandatory. A directive that hides nothing while its rule ran \
+       is itself a finding (unused-allow).";
   ]
 
 let explain_withheld_arg =
@@ -776,7 +776,8 @@ let cmd ~catalog =
   in
   Cmd.v info
     Term.(
-      const (check ~catalog) $ Cli_common.root $ units_arg $ built_arg
-      $ list_units $ select_arg $ ignore_arg $ fix_arg $ unsafe_arg
-      $ format_arg $ jobs_arg $ cache_dir_arg $ no_cache_arg $ cache_stats_arg
-      $ explain_withheld_arg $ no_progress_arg $ paths_arg)
+      const (check ~catalog)
+      $ Cli_common.root $ units_arg $ built_arg $ list_units $ select_arg
+      $ ignore_arg $ fix_arg $ unsafe_arg $ format_arg $ jobs_arg
+      $ cache_dir_arg $ no_cache_arg $ cache_stats_arg $ explain_withheld_arg
+      $ no_progress_arg $ paths_arg)

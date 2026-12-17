@@ -24,8 +24,8 @@ let () =
       test "fires exactly on the marked functional subjects" (fun () ->
           Support.check_markers rule
             ~message:
-              "Hashtbl lookup on a functional key raises Invalid_argument \
-               when a distinct closure shares the bucket"
+              "Hashtbl lookup on a functional key raises Invalid_argument when \
+               a distinct closure shares the bucket"
             ~source ~cmt);
     ]
   |> exit

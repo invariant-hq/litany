@@ -46,7 +46,9 @@ let () =
                 List.mem "Spca_lib.Ordered.v"
                   (String.split_on_char ' ' (List.nth lines (line - 1)))
               in
-              equal ~msg:(Printf.sprintf "message at line %d" line) string
+              equal
+                ~msg:(Printf.sprintf "message at line %d" line)
+                string
                 (if ordered then own "Ordered.t" "Ordered.compare"
                  else own "t" "equal")
                 (Litany.Finding.message f))

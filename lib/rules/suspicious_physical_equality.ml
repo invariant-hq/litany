@@ -122,7 +122,8 @@ let rule =
   let operands =
     match Pat.run identical u e pair with
     | Some (l, r) -> Some (true, l, r)
-    | None -> Option.map (fun (l, r) -> (false, l, r)) (Pat.run distinct u e pair)
+    | None ->
+        Option.map (fun (l, r) -> (false, l, r)) (Pat.run distinct u e pair)
   in
   match operands with
   | Some (equal, l, r) when fresh u l || fresh u r ->

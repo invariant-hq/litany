@@ -72,8 +72,8 @@ let message =
 
 let lazy_message =
   "a toplevel lazy in a library is forced racily: two domains forcing it at \
-   once raise Lazy.Undefined; use Lazy.Mutexed (OCaml 5.5) or create it in \
-   the caller"
+   once raise Lazy.Undefined; use Lazy.Mutexed (OCaml 5.5) or create it in the \
+   caller"
 
 (* The named mutable heads, by declaration identity: aliases and opens
    resolve through, a same-spelled local module's [t] never matches. *)
@@ -83,9 +83,7 @@ let mutable_named_head = Pat.(typ "Stdlib.ref" ||| typ "Stdlib.Hashtbl.t")
    its abbreviations as written ([Lazy.t], [CamlinternalLazy.t]). Heads
    are compared as inferred, so both spellings are listed. *)
 let lazy_head =
-  Pat.(
-    typ "Stdlib.lazy_t" ||| typ "Stdlib.Lazy.t"
-    ||| typ "CamlinternalLazy.t")
+  Pat.(typ "Stdlib.lazy_t" ||| typ "Stdlib.Lazy.t" ||| typ "CamlinternalLazy.t")
 
 (* A suspension that is born forced cannot race: [lazy] of a constant,
    a function, a constant constructor, or an identifier compiles to the
@@ -193,8 +191,7 @@ let rule =
           else if
             Pat.run lazy_head u ty () <> None
             && not (born_forced u vb.Typedtree.vb_expr)
-          then
-            [ Finding.v ~loc:name.Location.loc lazy_message ]
+          then [ Finding.v ~loc:name.Location.loc lazy_message ]
           else []
       | Some _ | None -> [])
   | Some Unit.Executable | Some Unit.Test | None -> []

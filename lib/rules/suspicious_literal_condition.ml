@@ -8,7 +8,8 @@ open Litany
 let meta =
   Rule.meta ~name:"suspicious-literal-condition" ~group:Rule.Suspicious
     ~since:"1.0" ~fix:Rule.Never
-    ~summary:"if over a literal condition, or && / || made constant by a literal"
+    ~summary:
+      "if over a literal condition, or && / || made constant by a literal"
     ~doc:
       {|A literal `true`/`false` condition makes one branch dead and the
 `if` a lie — almost always a debugging leftover or an unfinished edit.

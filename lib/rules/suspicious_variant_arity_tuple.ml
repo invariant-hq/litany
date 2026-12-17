@@ -6,8 +6,8 @@
 open Litany
 
 let meta =
-  Rule.meta ~name:"suspicious-variant-arity-tuple" ~group:Rule.Perf
-    ~since:"1.0" ~fix:Rule.Never
+  Rule.meta ~name:"suspicious-variant-arity-tuple" ~group:Rule.Perf ~since:"1.0"
+    ~fix:Rule.Never
     ~summary:"constructor whose one argument is a parenthesized tuple"
     ~doc:
       {|`C of int * int` declares a two-field constructor — one block,

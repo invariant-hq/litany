@@ -25,8 +25,7 @@ let string_end s i =
   let n = String.length s in
   let rec go j =
     if j >= n then n
-    else
-      match s.[j] with '\\' -> go (j + 2) | '"' -> j + 1 | _ -> go (j + 1)
+    else match s.[j] with '\\' -> go (j + 2) | '"' -> j + 1 | _ -> go (j + 1)
   in
   go (i + 1)
 

@@ -148,9 +148,7 @@ let best_base sources =
   List.fold_left
     (fun best (p, ty) ->
       let n = count_copies p sources in
-      match best with
-      | Some (_, _, m) when m >= n -> best
-      | _ -> Some (p, ty, n))
+      match best with Some (_, _, m) when m >= n -> best | _ -> Some (p, ty, n))
     None distinct
 
 let rule =

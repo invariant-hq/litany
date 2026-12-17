@@ -199,8 +199,8 @@ val abstract_typ : (Types.type_expr, Path.t -> string -> 'r, 'r) t
     that also exports a value ["equal"] or else ["compare"]; it captures the
     head's path and that value's name. A variant or record head declared in a
     cmi is looked into one level: a field whose type's head (through [list],
-    [array] and [option]) is such a type of the same module matches, captured
-    as that type's path spelled under the head's module. Types the linted unit
+    [array] and [option]) is such a type of the same module matches, captured as
+    that type's path spelled under the head's module. Types the linted unit
     declares itself never match. See {!Naming.Scope.abstract_equality}. *)
 
 (** {1:typed-helpers Typed pattern helpers}

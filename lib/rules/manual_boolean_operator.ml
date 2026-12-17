@@ -118,8 +118,8 @@ let diverges =
    not fire. *)
 let compound u (b : Typedtree.expression) =
   match b.exp_desc with
-  | Typedtree.Texp_ifthenelse _ | Typedtree.Texp_match _
-  | Typedtree.Texp_try _ | Typedtree.Texp_let _ | Typedtree.Texp_letop _
+  | Typedtree.Texp_ifthenelse _ | Typedtree.Texp_match _ | Typedtree.Texp_try _
+  | Typedtree.Texp_let _ | Typedtree.Texp_letop _
   | Typedtree.Texp_struct_item _ (* let module / exception / open *)
   | Typedtree.Texp_sequence _ | Typedtree.Texp_assert _ ->
       true

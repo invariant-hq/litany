@@ -7,15 +7,14 @@
 
     Rules that compare what the author literally wrote slice the editable source
     at two locations and compare the slices after whitespace normalization only
-    (outside literals):
-    a report built on this equality means "the author wrote the same bytes
-    twice", never "these expressions are equivalent". Internal to
+    (outside literals): a report built on this equality means "the author wrote
+    the same bytes twice", never "these expressions are equivalent". Internal to
     [litany_rules]; not rule-author surface. *)
 
 val normalize : string -> string
-(** [normalize s] collapses every maximal run of space, tab, CR, or LF {e
-    between tokens} of [s] to one space and drops leading and trailing runs. The
-    bytes of string literals, quoted strings ([{id|…|id}], [{%ext|…|}]) and
+(** [normalize s] collapses every maximal run of space, tab, CR, or LF
+    {e between tokens} of [s] to one space and drops leading and trailing runs.
+    The bytes of string literals, quoted strings ([{id|…|id}], [{%ext|…|}]) and
     character literals are copied verbatim — whitespace inside ["a  b"] is the
     value, not layout. Comments are kept (nesting, and literals inside them, as
     the compiler lexes them), with their inner whitespace runs collapsed: a

@@ -24,8 +24,8 @@ let () =
       test "fires exactly on the marked global-formatter references" (fun () ->
           Support.check_markers rule
             ~message:
-              "Format.str_formatter is the initial domain's shared buffer; \
-               use Format.asprintf"
+              "Format.str_formatter is the initial domain's shared buffer; use \
+               Format.asprintf"
             ~kind:Litany.Roster.Library ~source ~cmt);
       test "degrades to silence without kind metadata" (fun () ->
           let rep = Support.report ~kindless:true rule ~source ~cmt in

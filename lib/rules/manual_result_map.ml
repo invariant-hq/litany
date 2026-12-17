@@ -130,8 +130,14 @@ let lambda_fix u (m : Typedtree.expression) ~fn ~pat ~ee ~scrut =
   match Pat.bound_var pat with
   | Some (name, _) ->
       safe u m
-        ([ Fix.name (snd fn); Fix.tok " (fun "; Fix.src name.Location.loc;
-           Fix.tok " -> "; Unit.written u ee; Fix.tok ") " ]
+        ([
+           Fix.name (snd fn);
+           Fix.tok " (fun ";
+           Fix.src name.Location.loc;
+           Fix.tok " -> ";
+           Unit.written u ee;
+           Fix.tok ") ";
+         ]
         @ Unit.operand u scrut)
         ~title:("rewrite with " ^ fst fn)
   | None -> None
@@ -148,7 +154,9 @@ let findings u ~loc ~matched ~ok_pat ~x ~e_ok ~err_pat ~er ~e_err =
         Option.bind matched (fun (m, s) ->
             if arm_coerced m then None
             else
-              Some (Fix.safe m.exp_loc (Unit.operand u s) ~title:"use the scrutinee"))
+              Some
+                (Fix.safe m.exp_loc (Unit.operand u s)
+                   ~title:"use the scrutinee"))
       in
       [ Finding.v ?fix ~loc identity_message ]
   | false, true ->
@@ -160,8 +168,7 @@ let findings u ~loc ~matched ~ok_pat ~x ~e_ok ~err_pat ~er ~e_err =
   | true, false ->
       let fix =
         Option.bind matched (fun (m, s) ->
-            lambda_fix u m ~fn:result_map_error ~pat:err_pat ~ee:e_err
-              ~scrut:s)
+            lambda_fix u m ~fn:result_map_error ~pat:err_pat ~ee:e_err ~scrut:s)
       in
       [ Finding.v ?fix ~loc map_error_message ]
   | false, false -> []

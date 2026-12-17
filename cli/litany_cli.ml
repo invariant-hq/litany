@@ -64,7 +64,7 @@ let tool ~name ~catalog =
 let clash catalog =
   let claimed = Hashtbl.create 128 in
   let exception Clash of string * (int * Litany.Rule.t) * (int * Litany.Rule.t)
-  in
+    in
   let claim entry n =
     match Hashtbl.find_opt claimed n with
     | Some first -> raise_notrace (Clash (n, first, entry))

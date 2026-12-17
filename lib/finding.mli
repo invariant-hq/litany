@@ -8,8 +8,8 @@
     A finding pairs a location in a unit's editable source with a message,
     optionally a {!Fix.t}. Rules construct findings with {!v} and return them
     from their callbacks; everything else about a finding's life — the emitting
-    rule's name, whether it survives the emit contract — is
-    decided by the engine, not encoded here.
+    rule's name, whether it survives the emit contract — is decided by the
+    engine, not encoded here.
 
     {b The emit contract} (enforced by the engine, stated here because it is the
     contract of {!val:loc}): a finding is kept only if its location is (a)
@@ -26,11 +26,10 @@
     is waived: findings are kept under (a)–(c) alone and the summary notes the
     reduced guarantee for that unit. Offset-inconsistent findings degrade to
     line-anchored renderings without carets and lose their fixes; everything
-    else failing the contract is dropped and counted, never rendered.
-    Findings are deduplicated by (rule, location, message) — the rule name
-    paired by the engine at the report seam ([Engine.Report]), never a field
-    here. There is no severity: every finding prints in the one form
-    [Warning 0 [rule]:]. *)
+    else failing the contract is dropped and counted, never rendered. Findings
+    are deduplicated by (rule, location, message) — the rule name paired by the
+    engine at the report seam ([Engine.Report]), never a field here. There is no
+    severity: every finding prints in the one form [Warning 0 [rule]:]. *)
 
 (** {1:findings Findings} *)
 

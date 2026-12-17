@@ -69,9 +69,7 @@ let compare_candidates c c' =
 
 let plan ?(unsafe = false) cands =
   let wanted c =
-    match Fix.applicability c.fix with
-    | Fix.Safe -> true
-    | Fix.Unsafe -> unsafe
+    match Fix.applicability c.fix with Fix.Safe -> true | Fix.Unsafe -> unsafe
   in
   let candidates, excluded = List.partition wanted cands in
   let candidates = List.stable_sort compare_candidates candidates in

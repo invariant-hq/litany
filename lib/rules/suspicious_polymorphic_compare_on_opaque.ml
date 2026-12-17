@@ -8,7 +8,9 @@ open Litany
 let meta =
   Rule.meta ~name:"suspicious-polymorphic-compare-on-opaque"
     ~group:Rule.Suspicious ~since:"1.0" ~fix:Rule.Never
-    ~summary:"polymorphic comparison of a Set, Map, Hashtbl, Buffer, Dynarray, or Seq value"
+    ~summary:
+      "polymorphic comparison of a Set, Map, Hashtbl, Buffer, Dynarray, or Seq \
+       value"
     ~doc:
       {|`Set.Make` and `Map.Make` build balanced trees whose shape depends on
 insertion history, and `Hashtbl.t` is a mutable record of bucket arrays:

@@ -60,7 +60,9 @@ let status rep =
   | _ -> "unexpected"
 
 let dead name = name ^ " is unused"
-let dead_by name user = Printf.sprintf "%s is used only by unused code (%s)" name user
+
+let dead_by name user =
+  Printf.sprintf "%s is used only by unused code (%s)" name user
 
 let metadata =
   group "metadata"

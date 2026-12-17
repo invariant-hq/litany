@@ -96,8 +96,8 @@ let message a f =
     match String.rindex_opt a '.' with Some i -> String.sub a 0 i | None -> a
   in
   Printf.sprintf
-    "polymorphic comparison reads the representation of the abstract type \
-     %s; use %s.%s"
+    "polymorphic comparison reads the representation of the abstract type %s; \
+     use %s.%s"
     a m f
 
 let rule =

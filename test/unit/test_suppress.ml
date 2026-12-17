@@ -118,8 +118,7 @@ let payload_tests =
           equal string
             "unknown attribute \"litany.alow\" (did you mean \"litany.allow\"?)"
             (M.message m));
-      test "an unknown litany attribute far from allow gets no hint"
-        (fun () ->
+      test "an unknown litany attribute far from allow gets no hint" (fun () ->
           let m = one_malformed {|let a = (1 [@litany.frobnicate "r: x"])|} in
           equal string "unknown attribute \"litany.frobnicate\"" (M.message m));
       test "litany.root is retired and names its replacement" (fun () ->

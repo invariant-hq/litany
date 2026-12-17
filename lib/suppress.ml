@@ -4,12 +4,7 @@
   ---------------------------------------------------------------------------*)
 
 module Directive = struct
-  type t = {
-    rule : string;
-    reason : string;
-    scope : Span.t;
-    span : Span.t;
-  }
+  type t = { rule : string; reason : string; scope : Span.t; span : Span.t }
 
   let rule d = d.rule
   let reason d = d.reason

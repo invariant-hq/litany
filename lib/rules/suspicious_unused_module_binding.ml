@@ -73,10 +73,7 @@ let empty_shadow u m =
           {
             mb_id = Some id;
             mb_expr =
-              {
-                mod_desc = Typedtree.Tmod_structure { str_items = []; _ };
-                _;
-              };
+              { mod_desc = Typedtree.Tmod_structure { str_items = []; _ }; _ };
             _;
           } ->
           Ident.same id m

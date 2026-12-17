@@ -6,9 +6,9 @@
 (** [if] whose two branches are written identically.
 
     Reports every [if c then A else B] of a non-preprocessed unit where the
-    branches' source slices are identical after whitespace normalization
-    outside literals:
-    the conditional decides nothing, and one branch was likely meant to differ.
+    branches' source slices are identical after whitespace normalization outside
+    literals: the conditional decides nothing, and one branch was likely meant
+    to differ.
 
     Equality is normalized source text, nothing deeper: comment-only differences
     and spelling differences ([L.map] vs [List.map]) deliberately do not fire —

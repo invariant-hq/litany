@@ -6,11 +6,11 @@
 (** Exported values only their own unit uses.
 
     A cross-module ([Litany.Rule.project]) rule over [dead-code]'s graph
-    ([Project_facts]): under [closed-world], each live exported value every
-    user of which lies in its own unit. Never on a declaration [dead-code]
-    reports; an allow for [dead-code] does not exempt a declaration. In the
-    open world it reports nothing: every export is a root. Withheld (with
-    the blockers named) whenever any roster unit is a fact-skip. *)
+    ([Project_facts]): under [closed-world], each live exported value every user
+    of which lies in its own unit. Never on a declaration [dead-code] reports;
+    an allow for [dead-code] does not exempt a declaration. In the open world it
+    reports nothing: every export is a root. Withheld (with the blockers named)
+    whenever any roster unit is a fact-skip. *)
 
 val rule : Litany.Rule.t
 (** [rule] is [unused-export], open-world. *)

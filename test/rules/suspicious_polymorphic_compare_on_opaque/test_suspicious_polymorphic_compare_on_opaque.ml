@@ -43,13 +43,15 @@ let () =
               let line =
                 (Litany.Finding.loc f).Litany.Location.loc_start.Lexing.pos_lnum
               in
-              equal ~msg:(Printf.sprintf "message at line %d" line) string
+              equal
+                ~msg:(Printf.sprintf "message at line %d" line)
+                string
                 (if List.mem line seq_lines then
                    "polymorphic comparison of a Seq.t compares closures and \
                     raises Invalid_argument; use Seq.equal or Seq.compare"
                  else
-                   "polymorphic comparison reads an opaque representation, \
-                    not its contents")
+                   "polymorphic comparison reads an opaque representation, not \
+                    its contents")
                 (Litany.Finding.message f))
             (Litany.Engine.Report.findings (Support.report rule ~source ~cmt)));
     ]

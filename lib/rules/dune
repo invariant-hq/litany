@@ -13,4 +13,3 @@
  ; stays for the project-rule support module [project_facts], whose
  ; interface deliberately speaks raw [Shape.Uid.t] without the facade.
  (libraries compiler-libs.common litany))
-

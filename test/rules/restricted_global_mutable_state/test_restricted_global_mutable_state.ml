@@ -49,8 +49,18 @@ let () =
              5.5) or create it in the caller"
           in
           equal (list string)
-            [ state; state; state; state; state; state; lazy_; lazy_; state;
-              state ]
+            [
+              state;
+              state;
+              state;
+              state;
+              state;
+              state;
+              lazy_;
+              lazy_;
+              state;
+              state;
+            ]
             (List.map
                (fun (_, f) -> Litany.Finding.message f)
                (Litany.Engine.Report.findings rep)));

@@ -3,8 +3,7 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-(** References to [Format.str_formatter], the initial domain's buffer
-    formatter.
+(** References to [Format.str_formatter], the initial domain's buffer formatter.
 
     Reports each identifier resolving to [Stdlib.Format.str_formatter] or
     [Stdlib.Format.flush_str_formatter] in Library-kind units: a buffer shared
@@ -14,8 +13,8 @@
     corruption surfaces in the innocent writer. [str_formatter] is the initial
     domain's while [flush_str_formatter] flushes the current domain's, so on a
     spawned domain the print-then-flush pair returns [""] — verified, OCaml
-    5.5.2. [Format.asprintf] is the replacement. Identity is the declaration
-    UID — aliases and [open]s fire, a shadowing local [Format] never does. Units
+    5.5.2. [Format.asprintf] is the replacement. Identity is the declaration UID
+    — aliases and [open]s fire, a shadowing local [Format] never does. Units
     without kind metadata and executables stay silent. No fix. *)
 
 val rule : Litany.Rule.t

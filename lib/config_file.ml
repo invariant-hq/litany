@@ -373,8 +373,7 @@ let parse_per_path ~line ~col items =
   | None, _, _ -> fail line col "(per-path ...) requires (paths ...)"
   | _, None, _ -> fail line col "(per-path ...) requires (ignore ...)"
   | _, _, None -> fail line col "(per-path ...) requires (reason ...)"
-  | Some globs, Some ignored, Some reason ->
-      { Per_path.globs; ignored; reason }
+  | Some globs, Some ignored, Some reason -> { Per_path.globs; ignored; reason }
 
 let top_candidates = [ "lint"; "litany-config"; "per-path"; "rule" ]
 let is_digits s = s <> "" && String.for_all (fun ch -> ch >= '0' && ch <= '9') s

@@ -149,8 +149,7 @@ let eio_bearing (region : Typedtree.expression) =
       Tast_iterator.expr =
         (fun sub (x : Typedtree.expression) ->
           (match x.exp_desc with
-          | Typedtree.Texp_apply (head, _) when eio_head head ->
-              found := true
+          | Typedtree.Texp_apply (head, _) when eio_head head -> found := true
           | _ -> ());
           if not !found then default.expr sub x);
     }

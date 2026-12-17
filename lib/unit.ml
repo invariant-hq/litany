@@ -772,6 +772,7 @@ let import_dir u name =
       if String.equal r.unit_name name then Option.map Filename.dirname r.file
       else None)
     (Naming.Resolver.reads u.resolver)
+
 let implementation u = u.implementation
 let scope u = u.scope
 let resolver u = u.resolver
@@ -892,7 +893,6 @@ let use_index u =
 
 let uses u uid =
   Option.value ~default:[] (Shape.Uid.Tbl.find_opt (use_index u) uid)
-
 
 (* {1 Module-use index}
 

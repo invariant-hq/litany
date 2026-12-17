@@ -118,8 +118,8 @@ let rule =
                     (not (Pat.occurs self step))
                     && (not (Pat.occurs tl step))
                     && (match scrut_param with
-                       | Some sp -> not (Pat.occurs sp step)
-                       | None -> true)
+                      | Some sp -> not (Pat.occurs sp step)
+                      | None -> true)
                     && List_recursion.is_selfcall u ~self ~expected call)
               in
               if ok = Some true then
