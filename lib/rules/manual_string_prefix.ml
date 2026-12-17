@@ -35,8 +35,8 @@ place or let-bound — the finding covers the pair, and the safe fix replaces bo
 (or its negation): `starts_with` is false exactly when the guard is.
 A strict guard (`String.length s > n`) says more than `starts_with` does,
 so it is kept and the safe fix replaces only the comparison; so is a
-standard guard whose let-bound length has no use outside the pair, which
-the rewrite would otherwise leave unused. Without a
+standard guard where a let-bound length, of `s` or of the prefix, has no use
+outside the pair, which the rewrite would otherwise leave unused. Without a
 guard the fix is unsafe: the old form raised `Invalid_argument` on a short
 `s` where `starts_with` returns `false` (and there is none when the
 comparison holds the last use of a let-bound length). The fix writes `String.starts_with`
@@ -183,7 +183,7 @@ let cmp u (node : Typedtree.expression) =
           | Some _ | None -> None))
 
 (* Guards. [String.length s REL n], either operand order, normalized to
-   [`Ge | `Gt | `Lt | `Le] with the length on the left. *)
+   [`Ge | `Gt | `Lt | `Le] with the length on the left, and that length. *)
 let relation u (g : Typedtree.expression) c =
   match Pat.run comparison u g (fun op a b -> (op, a, b)) with
   | None -> None
@@ -210,8 +210,9 @@ let relation u (g : Typedtree.expression) c =
             match definition u id with Some d -> direct d | None -> false)
         | _ -> false
       in
-      if length_s a && same u b c.len then rel ~flip:false
-      else if length_s b && same u a c.len then rel ~flip:true
+      let guard length ~flip = Option.map (fun r -> (r, length)) (rel ~flip) in
+      if length_s a && same u b c.len then guard a ~flip:false
+      else if length_s b && same u a c.len then guard b ~flip:true
       else None
 
 let and_ = Pat.(apply (ident "Stdlib.(&&)") (__ ^:: __ ^:: nil))
@@ -223,6 +224,7 @@ type guard = {
   standard : bool;  (** the guard is exactly [not (starts_with)]'s domain *)
   negated : bool;  (** the right operand is the comparison under [not] *)
   conj : bool;  (** [&&] rather than [||] *)
+  length : Typedtree.expression;  (** the guard's length of [s] *)
 }
 
 (* [guarded ctx c] is the [&&]/[||] node whose left operand is [c]'s
@@ -252,7 +254,7 @@ let guarded ctx c =
           Option.bind negated (fun n ->
               Option.map (fun rel -> (n, rel)) (relation u g c))
         with
-        | Some (negated, rel) ->
+        | Some (negated, (rel, length)) ->
             let standard =
               match (conj, rel) with
               | true, `Ge | false, `Lt -> Some true
@@ -260,7 +262,7 @@ let guarded ctx c =
               | _ -> None
             in
             Option.map
-              (fun standard -> { whole = x; standard; negated; conj })
+              (fun standard -> { whole = x; standard; negated; conj; length })
               standard
         | _ -> None)
   in
@@ -328,11 +330,12 @@ let uses id walk =
   walk iterator;
   !n
 
-(* [last_use u replaced c] is [true] when [c]'s length is a variable whose
+(* [last_use u replaced length] is [true] when [length] is a variable whose
    every use lies inside [replaced]: the rewrite would leave its binding
    unused (warning 26, an error under dune's strict set). *)
-let last_use u (replaced : Typedtree.expression) c =
-  match c.len.exp_desc with
+let last_use u (replaced : Typedtree.expression) (length : Typedtree.expression)
+    =
+  match length.exp_desc with
   | Typedtree.Texp_ident (Path.Pident id, _, _) ->
       uses id (fun it -> it.Tast_iterator.structure it (Unit.implementation u))
       = uses id (fun it -> it.Tast_iterator.expr it replaced)
@@ -348,7 +351,7 @@ let rule =
       | Some g
         when g.standard
              && Bool.equal g.conj (Bool.equal c.positive (not g.negated))
-             && not (last_use u g.whole c) ->
+             && not (List.exists (last_use u g.whole) [ c.len; g.length ]) ->
           (* The guard is [starts_with]'s own domain: the pair goes. *)
           let positive = Bool.equal c.positive (not g.negated) in
           let fix = fix u ~safe:true g.whole c ~positive in
@@ -361,7 +364,7 @@ let rule =
           [ Finding.v ?fix ~loc:e.exp_loc (message c.kind) ]
       | None ->
           let fix =
-            if last_use u e c then None
+            if last_use u e c.len then None
             else fix u ~safe:false e c ~positive:c.positive
           in
           [ Finding.v ?fix ~loc:e.exp_loc (message c.kind) ])

@@ -316,6 +316,9 @@
 
 ### Fixes
 
+- `manual-string-prefix` keeps the length guard when the rewrite would
+  leave a let-bound `String.length s` unused, which did not compile under
+  dune's default warnings.
 - `redundant-guard-true` has no fix for a guard under an attribute, which
   deleting the guard gave to the pattern.
 - A fix keeps the parentheses of an operand that holds one in a character

@@ -130,3 +130,9 @@ let n10 s =
 let n11 s =
   let ( = ) _ _ = false in
   String.sub s 0 2 = "./"
+
+(* The guard holds the only use of [s]'s let-bound length: without it [n]
+   would be unused, so it is kept. *)
+let l1 s =
+  let n = String.length s in
+  n >= 4 && String.sub s 0 4 = "http" (* FIRE *)
