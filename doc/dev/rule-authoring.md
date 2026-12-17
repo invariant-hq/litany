@@ -240,6 +240,16 @@ a different number of times, a float semantics) or a type, take the
 same pieces and `Fix.downgrade` the fix, or build an Unsafe one from a
 string with `Fix.unsafe`.
 
+Types are the easy one to miss. The type checker reads in order and
+uses what it already knows: in `match o with Some x -> Some x.a | None
+-> None` it knows `x` when it reads `x.a`, in `Option.map (fun x -> x.a)
+o` it does not, and `a` is then the last record's field of that name. A
+`match` of values can be polymorphic where a call cannot. A rule that
+moves code states the forms it accepts and downgrades the rest:
+`Plain_expr` holds that list for the rules that turn a `match` into a
+call or an `if`. Each case where the rewrite would be wrong is a line in
+the fixture, unchanged in the golden.
+
 ## Registration
 
 Three additions, all in `lib/rules/`:

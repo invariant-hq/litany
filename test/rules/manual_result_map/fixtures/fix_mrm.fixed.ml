@@ -82,3 +82,12 @@ type wide = [ `A | `B ]
 
 let k1 (r : (int, narrow) result) : (int, wide) result =
   match r with Ok x -> Ok (x + 1) | Error e -> Error (e :> wide)
+
+(* The function is typed before the result, and a written type would be lost:
+   no safe fix. *)
+type r = { a : int }
+type s = { a : string }
+
+let d1 (r : (r, unit) result) = match r with Ok x -> Ok x.a | Error e -> Error e (* FIRE *)
+let d2 (r : (unit, r) result) = match r with Ok x -> Ok x | Error e -> Error e.a (* FIRE *)
+let d3 r = match r with Ok x -> Ok (x + 1) | Error (e : int) -> Error e (* FIRE *)

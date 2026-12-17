@@ -29,7 +29,9 @@ and the `function` form. Effectful or raising defaults, transforming
 (`Some x -> (x :> t)`) included — guards, unused payloads, and
 user-defined `Some`/`None` constructors deliberately do not fire. The
 fix rewrites the match form to `Option.value o ~default:D` where the
-sources slice cleanly and no comment of the arms would be deleted;
+sources slice cleanly and no comment, type annotation or attribute of the
+arms would be deleted. It is unsafe where `D` is a constructor that a later
+type also declares, or where the match defines a polymorphic value;
 `Option.value` is spelled as it resolves at the match,
 `Stdlib.Option.value` under a local or opened `Option` module. The
 `function` form has no scrutinee to name and ships none.
@@ -100,14 +102,16 @@ let returned_unchanged (e : Typedtree.expression) x p =
 let option_value = Fix.value "Stdlib.Option.value"
 
 (* The fix replaces the whole match: the engine proves its pieces —
-   [Option.value] spelled as it resolves at the match, no comment of the
-   arms deleted. *)
-let fix u (e : Typedtree.expression) scrut d =
-  Fix.safe e.exp_loc
+   [Option.value] spelled as it resolves at the match, no comment, type or
+   attribute of the arms deleted. *)
+let fix ctx (e : Typedtree.expression) scrut d =
+  let u = Ctx.unit ctx in
+  Plain_expr.rewrite e
     (Unit.delimit u e
        ((Fix.name option_value :: Fix.tok " " :: Unit.operand u scrut)
        @ (Fix.tok " ~default:" :: Unit.operand u d)))
     ~title:"rewrite with Option.value"
+    ~safe:(Plain_expr.is u d && not (Plain_expr.generalised ctx e))
 
 let rule =
   Rule.expr
@@ -128,7 +132,7 @@ let rule =
   in
   match match_hit with
   | Some (scrut, x, p, d) when returned_unchanged e x p && trivial d ->
-      [ Finding.v ~fix:(fix u e scrut d) ~loc:e.exp_loc message ]
+      [ Finding.v ~fix:(fix ctx e scrut d) ~loc:e.exp_loc message ]
   | Some _ -> []
   | None -> (
       let fn_hit =

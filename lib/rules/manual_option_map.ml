@@ -27,12 +27,19 @@ constructors, and `Some` arms that do not rebuild `Some` (`Option.bind`
 territory) deliberately do not fire. The fix rewrites the match form to
 `Option.map (fun x -> E) o` — the tighter `Option.map f o` when `E` is
 exactly `f x` for an identifier `f` other than `x` and no operator, and
-the scrutinee alone for the degenerate rebuild — where the sources slice cleanly, no
-comment of the arms would be deleted, and no arm is coerced as a whole;
+the scrutinee alone for the degenerate rebuild — where the sources slice cleanly and no
+comment, type annotation or attribute of the arms would be deleted;
 `Option.map` is spelled as it resolves at the match, `Stdlib.Option.map`
 under a local or opened `Option` module. A coerced payload (`Some (x :> t)`) is a
 transformation, not the degenerate rebuild. The `function` form has no
 scrutinee to name and ships none.
+
+The type checker reads `fun x -> E` before it knows the type of `x`, so
+the rewrite with `Option.map` is safe only when `E` is made of variables,
+constants, tuples, constructors and fields that are the last of their name,
+calls with all their arguments in order, `if` and `fun`. With anything else
+in `E`, such as a `match` or a `let`, or where the match defines a
+polymorphic value, the fix is unsafe.
 
 References: OCaml 5.5 stdlib, `option.mli:48`: "[map f o] is [None] if [o]
 is [None] and [Some (f v)] if [o] is [Some v]." Clippy `manual_map`; for
@@ -88,25 +95,26 @@ let is_var u x ee =
   | Some p -> Path.same p (Path.Pident x)
   | None -> false
 
-(* An arm coerced as a whole ([(Some x :> t)], [(None :> t)]) types the
-   match as the coercion target, which neither the scrutinee nor an
-   [Option.map] rewrite has: such matches ship no fix. *)
-let arm_coerced (e : Typedtree.expression) =
-  match e.exp_desc with
-  | Typedtree.Texp_match (_, cases, _, _) ->
-      List.exists (fun (c : _ Typedtree.case) -> coerced c.c_rhs) cases
-  | _ -> false
-
 (* [E] is exactly [f x] for an identifier [f] other than [x] itself: the
    tighter [Option.map f o] rewrite ([f] is a bare identifier, so the
    only way it could use [x] is being [x]). An operator's slice is not
-   always its name: the [-] of [-x] is [( ~- )]. *)
+   always its name: the [-] of [-x] is [( ~- )]. A label left out of the
+   call, or a type or an attribute written in it, needs the lambda. *)
 let tight_shape = Pat.(apply (as__ var) (var ^:: nil))
+let bare (e : Typedtree.expression) = e.exp_extra = [] && e.exp_attributes = []
+
+let bare_call (e : Typedtree.expression) =
+  bare e
+  &&
+  match e.exp_desc with
+  | Texp_apply (_, [ (Nolabel, Arg a) ]) -> bare a
+  | _ -> false
 
 let tight u x ee =
   match Pat.run tight_shape u ee (fun fe fp ap -> (fe, fp, ap)) with
   | Some (fe, fp, ap)
-    when Path.same ap (Path.Pident x)
+    when bare_call ee
+         && Path.same ap (Path.Pident x)
          && (not (Path.same fp (Path.Pident x)))
          && not (Operator_name.is_operator (Path.last fp)) ->
       Some (Unit.operand u fe)
@@ -115,12 +123,12 @@ let tight u x ee =
 let option_map = Fix.value "Stdlib.Option.map"
 
 (* Every fix replaces the whole match: the engine proves its pieces —
-   [Option.map] spelled as it resolves at the match, no comment of the arms
-   deleted. A match coerced as a whole ships no fix. *)
-let build_fix u (e : Typedtree.expression) ~scrut ~pat ~x ~ee ~identity =
+   [Option.map] spelled as it resolves at the match, no comment, type or
+   attribute of the arms deleted. *)
+let build_fix ctx (e : Typedtree.expression) ~scrut ~pat ~x ~ee ~identity =
+  let u = Ctx.unit ctx in
   let o = Unit.operand u scrut in
-  if arm_coerced e then None
-  else if identity then Some (Fix.safe e.exp_loc o ~title:"use the scrutinee")
+  if identity then Some (Fix.safe e.exp_loc o ~title:"use the scrutinee")
   else
     let map = Fix.name option_map and space = Fix.tok " " in
     let rewrite =
@@ -141,8 +149,11 @@ let build_fix u (e : Typedtree.expression) ~scrut ~pat ~x ~ee ~identity =
     in
     Option.map
       (fun pieces ->
-        Fix.safe e.exp_loc (Unit.delimit u e pieces)
-          ~title:"rewrite with Option.map")
+        Plain_expr.rewrite e (Unit.delimit u e pieces)
+          ~title:"rewrite with Option.map"
+          ~safe:
+            (Plain_expr.is u ~bound:(x, pat.Typedtree.pat_type) ee
+            && not (Plain_expr.generalised ctx e)))
       rewrite
 
 let rule =
@@ -153,7 +164,7 @@ let rule =
   | Some (scrut, pat, x, ee) ->
       let identity = is_var u x ee in
       let message = if identity then identity_message else map_message in
-      let fix = build_fix u e ~scrut ~pat ~x ~ee ~identity in
+      let fix = build_fix ctx e ~scrut ~pat ~x ~ee ~identity in
       [ Finding.v ?fix ~loc:e.exp_loc message ]
   | None -> (
       match Pat.run function_form u e (fun p x ee -> (p, x, ee)) with

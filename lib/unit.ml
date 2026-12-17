@@ -1464,6 +1464,7 @@ let resolves u env ~modules (n : Fix.name) =
         name
   | Fix.Nil -> modules = [] && Naming.Scope.resolves_nil u.scope env
 
+let denotes u = Naming.Scope.denotes u.scope
 let declares u = Naming.Scope.declares u.scope
 
 (* The candidate qualifications, shortest first: none, then each longer

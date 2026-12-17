@@ -33,11 +33,12 @@ spelling `Ok`/`Error` deliberately do not fire; a coerced payload
 transformation, not an identity. The fix rewrites the
 match form to `Result.map (fun x -> E) r` / `Result.map_error (fun e ->
 E) r` (the scrutinee alone for the double identity) where the sources
-slice cleanly, no comment of the arms would be deleted, and no arm is
-coerced as a whole; the function is spelled as it resolves at the match,
+slice cleanly and no comment, type annotation or attribute of the arms
+would be deleted; the function is spelled as it resolves at the match,
 `Stdlib.Result.map` under a local or opened `Result` module. The
 `function` form has no scrutinee to
-name and ships none.
+name and ships none. The fix is safe for the same `E` as
+`manual-option-map`'s.
 
 References: OCaml 5.5 stdlib, `result.mli:66`: "[map f r] is [Ok (f v)] if
 [r] is [Ok v] and [r] if [r] is [Error _]."; `result.mli:75-76`:
@@ -107,39 +108,31 @@ let is_var u x ee =
   | Some p -> Path.same p (Path.Pident x)
   | None -> false
 
-(* An arm coerced as a whole ([(Error e :> (_, wide) result)]) types the
-   match as the coercion target, which no rewrite keeps: no fix. *)
-let arm_coerced (m : Typedtree.expression) =
-  match m.exp_desc with
-  | Typedtree.Texp_match (_, cases, _, _) ->
-      List.exists (fun (c : _ Typedtree.case) -> coerced c.c_rhs) cases
-  | _ -> false
-
-(* Every fix replaces the whole match: the engine proves its pieces — the
-   function spelled as it resolves at the match, no comment of the arms
-   deleted. A match coerced as a whole ships no fix. *)
-let safe u (m : Typedtree.expression) pieces ~title =
-  if arm_coerced m then None
-  else Some (Fix.safe m.exp_loc (Unit.delimit u m pieces) ~title)
-
 (* One arm's lambda rewrite. The body is written raw ([Unit.written]): a
    lambda body is terminal, so it needs no delimiting, and wrapping it
    would only add noise — or a second pair around a body the author
    already parenthesized. The scrutinee is an operand. *)
-let lambda_fix u (m : Typedtree.expression) ~fn ~pat ~ee ~scrut =
+let lambda_fix ctx (m : Typedtree.expression) ~fn ~pat ~x ~ee ~scrut =
+  let u = Ctx.unit ctx in
   match Pat.bound_var pat with
   | Some (name, _) ->
-      safe u m
-        ([
-           Fix.name (snd fn);
-           Fix.tok " (fun ";
-           Fix.src name.Location.loc;
-           Fix.tok " -> ";
-           Unit.written u ee;
-           Fix.tok ") ";
-         ]
-        @ Unit.operand u scrut)
-        ~title:("rewrite with " ^ fst fn)
+      let pieces =
+        [
+          Fix.name (snd fn);
+          Fix.tok " (fun ";
+          Fix.src name.Location.loc;
+          Fix.tok " -> ";
+          Unit.written u ee;
+          Fix.tok ") ";
+        ]
+        @ Unit.operand u scrut
+      in
+      Some
+        (Plain_expr.rewrite m (Unit.delimit u m pieces)
+           ~title:("rewrite with " ^ fst fn)
+           ~safe:
+             (Plain_expr.is u ~bound:(x, pat.Typedtree.pat_type) ee
+             && not (Plain_expr.generalised ctx m)))
   | None -> None
 
 let result_map = ("Result.map", Fix.value "Stdlib.Result.map")
@@ -147,28 +140,28 @@ let result_map_error = ("Result.map_error", Fix.value "Stdlib.Result.map_error")
 
 (* [matched] is the match expression and its scrutinee in the match form;
    the function form has neither, and ships no fix. *)
-let findings u ~loc ~matched ~ok_pat ~x ~e_ok ~err_pat ~er ~e_err =
+let findings ctx ~loc ~matched ~ok_pat ~x ~e_ok ~err_pat ~er ~e_err =
+  let u = Ctx.unit ctx in
   match (is_var u x e_ok, is_var u er e_err) with
   | true, true ->
       let fix =
-        Option.bind matched (fun (m, s) ->
-            if arm_coerced m then None
-            else
-              Some
-                (Fix.safe m.exp_loc (Unit.operand u s)
-                   ~title:"use the scrutinee"))
+        Option.map
+          (fun ((m : Typedtree.expression), s) ->
+            Fix.safe m.exp_loc (Unit.operand u s) ~title:"use the scrutinee")
+          matched
       in
       [ Finding.v ?fix ~loc identity_message ]
   | false, true ->
       let fix =
         Option.bind matched (fun (m, s) ->
-            lambda_fix u m ~fn:result_map ~pat:ok_pat ~ee:e_ok ~scrut:s)
+            lambda_fix ctx m ~fn:result_map ~pat:ok_pat ~x ~ee:e_ok ~scrut:s)
       in
       [ Finding.v ?fix ~loc map_message ]
   | true, false ->
       let fix =
         Option.bind matched (fun (m, s) ->
-            lambda_fix u m ~fn:result_map_error ~pat:err_pat ~ee:e_err ~scrut:s)
+            lambda_fix ctx m ~fn:result_map_error ~pat:err_pat ~x:er ~ee:e_err
+              ~scrut:s)
       in
       [ Finding.v ?fix ~loc map_error_message ]
   | false, false -> []
@@ -197,7 +190,7 @@ let rule =
   in
   match match_hit with
   | Some (scrut, ok_pat, x, e_ok, err_pat, er, e_err) ->
-      findings u ~loc:e.exp_loc
+      findings ctx ~loc:e.exp_loc
         ~matched:(Some (e, scrut))
         ~ok_pat ~x ~e_ok ~err_pat ~er ~e_err
   | None -> (
@@ -217,5 +210,5 @@ let rule =
           let loc =
             if e.exp_loc.Location.loc_ghost then first.pat_loc else e.exp_loc
           in
-          findings u ~loc ~matched:None ~ok_pat ~x ~e_ok ~err_pat ~er ~e_err
+          findings ctx ~loc ~matched:None ~ok_pat ~x ~e_ok ~err_pat ~er ~e_err
       | None -> [])

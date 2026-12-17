@@ -316,6 +316,9 @@
 
 ### Fixes
 
+- `manual-option-map`, `manual-result-map`, `manual-option-value` and
+  `redundant-match-bool` mark a fix unsafe where the rewritten code would be
+  typed without a type it needed, such as `x.a` in `Option.map (fun x -> x.a) o`.
 - A safe fix that would delete a type annotation or an attribute is
   withheld, as is one that deletes a name a module bound to its own
   value: under `module F (L : module type of List)`, `L.concat (L.map f

@@ -81,3 +81,13 @@ type wide = [ `A | `B ]
 let fallback : wide = `B
 let k1 (o : narrow option) =
   match o with Some x -> (x :> wide) | None -> fallback
+
+(* No safe fix where the match gives the default its type, where a written type
+   would be lost, or where the value is polymorphic. *)
+type t = A | B
+type u = A
+
+let d1 o : t = match o with Some x -> x | None -> A (* FIRE *)
+let d2 o = match o with Some (x : int option) -> x | None -> None (* FIRE *)
+let idf : ('a -> 'a) option = None
+let d3 = match idf with Some f -> f | None -> Fun.id (* FIRE *)

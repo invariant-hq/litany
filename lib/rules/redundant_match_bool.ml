@@ -35,7 +35,9 @@ variants, and matches carrying effect handlers deliberately do not
 fire. The fix rewrites the match form to `if`/`else` (the `function`
 form has no scrutinee to build the condition from and ships none); it
 applies only when the scrutinee's and both arms' source slices cleanly
-and no comment sits outside them, where the rewrite would delete it.
+and no comment, type annotation or attribute sits outside them, where the
+rewrite would delete it. Where the `false` arm comes first, the fix is
+safe only for a `true` arm that `manual-option-map` would move.
 
 References: Clippy `match_bool` (pedantic), zanuda `match_bool`, and
 camelot `MatchBool` report every two-case boolean match; this rule
@@ -94,15 +96,20 @@ let function_form =
 
 (* The rewrite keeps only the three slices: a comment between them (after
    [with], before an arm) would be deleted, so it withholds the fix, not
-   the finding. *)
+   the finding. The arm written first is typed first, and the other one at
+   its type: a [true] arm that moves to the front must not need it. *)
 let report u (m : Typedtree.expression) (c, t, f) =
   let fix =
-    Fix.safe m.Typedtree.exp_loc
+    Plain_expr.rewrite m
       (Unit.delimit u m
          ((Fix.tok "if " :: Unit.operand u c)
          @ (Fix.tok " then " :: Unit.operand u t)
          @ (Fix.tok " else " :: Unit.operand u f)))
       ~title:"rewrite as if-then-else"
+      ~safe:
+        (t.Typedtree.exp_loc.loc_start.pos_cnum
+         < f.Typedtree.exp_loc.loc_start.pos_cnum
+        || Plain_expr.is u t)
   in
   [ Finding.v ~fix ~loc:m.Typedtree.exp_loc message ]
 

@@ -77,7 +77,7 @@ type narrow = [ `A ]
 type wide = [ `A | `B ]
 
 let k1 (o : narrow option) : wide option =
-  Option.map (fun x -> (x :> wide)) o (* FIRE *)
+  match o with Some x -> Some (x :> wide) | None -> None (* FIRE *)
 
 (* A unary minus is [( ~- )] applied, but its slice is [-], which names
    subtraction: the fix keeps the application. *)
@@ -88,3 +88,66 @@ let u2 o = Option.map (fun x -> (-.x)) o (* FIRE *)
 let g _ o = o
 let h _ = Some 1
 let l1 = Option.map (fun x -> (x + 1)) ((g '(') @@ (h ')')) (* FIRE *)
+
+(* [Option.map (fun x -> E) o] reads [E] before it knows the type of [x]: an
+   [E] that needs it keeps its match. *)
+type r = { a : int; c : int }
+type s = { a : string }
+type never = |
+
+let d1 (o : r option) = match o with Some x -> Some x.a | None -> None (* FIRE *)
+let d2 (o : (a:int -> b:int -> int) option) =
+  match o with Some x -> Some (x ~b:1 ~a:2) | None -> None (* FIRE *)
+
+let d3 (o : < m : 'a. 'a -> 'a > option) =
+  match o with Some x -> Some (x#m 1, x#m "") | None -> None (* FIRE *)
+
+let d4 (o : (int, never) result option) =
+  match o with Some x -> Some (match x with Ok v -> v) | None -> None (* FIRE *)
+
+let d5 (o : ((int -> int) -> int) option) (f : ?k:int -> int -> int) =
+  match o with Some x -> Some (x f) | None -> None (* FIRE *)
+
+let d6 (o : ((int -> string, unit, string) format -> int -> string) option) =
+  match o with Some x -> Some (x "%d") | None -> None (* FIRE *)
+
+(* A variable that the match's types give labels or a format: a label left
+   out past the first, a function the scrutinee types, a formal label the call
+   leaves out. A labelled function of the unit is a variable too. *)
+let d11 (o : (x:int -> y:int -> z:int -> int) option) =
+  match o with Some f -> Some (f ~x:1 ~z:3) | None -> None (* FIRE *)
+
+let h (_ : (int -> string, unit, string) format -> int -> string) = Some 1
+let d12 k = match h k with Some x -> Some (k "%d" x) | None -> None (* FIRE *)
+let d13 (o : (a:int -> int) option) = match o with Some f -> Some (f 1) | None -> None [@@warning "-6"] (* FIRE *)
+let lab ~l = l + 1
+let e5 o = match o with Some x -> Some (lab x) | None -> None [@@warning "-6"] (* FIRE *)
+
+(* A match of values is polymorphic, and so is what it binds. *)
+let idf : ('a -> 'a) option = None
+let d7 = match idf with Some f -> Some (f, 1) | None -> None (* FIRE *)
+let d8 () = match idf with Some f -> Some (f 1, f "") | None -> None (* FIRE *)
+let d14 = ((match Some 1 with Some x -> Some (x, x) | None -> None), fun y -> y) (* FIRE *)
+let _ = (snd d14 1, snd d14 "")
+
+let d15 =
+  let p = match Some 1 with Some x -> Some (x, x) | None -> None (* FIRE *) in
+  (p, fun y -> y)
+
+let _ = (snd d15 1, snd d15 "")
+
+type poly = { v : 'a. ('a -> 'a) * (int * int) option }
+
+let d16 = { v = ((fun y -> y), match Some 1 with Some x -> Some (x, x) | None -> None) } (* FIRE *)
+
+(* A type or an attribute outside [E] would be lost: no fix. *)
+let d9 o = match o with Some (x : int) -> Some [ x ] | None -> None (* FIRE *)
+let d10 o = match[@warning "-4"] o with Some x -> Some (x + 1) | None -> None (* FIRE *)
+
+(* These read the same on their own. *)
+let e1 (o : r option) = Option.map (fun x -> (x.c, { a = "" }.a)) o (* FIRE *)
+(* A call is no value, so neither is the match that holds one: binding it
+   loses nothing. *)
+let e2 l = let r = Option.map ref l in r (* FIRE *)
+let e3 f o = Option.map (fun x -> (f x : int)) o (* FIRE *)
+let e4 o = Option.map (fun x -> (Printf.sprintf "%d" x, [ x ])) o (* FIRE *)

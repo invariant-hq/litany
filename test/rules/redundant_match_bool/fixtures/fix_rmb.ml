@@ -100,3 +100,11 @@ let n12 d h =
     | true -> 1
     | false -> 2
     | effect Ask, k -> Effect.Deep.continue k 3
+
+(* The [true] arm moves before the one whose type its constructor needs: no
+   safe fix. *)
+type v = P | Q of int
+type w = P
+
+let d1 c b (f : unit -> v) =
+  match c with false -> f () | true -> if b then P else Q 1 (* FIRE *)

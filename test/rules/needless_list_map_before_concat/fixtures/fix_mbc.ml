@@ -106,3 +106,8 @@ module Reversed : module type of List = struct
 end
 
 let k4 = Reversed.concat (Reversed.map dup xs) (* FIRE *)
+
+(* A name the fix writes must not be such a module's. *)
+let k5 =
+  let module List = Reversed in
+  Stdlib.List.concat (Stdlib.List.map dup xs) (* FIRE *)
