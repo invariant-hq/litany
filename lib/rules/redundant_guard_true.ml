@@ -60,10 +60,11 @@ let slice_ok s =
       else match word "true" j with None -> false | Some k -> k = n)
 
 (* The delete spans `[pattern end, guard end)`: `| p when true -> r`
-   becomes `| p -> r`. Final arm only — see the rule doc. *)
+   becomes `| p -> r`. Final arm only — see the rule doc — and never from
+   under an attribute, which would then read as the pattern's. *)
 let fix (type cat) u ~final (c : cat Typedtree.case) (g : Typedtree.expression)
     =
-  if not final then None
+  if (not final) || g.exp_attributes <> [] then None
   else
     let pat_end = c.Typedtree.c_lhs.pat_loc.Location.loc_end in
     let guard_end = g.exp_loc.Location.loc_end in

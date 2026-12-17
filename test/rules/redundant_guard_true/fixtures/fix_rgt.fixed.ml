@@ -27,6 +27,9 @@ let p5 v = match v with A -> 1 | B when false -> 2 | B -> 3 (* FIRE *)
 (* A commented guard still fires; the comment refuses the fix. *)
 let p6 f = try f () with Failure _ when (* why *) true -> 0 (* FIRE *)
 
+(* So does an attribute of the guard, which would become the pattern's. *)
+let p7 f = try f () with Failure _ when true [@warning "-8"] -> 0 (* FIRE *)
+
 (* negative: a real guard *)
 let n1 p x = match x with y when p y -> y | _ -> 0
 

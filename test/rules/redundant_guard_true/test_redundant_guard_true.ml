@@ -36,6 +36,7 @@ let () =
               always_true;
               always_false;
               always_true;
+              always_true;
             ]
             (List.map
                (fun (_, f) -> Litany.Finding.message f)

@@ -316,6 +316,8 @@
 
 ### Fixes
 
+- `redundant-guard-true` has no fix for a guard under an attribute, which
+  deleting the guard gave to the pattern.
 - A fix keeps the parentheses of an operand that holds one in a character
   literal: `(g '(') @@ (h ')')` was written bare as an argument.
 - `manual-eta-lambda` and `manual-option-map` no longer write an operator
