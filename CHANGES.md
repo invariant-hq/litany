@@ -316,6 +316,8 @@
 
 ### Fixes
 
+- A fix keeps the parentheses of an operand that holds one in a character
+  literal: `(g '(') @@ (h ')')` was written bare as an argument.
 - `manual-eta-lambda` and `manual-option-map` no longer write an operator
   in place of a function: their Safe fixes turned `fun a b -> a mod b`
   into `mod`, which does not parse, and `Some x -> Some (-x)` into

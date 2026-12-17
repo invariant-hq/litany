@@ -1202,26 +1202,125 @@ let declaration_dependencies u = u.declaration_dependencies
 
 (* {1 Source slicing} *)
 
-(* One outer bracket pair delimiting the whole slice; refuse when a string
-   literal could hide a bracket. [atomic]'s bracketed case — where a wrong
-   [false] only costs a harmless wrap. *)
+(* [scan text ~comment ~plain] reads an OCaml text: [comment i j] for each
+   outermost comment, its delimiters included, and [plain i] for each byte
+   that is neither in one nor in a string (double-quoted with escapes, or
+   quoted), a character literal or an identifier. Inside a comment, nesting
+   is counted and literals are skipped, as the lexer does. [false] when the
+   scan cannot tell: an unterminated string or comment. *)
+let scan text ~comment ~plain =
+  let len = String.length text in
+  let exception Unterminated in
+  let rec string_end i =
+    if i >= len then raise Unterminated
+    else
+      match text.[i] with
+      | '\\' -> string_end (i + 2)
+      | '"' -> i + 1
+      | _ -> string_end (i + 1)
+  in
+  (* The quoted-string opener (brace, identifier, bar), if one starts at
+     [i]: its identifier and the index after the bar. *)
+  let quoted_open i =
+    if i < len && text.[i] = '{' then begin
+      let j = ref (i + 1) in
+      while
+        !j < len && match text.[!j] with 'a' .. 'z' | '_' -> true | _ -> false
+      do
+        incr j
+      done;
+      if !j < len && text.[!j] = '|' then
+        Some (String.sub text (i + 1) (!j - i - 1), !j + 1)
+      else None
+    end
+    else None
+  in
+  let quoted_end id i =
+    let closer = "|" ^ id ^ "}" in
+    let m = String.length closer in
+    let rec go i =
+      if i + m > len then raise Unterminated
+      else if String.equal (String.sub text i m) closer then i + m
+      else go (i + 1)
+    in
+    go i
+  in
+  (* A character literal at [i] (a prime): its end, or [None] for the prime
+     of a type variable. *)
+  let char_end i =
+    if i + 2 < len && text.[i + 1] = '\\' then begin
+      let j = ref (i + 3) in
+      while !j < len && text.[!j] <> '\'' && !j - i < 6 do
+        incr j
+      done;
+      if !j < len && text.[!j] = '\'' then Some (!j + 1) else None
+    end
+    else if i + 2 < len && text.[i + 2] = '\'' then Some (i + 3)
+    else None
+  in
+  (* The primes of an identifier open no literal. *)
+  let rec ident_end i =
+    if
+      i < len
+      &&
+      match text.[i] with
+      | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '\'' | '\128' .. '\255' ->
+          true
+      | _ -> false
+    then ident_end (i + 1)
+    else i
+  in
+  (* The end of the literal or the identifier at [i], if there is one. *)
+  let skipped i =
+    match text.[i] with
+    | '"' -> Some (string_end (i + 1))
+    | '\'' -> char_end i
+    | '{' -> Option.map (fun (id, j) -> quoted_end id j) (quoted_open i)
+    | 'a' .. 'z' | 'A' .. 'Z' | '_' | '\128' .. '\255' -> Some (ident_end i)
+    | _ -> None
+  in
+  let opens i = i + 1 < len && text.[i] = '(' && text.[i + 1] = '*' in
+  let rec comment_end depth i =
+    if i + 1 >= len then raise Unterminated
+    else if opens i then comment_end (depth + 1) (i + 2)
+    else if text.[i] = '*' && text.[i + 1] = ')' then
+      if depth = 1 then i + 2 else comment_end (depth - 1) (i + 2)
+    else comment_end depth (Option.value (skipped i) ~default:(i + 1))
+  in
+  let rec code i =
+    if i < len then
+      if opens i then begin
+        let j = comment_end 1 (i + 2) in
+        comment i j;
+        code j
+      end
+      else
+        match skipped i with
+        | Some j -> code j
+        | None ->
+            plain i;
+            code (i + 1)
+  in
+  match code 0 with () -> true | exception Unterminated -> false
+
+(* One outer bracket pair delimiting the whole text. *)
 let outer_pair text =
   let len = String.length text in
   len >= 2
   && (match (text.[0], text.[len - 1]) with
-    | '(', ')' | '[', ']' | '{', '}' -> not (String.contains text '"')
+    | '(', ')' | '[', ']' | '{', '}' -> true
     | _ -> false)
   &&
-  let depth = ref 0 and ok = ref true in
-  String.iteri
-    (fun i c ->
-      (match c with
-      | '(' | '[' | '{' -> incr depth
-      | ')' | ']' | '}' -> decr depth
-      | _ -> ());
-      if !depth = 0 && i < len - 1 then ok := false)
-    text;
-  !ok && !depth = 0
+  let depth = ref 0 and closed = ref (-1) in
+  let plain i =
+    match text.[i] with
+    | '(' | '[' | '{' -> incr depth
+    | ')' | ']' | '}' ->
+        decr depth;
+        if !depth = 0 && !closed < 0 then closed := i
+    | _ -> ()
+  in
+  scan text ~comment:(fun _ _ -> ()) ~plain && !closed = len - 1
 
 (* Conservative atomicity: splicing a wrapped atom is always safe, failing
    to wrap is not, so anything unrecognized gets parentheses. *)
@@ -1234,13 +1333,13 @@ let atomic text =
   let all_token () = String.for_all is_token_char text in
   let bracketed () = outer_pair text in
   let string_literal () =
-    len >= 2
-    && text.[0] = '"'
-    && text.[len - 1] = '"'
+    (text.[0] = '"' || text.[0] = '{')
     &&
-    let quotes = ref 0 in
-    String.iter (fun c -> if c = '"' then incr quotes) text;
-    !quotes = 2
+    let alone = ref true in
+    scan text
+      ~comment:(fun _ _ -> alone := false)
+      ~plain:(fun _ -> alone := false)
+    && !alone
   in
   len > 0 && (all_token () || bracketed () || string_literal ())
 
@@ -1390,92 +1489,11 @@ let spell u env n =
     (spellings n)
 
 (* The comments of an OCaml text, outermost only, each with its
-   delimiters — or [None] when the scan cannot tell (an unterminated
-   string or comment). String literals (double-quoted with escapes, and
-   quoted strings) and
-   character literals are skipped, so a "(*" inside them is no comment;
-   inside a comment, nesting is counted and strings are skipped as the
-   lexer does. A prime that opens no character literal ([x'], ['a]) is
-   a plain character. *)
+   delimiters — or [None] when the scan cannot tell. *)
 let comments text =
-  let len = String.length text in
-  let exception Unterminated in
-  let rec string_end i =
-    if i >= len then raise Unterminated
-    else
-      match text.[i] with
-      | '\\' -> string_end (i + 2)
-      | '"' -> i + 1
-      | _ -> string_end (i + 1)
-  in
-  (* The quoted-string opener (brace, identifier, bar), if one starts at
-     [i]: its identifier and the index after the bar. *)
-  let quoted_open i =
-    if i < len && text.[i] = '{' then begin
-      let j = ref (i + 1) in
-      while
-        !j < len && match text.[!j] with 'a' .. 'z' | '_' -> true | _ -> false
-      do
-        incr j
-      done;
-      if !j < len && text.[!j] = '|' then
-        Some (String.sub text (i + 1) (!j - i - 1), !j + 1)
-      else None
-    end
-    else None
-  in
-  let quoted_end id i =
-    let closer = "|" ^ id ^ "}" in
-    let m = String.length closer in
-    let rec go i =
-      if i + m > len then raise Unterminated
-      else if String.equal (String.sub text i m) closer then i + m
-      else go (i + 1)
-    in
-    go i
-  in
-  (* A character literal at [i] (a prime): its end, or [None] for a
-     prime that is part of an identifier or a type variable. *)
-  let char_end i =
-    if i + 2 < len && text.[i + 1] = '\\' then begin
-      let j = ref (i + 2) in
-      while !j < len && text.[!j] <> '\'' && !j - i < 6 do
-        incr j
-      done;
-      if !j < len && text.[!j] = '\'' then Some (!j + 1) else None
-    end
-    else if i + 2 < len && text.[i + 2] = '\'' then Some (i + 3)
-    else None
-  in
-  let rec comment_end depth i =
-    if i + 1 >= len then raise Unterminated
-    else if text.[i] = '(' && text.[i + 1] = '*' then
-      comment_end (depth + 1) (i + 2)
-    else if text.[i] = '*' && text.[i + 1] = ')' then
-      if depth = 1 then i + 2 else comment_end (depth - 1) (i + 2)
-    else if text.[i] = '"' then comment_end depth (string_end (i + 1))
-    else
-      match quoted_open i with
-      | Some (id, j) -> comment_end depth (quoted_end id j)
-      | None -> comment_end depth (i + 1)
-  in
-  let rec code acc i =
-    if i >= len then List.rev acc
-    else
-      match text.[i] with
-      | '(' when i + 1 < len && text.[i + 1] = '*' ->
-          let j = comment_end 1 (i + 2) in
-          code (String.sub text i (j - i) :: acc) j
-      | '"' -> code acc (string_end (i + 1))
-      | '\'' -> (
-          match char_end i with Some j -> code acc j | None -> code acc (i + 1))
-      | '{' -> (
-          match quoted_open i with
-          | Some (id, j) -> code acc (quoted_end id j)
-          | None -> code acc (i + 1))
-      | _ -> code acc (i + 1)
-  in
-  match code [] 0 with found -> Some found | exception Unterminated -> None
+  let found = ref [] in
+  let comment i j = found := String.sub text i (j - i) :: !found in
+  if scan text ~comment ~plain:ignore then Some (List.rev !found) else None
 
 let keeps_comments u (loc : Location.t) text =
   match sliced u loc with

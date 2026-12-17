@@ -85,3 +85,8 @@ let k1 (o : narrow option) : wide option =
    subtraction: the fix keeps the application. *)
 let u1 o = match o with Some x -> Some (-x) | None -> None (* FIRE *)
 let u2 o = match o with Some x -> Some (-.x) | None -> None (* FIRE *)
+
+(* A parenthesis in a character literal closes nothing. *)
+let g _ o = o
+let h _ = Some 1
+let l1 = match (g '(') @@ (h ')') with Some x -> Some (x + 1) | None -> None (* FIRE *)

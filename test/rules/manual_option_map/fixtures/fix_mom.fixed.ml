@@ -83,3 +83,8 @@ let k1 (o : narrow option) : wide option =
    subtraction: the fix keeps the application. *)
 let u1 o = Option.map (fun x -> (-x)) o (* FIRE *)
 let u2 o = Option.map (fun x -> (-.x)) o (* FIRE *)
+
+(* A parenthesis in a character literal closes nothing. *)
+let g _ o = o
+let h _ = Some 1
+let l1 = Option.map (fun x -> (x + 1)) ((g '(') @@ (h ')')) (* FIRE *)

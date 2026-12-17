@@ -33,19 +33,9 @@ let () =
       test "each message states its rewrite" (fun () ->
           let rep = Support.report rule ~source ~cmt in
           equal (list string)
-            [
-              map_message;
-              map_message;
-              map_message;
-              identity_message;
-              map_message;
-              map_message;
-              map_message;
-              map_message;
-              map_message;
-              map_message;
-              map_message;
-            ]
+            (List.mapi
+               (fun i _ -> if i = 3 then identity_message else map_message)
+               (Support.fire_lines ~source))
             (List.map
                (fun (_, f) -> Litany.Finding.message f)
                (Litany.Engine.Report.findings rep)));
