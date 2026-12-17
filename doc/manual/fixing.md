@@ -1,10 +1,13 @@
 # Fixing
 
 Rules may attach fixes to findings. A fix is **safe** when the edit
-preserves behavior — a promise proven in the rule's test suite, where every
-safe-fix rule's fixture has a fixed golden that must compile — or
-**unsafe** when it may change behavior; each rule's documentation
-(`litany explain`) says how.
+preserves behavior and types, or **unsafe** when it may change either;
+each rule's documentation (`litany explain`) says how. litany checks
+that a safe fix writes names that mean what the rule meant and deletes
+no comment, type annotation or attribute. That the rewrite means the
+same is the rule's promise, written for the forms it accepts and tested
+in its suite, where each fixed fixture must compile. litany does not
+type the fixed file again.
 
 The model has one principle: **every write is guarded, whoever asked for
 it**. At your shell `--fix` applies edits directly, and every write

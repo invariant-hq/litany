@@ -316,6 +316,10 @@
 
 ### Fixes
 
+- A safe fix that would delete a type annotation or an attribute is
+  withheld, as is one that deletes a name a module bound to its own
+  value: under `module F (L : module type of List)`, `L.concat (L.map f
+  xs)` is reported and not rewritten.
 - `manual-string-prefix` keeps the length guard when the rewrite would
   leave a let-bound `String.length s` unused, which did not compile under
   dune's default warnings.

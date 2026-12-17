@@ -57,9 +57,10 @@ end
 
 (* [module type of] hands the parameter List's own interface UIDs (the
    compiler's UID semantics), so the body matches for every instantiation —
-   the documented false-positive family pinned here as a positive. *)
+   the documented false-positive family pinned here as a positive. Its
+   [length] may be another one, so there is no fix. *)
 module G (L : module type of List) = struct
-  let is_empty ys = ys = [] (* FIRE *)
+  let is_empty ys = L.length ys = 0 (* FIRE *)
 end
 
 (* negative: -1 is not an emptiness test (adopted literal coverage) *)

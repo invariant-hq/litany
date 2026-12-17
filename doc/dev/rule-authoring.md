@@ -220,8 +220,10 @@ spelled with the shortest suffix of its canonical path that resolves to
 that declaration where it is written (`Option.map`, else
 `Stdlib.Option.map`; an operator only bare; `[]` only as itself), each
 `Src` piece must slice cleanly, and the replacement must delete no
-comment. A fix that fails any of these is dropped and the finding
-stands, which is what `Sometimes` permits. `Fix.delete loc` is the safe
+comment, no type annotation and no attribute, nor a name that a module
+copying the stdlib's interface may bind to something else. A fix that
+fails any of these is dropped and the finding stands, which is what
+`Sometimes` permits. `Fix.delete loc` is the safe
 deletion.
 
 When the replacement is built rather than spliced — an application, an
@@ -230,11 +232,13 @@ the location of a parenthesized `e` includes the author's parentheses,
 and a non-self-delimiting replacement must restore them (the pitfall
 "Delimiter-inclusive locations" below has the record).
 
-A Safe fix claims behavior preservation, proven by a compiled golden in
-the rule's suite (below). Where the rewrite could change behavior (an
-effect evaluated a different number of times, a float semantics), take
-the same pieces and `Fix.downgrade` the fix, or build an Unsafe one from
-a string with `Fix.unsafe`.
+A Safe fix claims that the program means the same and has the same
+types. The engine proves only the points above; the rest is the rule's
+to answer for, and the compiled golden in the rule's suite (below)
+tests it. Where the rewrite could change behavior (an effect evaluated
+a different number of times, a float semantics) or a type, take the
+same pieces and `Fix.downgrade` the fix, or build an Unsafe one from a
+string with `Fix.unsafe`.
 
 ## Registration
 

@@ -1464,6 +1464,8 @@ let resolves u env ~modules (n : Fix.name) =
         name
   | Fix.Nil -> modules = [] && Naming.Scope.resolves_nil u.scope env
 
+let declares u = Naming.Scope.declares u.scope
+
 (* The candidate qualifications, shortest first: none, then each longer
    suffix of the canonical module path. An operator is written infix, where
    only its bare form parses. *)

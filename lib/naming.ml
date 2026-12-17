@@ -1180,85 +1180,114 @@ module Resolver = struct
         | None -> None
         | Some rest -> summary_head t rest name)
 
+  (* [tagged] is the signature of the unit that declares [uid], reached
+     through aliases alone: each unit's is read once. An [include] and a
+     [module type of] copy a declaration with its UID into another signature,
+     where any value may stand behind it. *)
+  let owns t tagged (uid : Shape.Uid.t) =
+    match (uid, List.rev (chain tagged)) with
+    | Item { comp_unit; _ }, outermost :: _ -> (
+        match signature_of_unit t comp_unit with
+        | Some own -> own == outermost
+        | None -> false)
+    | _ -> false
+
+  let own_value t name tagged =
+    Option.bind (find_value_ctx name tagged) (fun uid ->
+        if owns t tagged uid then Some uid else None)
+
+  let declares t env (path : Path.t) uid =
+    match path with
+    | Pdot (prefix, _) -> (
+        match summary_path t (Env.summary env) prefix with
+        | Some tagged -> owns t tagged uid
+        | None -> false)
+    | _ -> false
+
   (* An unqualified value spelling: the newest value binding or open
-     providing [name]. *)
+     providing [name]. A value the unit binds is not a stdlib value, or is a
+     copy of one ([include List]). *)
   let rec summary_value t s name =
     match (s : Env.summary) with
     | Env_empty -> None
-    | Env_value (_, id, vd) when String.equal (Ident.name id) name ->
-        Some vd.Types.val_uid
+    | Env_value (_, id, _) when String.equal (Ident.name id) name -> None
     | Env_value_unbound (_, n, _) when String.equal n name -> None
     | Env_open (rest, p) -> (
         match summary_path t rest p with
         | None -> None
         | Some tagged -> (
             match find_value_ctx name tagged with
-            | Some _ as hit -> hit
+            | Some _ -> own_value t name tagged
             | None -> summary_value t rest name))
     | s -> (
         match summary_parent s with
         | None -> None
         | Some rest -> summary_value t rest name)
 
+  (* The signature of the module spelled [head] then [inner]. *)
+  let module_at t s head inner =
+    List.fold_left
+      (fun found m ->
+        Option.bind found (fun tagged ->
+            Option.bind (find_module_ctx m tagged)
+              (signature_of_mty t ~seen:[] ~descend_functor:false ~ctx:tagged)))
+      (summary_head t s head) inner
+
   let value_at t env ~modules ~leaf =
     let s = Env.summary env in
     match modules with
     | [] -> summary_value t s leaf
-    | head :: inner ->
-        let rec walk tagged = function
-          | [] -> find_value_ctx leaf tagged
-          | m :: rest ->
-              Option.bind (find_module_ctx m tagged) (fun mty ->
-                  Option.bind
-                    (signature_of_mty t ~seen:[] ~descend_functor:false
-                       ~ctx:tagged mty) (fun tagged -> walk tagged rest))
-        in
-        Option.bind (summary_head t s head) (fun tagged -> walk tagged inner)
+    | head :: inner -> Option.bind (module_at t s head inner) (own_value t leaf)
 
-  (* The constructor namespace, for the one constructor a fix writes: [[]].
-     The newest type, exception or open that declares a constructor [[]]
-     takes it; the predefined [list] type is itself an [Env_type] entry of
-     the initial environment, recognised by its constructor's predefined
-     ident. An open whose signature cannot be read proves nothing. *)
-  let declares_nil (td : Types.type_declaration) =
+  (* Constructors and labels: the UID of the newest one called [name], which
+     is the one its name means where no type is expected. The predefined types
+     are [Env_type] entries of the initial environment. An open whose signature
+     cannot be read proves nothing. *)
+  let member name (td : Types.type_declaration) =
     match td.type_kind with
-    | Types.Type_variant (cs, _) ->
+    | Type_variant (cs, _) ->
         List.find_map
-          (fun (cd : Types.constructor_declaration) ->
-            if String.equal (Ident.name cd.cd_id) "[]" then
-              Some (Ident.same cd.cd_id Predef.ident_nil)
-            else None)
+          (fun (c : Types.constructor_declaration) ->
+            if Ident.name c.cd_id = name then Some c.cd_uid else None)
           cs
+    | Type_record (ls, _) ->
+        List.find_map
+          (fun (l : Types.label_declaration) ->
+            if Ident.name l.ld_id = name then Some l.ld_uid else None)
+          ls
     | _ -> None
 
-  let signature_declares_nil sg =
-    List.exists
+  let signature_member name sg =
+    List.find_map
       (function
-        | Types.Sig_type (_, td, _, _) -> Option.is_some (declares_nil td)
-        | Types.Sig_typext (id, _, _, _) -> String.equal (Ident.name id) "[]"
-        | _ -> false)
-      sg
+        | Types.Sig_type (_, td, _, _) -> member name td
+        | Types.Sig_typext (id, ext, _, _) when Ident.name id = name ->
+            Some ext.ext_uid
+        | _ -> None)
+      (List.rev sg)
 
-  let rec summary_nil t s =
+  let rec summary_member t s name =
+    let older rest = function
+      | Some _ as hit -> hit
+      | None -> summary_member t rest name
+    in
     match (s : Env.summary) with
-    | Env_empty -> true
-    | Env_type (rest, _, td) -> (
-        match declares_nil td with
-        | Some predef -> predef
-        | None -> summary_nil t rest)
-    | Env_extension (_, id, _) when String.equal (Ident.name id) "[]" -> false
-    | Env_open (rest, p) -> (
-        match summary_path t rest p with
-        | None -> false
-        | Some tagged ->
-            (not (signature_declares_nil (ctx_sig tagged)))
-            && summary_nil t rest)
-    | s -> (
-        match summary_parent s with
-        | None -> true
-        | Some rest -> summary_nil t rest)
+    | Env_empty -> None
+    | Env_type (rest, _, td) -> older rest (member name td)
+    | Env_extension (_, id, ext) when Ident.name id = name -> Some ext.ext_uid
+    | Env_open (rest, p) ->
+        Option.bind (summary_path t rest p) (fun tagged ->
+            older rest (signature_member name (ctx_sig tagged)))
+    | s ->
+        Option.bind (summary_parent s) (fun rest -> summary_member t rest name)
 
-  let nil_at t env = summary_nil t (Env.summary env)
+  let member_at t env ~modules ~leaf =
+    let s = Env.summary env in
+    match modules with
+    | [] -> summary_member t s leaf
+    | head :: inner ->
+        Option.bind (module_at t s head inner) (fun tagged ->
+            signature_member leaf (ctx_sig tagged))
 end
 
 module Scope = struct
@@ -1277,6 +1306,7 @@ module Scope = struct
     accepted_modules : (string, string list * Shape.Uid.t list) Hashtbl.t;
         (* per module-path rendering: resolver boundary, uids extended
            with the intra-unit reverse image as [accepted] is *)
+    declared : (Path.t, bool) Hashtbl.t; (* [declares]' answers *)
   }
 
   let v ~resolver ~intra ~local =
@@ -1287,6 +1317,7 @@ module Scope = struct
       accepted = Array.make (Name.count ()) None;
       accepted_types = Array.make (Name.count ()) None;
       accepted_modules = Hashtbl.create 16;
+      declared = Hashtbl.create 16;
     }
 
   let read_failures sc = Resolver.read_failures sc.resolver
@@ -1326,7 +1357,29 @@ module Scope = struct
           (canonical @ List.concat_map sc.intra canonical)
     | None -> false
 
-  let resolves_nil sc env = Resolver.nil_at (Resolver.spelling sc.resolver) env
+  let denotes sc env lid uid =
+    match List.rev (Longident.flatten lid) with
+    | [] -> false
+    | leaf :: modules ->
+        Resolver.member_at
+          (Resolver.spelling sc.resolver)
+          env ~modules:(List.rev modules) ~leaf
+        |> Option.equal Shape.Uid.equal (Some uid)
+
+  let resolves_nil sc env =
+    denotes sc env (Lident "[]") (Shape.Uid.of_predef_id Predef.ident_nil)
+
+  (* A path names the same module everywhere in a unit: its identifiers are
+     each bound once. *)
+  let declares sc env path uid =
+    match Hashtbl.find_opt sc.declared path with
+    | Some answer -> answer
+    | None ->
+        let answer =
+          Resolver.declares (Resolver.spelling sc.resolver) env path uid
+        in
+        Hashtbl.add sc.declared path answer;
+        answer
 
   let accepted_module sc p =
     let key = Module_path.to_string p in

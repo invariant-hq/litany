@@ -772,6 +772,24 @@ let node_loc : Ctx.Node.t -> Location.t = function
 let encloses (l : Location.t) ~start ~stop =
   l.loc_start.pos_cnum <= start && stop <= l.loc_end.pos_cnum
 
+(* [walk_at u ancestors ~start ~stop it] runs [it] over the nearest enclosing
+   node that contains the place. *)
+let walk_at u ancestors ~start ~stop (it : Tast_iterator.iterator) =
+  match
+    List.find_opt (fun n -> encloses (node_loc n) ~start ~stop) ancestors
+  with
+  | Some (Ctx.Node.Expression e) -> it.expr it e
+  | Some (Pattern p) -> it.pat it p
+  | Some (Case c) -> it.case it c
+  | Some (Value_binding vb) -> it.value_binding it vb
+  | Some (Binding_op op) -> it.binding_op it op
+  | Some (Structure_item si) -> it.structure_item it si
+  | Some (Module_binding mb) -> it.module_binding it mb
+  | Some (Module_expr me) -> it.module_expr it me
+  | Some (Class_expr ce) -> it.class_expr it ce
+  | Some (Class_field cf) -> it.class_field it cf
+  | None -> it.structure it (Unit.implementation u)
+
 let env_at u ancestors ~start ~stop =
   let best = ref None and depth = ref 0 in
   let default = Tast_iterator.default_iterator in
@@ -790,21 +808,64 @@ let env_at u ancestors ~start ~stop =
           end);
     }
   in
-  (match
-     List.find_opt (fun n -> encloses (node_loc n) ~start ~stop) ancestors
-   with
-  | Some (Expression e) -> it.expr it e
-  | Some (Pattern p) -> it.pat it p
-  | Some (Case c) -> it.case it c
-  | Some (Value_binding vb) -> it.value_binding it vb
-  | Some (Binding_op op) -> it.binding_op it op
-  | Some (Structure_item si) -> it.structure_item it si
-  | Some (Module_binding mb) -> it.module_binding it mb
-  | Some (Module_expr me) -> it.module_expr it me
-  | Some (Class_expr ce) -> it.class_expr it ce
-  | Some (Class_field cf) -> it.class_field it cf
-  | None -> it.structure it (Unit.implementation u));
+  walk_at u ancestors ~start ~stop it;
   Option.map snd !best
+
+(* [loses_nothing u ancestors loc ~kept] is [true] when the source under [loc]
+   holds, outside the locations [kept], no type and no attribute, which no node
+   shows to the rule, and no name but of the declaration its UID says: the rule
+   matched the UID alone. A name of this unit is compared by path. *)
+let loses_nothing u ancestors (loc : Location.t) ~kept =
+  let exception Lost in
+  let start = loc.loc_start.pos_cnum and stop = loc.loc_end.pos_cnum in
+  let check l ok =
+    let first = l.Location.loc_start.pos_cnum
+    and last = l.Location.loc_end.pos_cnum in
+    if
+      encloses loc ~start:first ~stop:last
+      && (not (List.exists (encloses ~start:first ~stop:last) kept))
+      && not (ok ())
+    then raise_notrace Lost
+  in
+  let lost l = check l (fun () -> false) in
+  let attributes = List.iter (fun a -> lost a.Parsetree.attr_loc) in
+  let written extra attrs =
+    attributes attrs;
+    List.iter
+      (fun (l, attrs) ->
+        lost l;
+        attributes attrs)
+      extra
+  in
+  (* The type's own place: that of [let x : t = e] is not in [e]. *)
+  let exp_extra : _ -> Location.t * _ = function
+    | Typedtree.(Texp_constraint t | Texp_coerce (_, t)), _, attrs ->
+        (t.ctyp_loc, attrs)
+    | _, l, attrs -> (l, attrs)
+  in
+  let default = Tast_iterator.default_iterator in
+  let expr sub (e : Typedtree.expression) =
+    written (List.map exp_extra e.exp_extra) e.exp_attributes;
+    (match e.exp_desc with
+    | Texp_ident (_, _, { val_uid = Item { comp_unit; _ }; _ })
+      when String.equal comp_unit (Unit.name u) ->
+        ()
+    | Texp_ident (path, _, vd) ->
+        check e.exp_loc (fun () -> Unit.declares u e.exp_env path vd.val_uid)
+    | _ -> ());
+    let l = e.exp_loc in
+    if l.loc_ghost || (l.loc_start.pos_cnum < stop && start < l.loc_end.pos_cnum)
+    then default.expr sub e
+  in
+  let pat sub p =
+    written
+      (List.map (fun (_, l, attrs) -> (l, attrs)) p.Typedtree.pat_extra)
+      p.pat_attributes;
+    default.pat sub p
+  in
+  match walk_at u ancestors ~start ~stop { default with expr; pat } with
+  | () -> true
+  | exception Lost -> false
 
 (* [prove u ancestors fx] is [fx] as text, or [None] when a piece does not
    prove. A name's place is the bytes between its neighbouring [src]
@@ -856,8 +917,16 @@ let prove u ancestors fx =
       | None -> None
       | Some text ->
           let replaced_nothing = cnum loc.loc_start = cnum loc.loc_end in
-          if replaced_nothing || Unit.keeps_comments u loc text then
-            Some (Fix.proven fx text)
+          let kept =
+            List.filter_map
+              (function Fix.Src l -> Some l | Fix.Name _ | Fix.Tok _ -> None)
+              (Array.to_list pieces)
+          in
+          if
+            replaced_nothing
+            || Unit.keeps_comments u loc text
+               && loses_nothing u ancestors loc ~kept
+          then Some (Fix.proven fx text)
           else None
       | exception Invalid_argument _ -> None)
 

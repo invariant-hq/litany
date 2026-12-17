@@ -492,6 +492,9 @@ val spell : t -> Env.t -> Fix.name -> string option
     [Option.map], [Stdlib.Option.map]); an operator only bare, [[]] only as
     itself. [None] when none proves. *)
 
+val declares : t -> Env.t -> Path.t -> Shape.Uid.t -> bool
+(** [declares u] is {!Naming.Scope.declares} under [u]'s scope. *)
+
 val scope : t -> Naming.Scope.t
 (** [scope u] is the identity view [Pat] matches [u] under: [u]'s own resolver
     extended with [u]'s intra-unit equivalence (see {!Naming.Scope}). *)

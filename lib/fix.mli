@@ -20,12 +20,18 @@
       not infix. No spelling proves: the fix is not offered, the finding stays.
     + {e Bytes.} Every {!src} location slices cleanly out of the unit's source.
     + {e Comments.} No comment inside the replaced span is lost.
+    + {e What the rule cannot see.} The replaced span holds, outside the {!src}
+      pieces, no type annotation and no attribute, and each value name it
+      deletes is, by its path, the declaration the typed tree records: a module
+      that only copies [List]'s interface ([module type of List]) may bind its
+      own [map].
 
     The applier then refuses a result that does not parse with the parser for
-    the file's kind. What [Safe] means: the tool proves that every name written
-    means what the rule meant, that the result parses, and that no comment is
-    lost; the rule's author asserts that the rewrite computes the same value
-    with the same effects, which the rule's goldens test.
+    the file's kind. What [Safe] means: the engine proves the four points above,
+    and the rule's author answers for the rest: that the rewrite computes the
+    same value with the same effects and has the same type, which the type
+    checker infers in another order once the code has moved. The rule's goldens
+    test it: each fixed fixture must compile.
 
     An {!unsafe} fix is text the rule wrote; it is applied only under
     [--fix --unsafe] and its title says what may change. A piece fix whose

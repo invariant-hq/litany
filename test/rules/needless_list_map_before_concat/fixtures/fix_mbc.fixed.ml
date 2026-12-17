@@ -93,3 +93,16 @@ let k2 = (List.concat [@inlined never]) (List.map dup xs) (* FIRE *)
 
 let results () =
   (p1, p2, p3, p4, p5, Shadow.p6, (p7, p8, p9), c1, List.length k1, k2)
+
+(* An attribute on the whole expression would be lost: no fix. *)
+let k3 = (List.concat (List.map (fun (x :: _) -> [ x ]) [ xs ]) [@warning "-8"]) (* FIRE *)
+
+(* [module type of List] keeps List's declarations, so the finding stands, but
+   a module of that type may define its own [map]: no fix. *)
+module Reversed : module type of List = struct
+  include List
+
+  let map f l = map f (rev l)
+end
+
+let k4 = Reversed.concat (Reversed.map dup xs) (* FIRE *)

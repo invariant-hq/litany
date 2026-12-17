@@ -399,23 +399,39 @@ module Scope : sig
       contributes the opened module's signature at its position (dune's
       [-open Lib__] alias module included, so a library's own [option.ml]
       shadows [Stdlib.Option] here exactly as it does for the compiler), and a
-      module head found nowhere is the persistent unit of that name. One step
-      reads the load path instead of the summary: at the initial [Stdlib] open,
-      a unit of the head's name in a directory before [Stdlib]'s shadows
-      [Stdlib]'s member, as the compiler's initial environment has it — an
-      unwrapped library's sibling [option.ml] — since the summary records that
-      shadow only when the sibling was compiled before the unit, and a fix
-      naming it will be compiled after. Only [Env.summary] is read: no
-      environment is rebuilt, no load path or global state is touched, and the
-      signatures consulted are the summary's own declarations plus the first
-      cmis along the unit's load path — imported or not, since the fix will make
-      the compiler read them — and [n] itself resolves the same way here. Those
-      lookups are recorded in the resolver's {!Resolver.reads} like any other.
+      module head found nowhere is the persistent unit of that name. The value
+      must come from the interface of the unit that declares it: an [include]
+      and a [module type of] copy a declaration with its UID, and the copy may
+      stand for another value. One step reads the load path instead of the
+      summary: at the initial [Stdlib] open, a unit of the head's name in a
+      directory before [Stdlib]'s shadows [Stdlib]'s member, as the compiler's
+      initial environment has it — an unwrapped library's sibling [option.ml] —
+      since the summary records that shadow only when the sibling was compiled
+      before the unit, and a fix naming it will be compiled after. Only
+      [Env.summary] is read: no environment is rebuilt, no load path or global
+      state is touched, and the signatures consulted are the summary's own
+      declarations plus the first cmis along the unit's load path — imported or
+      not, since the fix will make the compiler read them — and [n] itself
+      resolves the same way here. Those lookups are recorded in the resolver's
+      {!Resolver.reads} like any other.
 
       Proof-shaped: every step the walk cannot see through — an opened or
       aliased module whose signature cannot be read, a functor, a local named
       module type, an unbound-name marker — answers [false]. A [false] means
       "not proven to resolve to [n]", never "proven different". *)
+
+  val denotes : t -> Env.t -> Longident.t -> Shape.Uid.t -> bool
+  (** [denotes sc env lid uid] is [true] iff [lid], written where [env] is the
+      typing environment, is the constructor or record label [uid]: the one
+      [lid] means where no type is expected, the newest of its name. Read and
+      proof-shaped as {!resolves} is. *)
+
+  val declares : t -> Env.t -> Path.t -> Shape.Uid.t -> bool
+  (** [declares sc env p uid] is [true] iff the value at path [p], read where
+      [env] is the typing environment, is the declaration [uid] itself: [p]'s
+      module is, through aliases alone, the interface of the unit that declares
+      [uid]. A module that only has the same interface ([module type of List])
+      answers [false], and so does a path to a value the unit binds. *)
 
   val resolves_nil : t -> Env.t -> bool
   (** [resolves_nil sc env] is [true] iff [[]], written where [env] is the
