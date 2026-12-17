@@ -15,6 +15,8 @@
 # sources, run on every runtest.
 #
 # Files are classified by basename:
+#   - Preprocessor output (skipped, not a source): in an instrumented build
+#     dune writes x.pp.ml, a binary tree, beside each x.ml.
 #   - IO edge (skipped, their business is IO): driver, adapter, cache,
 #     write, apply, progress.
 #   - Substrate readers (read-only IO allowed): unit, naming.
@@ -27,6 +29,7 @@ status=0
 for f in "$@"; do
   base=$(basename "$f")
   case "$base" in
+  *.pp.ml) continue ;;
   driver.ml | adapter.ml | cache.ml | write.ml | apply.ml | progress.ml)
     continue
     ;;
