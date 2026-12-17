@@ -36,13 +36,27 @@ let () =
               is_true ~msg:"message carries the eta-reduction claim"
                 (String.starts_with ~prefix m))
             messages;
-          is_true ~msg:"the operator forward names ( + ) as written"
-            (List.exists
-               (fun m -> m = prefix ^ "eta-reducible to ( + )")
-               messages);
           is_true ~msg:"an opened callee is named as written"
-            (List.exists
-               (fun m -> m = prefix ^ "eta-reducible to twice")
-               messages));
+            (List.mem (prefix ^ "eta-reducible to twice") messages);
+          is_true ~msg:"the operator forward names ( + ) as written"
+            (List.mem (prefix ^ "eta-reducible to ( + )") messages));
+      cases "an operator is named as an expression" ~id:Fun.id
+        [
+          "( mod )"; "( land )"; "( lor )"; "( lxor )"; "( lsl )"; "( lsr )";
+          "( asr )"; "( or )"; "( * )"; "( ** )"; "( ! )"; "( let* )";
+          "( and+ )"; "( .%() )"; "Ops.( + )"; "Ops.( mod )"; "Ops.( let* )";
+          "modulo"; "letter";
+        ]
+        (fun name ->
+          let rep = Support.report rule ~source ~cmt in
+          let named =
+            List.filter_map
+              (fun (_, f) ->
+                let m = Litany.Finding.message f in
+                let suffix = " eta-reducible to " ^ name in
+                if String.ends_with ~suffix m then Some name else None)
+              (Litany.Engine.Report.findings rep)
+          in
+          equal (list string) [ name ] named);
     ]
   |> exit

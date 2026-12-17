@@ -26,8 +26,8 @@ payload patterns, aliases, `exception` arms, user-defined `Some`/`None`
 constructors, and `Some` arms that do not rebuild `Some` (`Option.bind`
 territory) deliberately do not fire. The fix rewrites the match form to
 `Option.map (fun x -> E) o` — the tighter `Option.map f o` when `E` is
-exactly `f x` for an identifier `f` other than `x`, and the scrutinee
-alone for the degenerate rebuild — where the sources slice cleanly, no
+exactly `f x` for an identifier `f` other than `x` and no operator, and
+the scrutinee alone for the degenerate rebuild — where the sources slice cleanly, no
 comment of the arms would be deleted, and no arm is coerced as a whole;
 `Option.map` is spelled as it resolves at the match, `Stdlib.Option.map`
 under a local or opened `Option` module. A coerced payload (`Some (x :> t)`) is a
@@ -99,13 +99,16 @@ let arm_coerced (e : Typedtree.expression) =
 
 (* [E] is exactly [f x] for an identifier [f] other than [x] itself: the
    tighter [Option.map f o] rewrite ([f] is a bare identifier, so the
-   only way it could use [x] is being [x]). *)
+   only way it could use [x] is being [x]). An operator's slice is not
+   always its name: the [-] of [-x] is [( ~- )]. *)
 let tight_shape = Pat.(apply (as__ var) (var ^:: nil))
 
 let tight u x ee =
   match Pat.run tight_shape u ee (fun fe fp ap -> (fe, fp, ap)) with
   | Some (fe, fp, ap)
-    when Path.same ap (Path.Pident x) && not (Path.same fp (Path.Pident x)) ->
+    when Path.same ap (Path.Pident x)
+         && (not (Path.same fp (Path.Pident x)))
+         && not (Operator_name.is_operator (Path.last fp)) ->
       Some (Unit.operand u fe)
   | _ -> None
 

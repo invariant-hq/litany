@@ -141,8 +141,7 @@ let rec plain_path = function
   | Path.Pdot (p, _) -> plain_path p
   | _ -> false
 
-(* An identifier path as spelled — letters, digits, [_], ['] and [.] —
-   never an operator: the replacement is the callee's own name. *)
+(* An identifier path as spelled: letters, digits, [_], ['] and [.]. *)
 let identifier_spelling s =
   s <> ""
   && (match s.[0] with 'a' .. 'z' | 'A' .. 'Z' | '_' -> true | _ -> false)
@@ -152,13 +151,15 @@ let identifier_spelling s =
          | _ -> false)
        s
 
-(* [spelling callee] is the callee identifier as the author wrote it, from
-   its longident — the resolved path's own name may be a different
-   spelling ([Stdlib.List.map] for [List.map]). Called only after
-   [plain_path], so the longident carries no functor application. *)
+(* [spelling callee] is the callee identifier as the author wrote it, or
+   [None] for an operator, from its longident — the resolved path's own
+   name may be a different spelling ([Stdlib.List.map] for [List.map]).
+   Called only after [plain_path], so the longident carries no functor
+   application. *)
 let spelling (callee : Typedtree.expression) =
   match callee.exp_desc with
-  | Typedtree.Texp_ident (_, lid, _) ->
+  | Typedtree.Texp_ident (_, lid, _)
+    when not (Operator_name.is_operator (Longident.last lid.txt)) ->
       Some (String.concat "." (Longident.flatten lid.txt))
   | _ -> None
 
@@ -215,7 +216,7 @@ let rule =
       else
         match (params_idents u ps, spelling callee) with
         | Some pids, Some name
-          when pids <> [] && forwards u pids args && identifier_spelling name
+          when pids <> [] && forwards u pids args
                && (match path with
                  | Path.Pident c -> not (List.exists (Ident.same c) pids)
                  | _ -> true)

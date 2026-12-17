@@ -22,6 +22,43 @@ let xx p q r = my_add3 p q r (* FIRE *)
 (* An operator called prefix is a forward like any other. *)
 let my_plus x y = ( + ) x y (* FIRE *)
 
+(* Every kind of operator name: the message must write each in
+   parentheses, the only form in which it is an expression. *)
+module Ops = struct
+  let ( + ) = Stdlib.( + )
+  let ( mod ) = Stdlib.( mod )
+  let ( or ) = Stdlib.( || )
+  let ( let* ) x f = Option.bind x f (* FIRE *)
+  let ( and+ ) a b = (a, b)
+  let ( .%() ) a i = Array.get a i (* FIRE *)
+end
+
+open Ops
+
+let op_mod x y = ( mod ) x y (* FIRE *)
+let op_land x y = ( land ) x y (* FIRE *)
+let op_lor x y = ( lor ) x y (* FIRE *)
+let op_lxor x y = ( lxor ) x y (* FIRE *)
+let op_lsl x y = ( lsl ) x y (* FIRE *)
+let op_lsr x y = ( lsr ) x y (* FIRE *)
+let op_asr x y = ( asr ) x y (* FIRE *)
+let op_or x y = ( or ) x y (* FIRE *)
+let op_mul x y = ( * ) x y (* FIRE *)
+let op_pow x y = ( ** ) x y (* FIRE *)
+let op_deref x = ( ! ) x (* FIRE *)
+let op_let x f = ( let* ) x f (* FIRE *)
+let op_and a b = ( and+ ) a b (* FIRE *)
+let op_index a i = ( .%() ) a i (* FIRE *)
+let op_dot_plus x y = Ops.( + ) x y (* FIRE *)
+let op_dot_mod x y = Ops.( mod ) x y (* FIRE *)
+let op_dot_let x f = Ops.( let* ) x f (* FIRE *)
+
+(* Names that only start like an operator. *)
+let modulo x = x + 1
+let letter x = x + 1
+let via_modulo x = modulo x (* FIRE *)
+let via_letter x = letter x (* FIRE *)
+
 (* The message names the callee as written: [Inner.twice] resolves
    through the open, and the message says [twice]. *)
 module Inner = struct

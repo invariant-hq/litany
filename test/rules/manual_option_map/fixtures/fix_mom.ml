@@ -80,3 +80,8 @@ type wide = [ `A | `B ]
 
 let k1 (o : narrow option) : wide option =
   match o with Some x -> Some (x :> wide) | None -> None (* FIRE *)
+
+(* A unary minus is [( ~- )] applied, but its slice is [-], which names
+   subtraction: the fix keeps the application. *)
+let u1 o = match o with Some x -> Some (-x) | None -> None (* FIRE *)
+let u2 o = match o with Some x -> Some (-.x) | None -> None (* FIRE *)

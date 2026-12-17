@@ -156,12 +156,7 @@ let spelling (callee : Typedtree.expression) path =
   match callee.exp_desc with
   | Typedtree.Texp_ident (_, lid, _) -> (
       match List.rev (Longident.flatten lid.txt) with
-      | last :: rest
-        when last <> ""
-             && not
-                  (match last.[0] with
-                  | 'a' .. 'z' | 'A' .. 'Z' | '_' -> true
-                  | _ -> false) ->
+      | last :: rest when Operator_name.is_operator last ->
           (* an operator is written prefix in parentheses *)
           String.concat "." (List.rev (("( " ^ last ^ " )") :: rest))
       | names -> String.concat "." (List.rev names))

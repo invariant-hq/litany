@@ -78,3 +78,8 @@ type wide = [ `A | `B ]
 
 let k1 (o : narrow option) : wide option =
   Option.map (fun x -> (x :> wide)) o (* FIRE *)
+
+(* A unary minus is [( ~- )] applied, but its slice is [-], which names
+   subtraction: the fix keeps the application. *)
+let u1 o = Option.map (fun x -> (-x)) o (* FIRE *)
+let u2 o = Option.map (fun x -> (-.x)) o (* FIRE *)

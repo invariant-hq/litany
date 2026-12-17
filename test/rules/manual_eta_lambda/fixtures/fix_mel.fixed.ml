@@ -107,6 +107,11 @@ let n11 = List.map (fun x -> g_opt x) xs
 let n12 = List.fold_left (fun a b -> a + b) 0 xs
 let n12' = List.map (fun x -> -x) xs
 
+(* negative: so are the operators spelled in letters *)
+let n24 = List.fold_left (fun a b -> a mod b) 7 xs
+let n25 = List.fold_left (fun a b -> ( land ) a b) 7 xs
+let n26 = List.fold_left (fun a b -> Stdlib.( lsl ) a b) 7 xs
+
 (* negative: tail position of a let rec right-hand side forwarding to the
    recursively bound name — the reduction is rejected by the compiler *)
 let rec n13 =
@@ -166,7 +171,10 @@ let all () =
       n10 1,
       n11,
       n12,
-      n12' );
+      n12',
+      n24,
+      n25,
+      n26 );
   ignore (n13, n14, n15, n16, n17, n18, n18', n19);
   ignore (List.map (fun f -> f 0) n20, List.map (fun f -> f 0) n21, n22);
   ignore (List.map (fun f -> f 0) n23)
