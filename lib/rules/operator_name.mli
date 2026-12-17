@@ -3,7 +3,7 @@
    SPDX-License-Identifier: ISC
   ---------------------------------------------------------------------------*)
 
-(** Value names that are operators.
+(** Value names that are operators or keywords.
 
     Shared by [eta-reducible-forwarding], [manual-eta-lambda] and
     [manual-option-map], which replace a function by the name of its callee. An
@@ -15,3 +15,9 @@ val is_operator : string -> bool
     path, is an operator: a symbolic one ([+], [*], [.%()]), a binding operator
     ([let*], [and+]), or one of the keywords [mod], [land], [lor], [lxor],
     [lsl], [lsr], [asr] and [or]. *)
+
+val written : Longident.t -> string
+(** [written lid] is [lid], a value's, as an expression: an operator in
+    parentheses ([List.( @ )]), and a name that is also a keyword with the
+    prefix that makes it one ([\#method]). [lid] holds no functor application.
+*)

@@ -59,6 +59,16 @@ let letter x = x + 1
 let via_modulo x = modulo x (* FIRE *)
 let via_letter x = letter x (* FIRE *)
 
+(* A raw identifier is a name only with its escape. *)
+let \#method x = x + 1
+let via_raw x = \#method x (* FIRE *)
+
+module Raw = struct
+  let \#val x = x + 1
+end
+
+let via_raw_dot x = Raw.\#val x (* FIRE *)
+
 (* The message names the callee as written: [Inner.twice] resolves
    through the open, and the message says [twice]. *)
 module Inner = struct

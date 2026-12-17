@@ -151,15 +151,10 @@ let rec unlabeled_prefix n ty =
    longident — the resolved path names the declaration, which may be a
    spelling nobody wrote ([Litany__.Span.compare] for [Span.compare]).
    A value longident carries no functor application (the grammar has
-   none), so [Longident.flatten] cannot fail on it. *)
+   none). *)
 let spelling (callee : Typedtree.expression) path =
   match callee.exp_desc with
-  | Typedtree.Texp_ident (_, lid, _) -> (
-      match List.rev (Longident.flatten lid.txt) with
-      | last :: rest when Operator_name.is_operator last ->
-          (* an operator is written prefix in parentheses *)
-          String.concat "." (List.rev (("( " ^ last ^ " )") :: rest))
-      | names -> String.concat "." (List.rev names))
+  | Typedtree.Texp_ident (_, lid, _) -> Operator_name.written lid.txt
   | _ -> Path.name path
 
 let rule =

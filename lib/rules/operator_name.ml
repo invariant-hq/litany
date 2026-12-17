@@ -15,3 +15,21 @@ let is_operator = function
               false
           | _ -> true)
         name
+
+(* The lexer fills its table of keywords when it is initialised. *)
+let is_keyword =
+  let initialised = lazy (Lexer.init ()) in
+  fun name ->
+    Lazy.force initialised;
+    Lexer.is_keyword name
+
+let written lid =
+  match List.rev (Longident.flatten lid) with
+  | [] -> ""
+  | last :: rest ->
+      let last =
+        if is_operator last then "( " ^ last ^ " )"
+        else if is_keyword last then "\\#" ^ last
+        else last
+      in
+      String.concat "." (List.rev (last :: rest))

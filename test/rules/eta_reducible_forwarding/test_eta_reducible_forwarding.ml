@@ -59,6 +59,8 @@ let () =
           "Ops.( + )";
           "Ops.( mod )";
           "Ops.( let* )";
+          {|\#method|};
+          {|Raw.\#val|};
           "modulo";
           "letter";
         ] (fun name ->

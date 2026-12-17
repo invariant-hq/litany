@@ -323,7 +323,8 @@
   into `mod`, which does not parse, and `Some x -> Some (-x)` into
   `Option.map (-) o`, which subtracts. `eta-reducible-forwarding` names
   an operator spelled in letters or a binding operator in parentheses
-  (`( mod )`, `( let* )`), as it does `( + )`.
+  (`( mod )`, `( let* )`), as it does `( + )`, and a raw identifier with
+  its prefix (`\#method`).
 - A PPX that gives the code it generates a user's location without marking
   it ghost no longer draws a finding there: a typed finding is kept only
   when the source has, at its span, a node of the kind the type checker

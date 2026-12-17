@@ -160,7 +160,7 @@ let spelling (callee : Typedtree.expression) =
   match callee.exp_desc with
   | Typedtree.Texp_ident (_, lid, _)
     when not (Operator_name.is_operator (Longident.last lid.txt)) ->
-      Some (String.concat "." (Longident.flatten lid.txt))
+      Some (Operator_name.written lid.txt)
   | _ -> None
 
 (* [binding_context ctx target] is [(bound, recs)] for [target], the
