@@ -5,4 +5,6 @@
  (deps
   (glob_files fixtures/.fix_mbc.objs/byte/*.cmi)
   fixtures/fix_mbc.ml
-  fixtures/.fix_mbc.objs/byte/fix_mbc.cmt))
+  fixtures/.fix_mbc.objs/byte/fix_mbc.cmt
+  fixtures/fix_mbc.fixed.ml
+  fixtures/.fix_mbc_fixed.objs/byte/fix_mbc_fixed.cmt))

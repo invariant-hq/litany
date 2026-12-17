@@ -16,8 +16,8 @@
     The compiler collapses [|>] on a saturated map into that shape, so
     [List.map f xs |> List.concat] fires too. Shadowed or let-rebound names,
     [List.concat_map] itself, partial applications, and intervening expressions
-    stay clean. No automatic fix in this release — the promise flips to
-    [Sometimes] when the [List.concat_map] fix lands. *)
+    stay clean. The Safe fix writes [List.concat_map f xs]; it is withheld where
+    it would drop an annotation, an attribute or a comment. *)
 
 val rule : Litany.Rule.t
 (** [rule] is [needless-list-map-before-concat]. *)

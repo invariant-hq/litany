@@ -55,3 +55,41 @@ let n11 =
     let concat _ = ([] : int list)
   end in
   List.concat (List.map dup xs)
+
+(* Under a local [List] the fix spells [Stdlib.List.concat_map]. *)
+module Shadow = struct
+  module List = struct
+    let concat_map _ _ = ([] : int list)
+  end
+
+  let p6 = Stdlib.List.concat (Stdlib.List.map dup xs) (* FIRE *)
+end
+
+(* In argument and operand position the fix keeps the parentheses; an
+   operand that isn't atomic gets its own. *)
+let p7 = List.length (List.concat (List.map dup xs)) (* FIRE *)
+let p8 = 0 :: List.concat (List.map dup xs) @ [ 4 ] (* FIRE *)
+let p9 = List.map (fun x -> dup x) (succ 0 :: xs) |> List.concat |> List.rev (* FIRE *)
+
+(* The list, then the function, then one call per element, in order. *)
+let trace () =
+  let log = ref [] in
+  let say s = log := s :: !log in
+  let f () = say "f"; fun x -> say (string_of_int x); dup x in
+  let arg () = say "xs"; xs in
+  let _ = List.concat (List.map (f ()) (arg ())) in (* FIRE *)
+  let _ = List.map (f ()) (arg ()) |> List.concat in (* FIRE *)
+  List.rev !log
+
+(* A comment the rewrite would delete withholds the fix. *)
+let c1 = List.concat (* keep *) (List.map dup xs) (* FIRE *)
+
+(* So does an annotation or an attribute on a node it would drop. *)
+type r = { a : int }
+type s = { a : int; b : int }
+
+let k1 = List.concat (List.map (fun _ -> [ { a = 1 } ]) xs : r list list) (* FIRE *)
+let k2 = (List.concat [@inlined never]) (List.map dup xs) (* FIRE *)
+
+let results () =
+  (p1, p2, p3, p4, p5, Shadow.p6, (p7, p8, p9), c1, List.length k1, k2)

@@ -180,6 +180,8 @@
   writes `Stdlib.Option.map`; a shadowed operator or `[]` withholds the
   fix. Four rules wrote `Option.`/`Result.` calls by spelling and changed
   behaviour under a shadowing module.
+- `needless-list-map-before-concat` has a Safe fix: `List.concat
+  (List.map f xs)` becomes `List.concat_map f xs`.
 - The fix line prints what the fix writes (`fix (safe): xs = []`), not
   its title, when the fix is one single-line edit. The `json` format adds
   the fix's `"replacement"` in that case, and a finding's `"hint"` when it
