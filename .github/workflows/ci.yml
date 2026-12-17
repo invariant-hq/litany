@@ -29,8 +29,10 @@ jobs:
           ocaml-compiler: ${{ matrix.ocaml-compiler }}
           dune-cache: true
 
-      - name: Install the supported Dune release
-        run: opam install --yes dune.3.23.0
+      # ocamlformat at the version .ocamlformat pins, for @fmt below: no
+      # package depends on it.
+      - name: Install the supported Dune release and the formatter
+        run: opam install --yes dune.3.23.0 ocamlformat.0.29.0
 
       - name: Resolve generated opam metadata
         run: opam install . --deps-only --with-test --with-doc --yes
