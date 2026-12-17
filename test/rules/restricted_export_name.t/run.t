@@ -120,9 +120,9 @@ never a regex.
   litany: litany:2:2: unknown option "forbid-regex" (options: forbid-suffix, max-underscores)
   [2]
 
-The policy fires on executables and tests too: an ml-only unit exports
-every root declaration — executables included, their root names surface
-to their own readers — and the tier keeps the rule opt-in.
+An executable's main module exports what its interface says, like any
+unit. Without a written .mli dune gives it an empty one, so it exports
+nothing and the policy is silent.
 
   $ cat > litany <<'EOP'
   > (rule restricted-export-name
@@ -135,6 +135,15 @@ to their own readers — and the tier keeps the rule opt-in.
   $ cat > tool/main.ml <<'EOP'
   > let helper' = 41
   > let () = print_int helper'
+  > EOP
+  $ env -u INSIDE_DUNE litany check --select restricted-export-name 2>&1 | grep -A 1 "tool/main"
+  [1]
+
+When the project turns that interface off, the main module exports every
+root declaration and the policy fires.
+
+  $ cat >> dune-project <<'EOP'
+  > (executables_implicit_empty_intf false)
   > EOP
   $ env -u INSIDE_DUNE litany check --select restricted-export-name 2>&1 | grep -A 1 "tool/main"
   File "tool/main.ml", line 1, characters 4-11:

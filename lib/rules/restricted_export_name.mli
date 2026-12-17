@@ -16,8 +16,10 @@
     The export surface is the seam's ({!Litany.Unit.exports}): the unit's
     interface when it has one — a name the [.mli] hides never fires — and the
     implementation's own inferred signature when it does not, so an ml-only unit
-    exports every root declaration — executables and tests included: their root
-    names are surface to their own readers, and the tier keeps the rule opt-in.
+    exports every root declaration. The main module of an executable or a test
+    has an interface even when no [.mli] is written: from [(lang dune 3.0)] dune
+    generates an empty one, so it exports nothing unless the project sets
+    [(executables_implicit_empty_intf false)].
     Findings anchor at the implementation's matching root declaration, never in
     the [.mli]. Restrictions are tried in configured order; the first condemning
     one reports, one finding per offending name.

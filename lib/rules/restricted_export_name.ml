@@ -39,9 +39,10 @@ configured order and the first condemning one reports, its option named
 in the message. The export surface is the unit's interface when it
 has one, the implementation's own inferred signature when it
 does not — so an `.mli` decides what is exported, and an ml-only unit
-exports every root declaration, executables and tests included: their
-root names are surface to their own readers, and the tier keeps the
-rule opt-in. Findings anchor at the implementation's declaration of the
+exports every root declaration. From `(lang dune 3.0)` dune gives an
+executable's or a test's ml-only main module an empty interface: it
+exports nothing, and the rule is silent on it unless the project sets
+`(executables_implicit_empty_intf false)`. Findings anchor at the implementation's declaration of the
 exported name (its `let` binder, `external`, or `type`), never in the
 `.mli`.
 
