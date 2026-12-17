@@ -1,4 +1,4 @@
-Dead code (RFC 0002, section 8): one finding per dead value declaration,
+Dead code: one finding per dead value declaration,
 by forward reachability from the roots, with uses read from the typed
 tree. Each case below is a real nested dune project, built by litany.
 

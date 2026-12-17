@@ -1449,7 +1449,7 @@ let analyze ~kinds ~suppress u =
                 | Project when String.equal canonical "dead-code" ->
                     (* Not inert: the dead-code collector reads an allow for
                        [dead-code] on a declaration as a root of its
-                       reachability (RFC 0002, section 8). *)
+                       reachability. *)
                     ()
                 | Project ->
                     (* ALT-PROJ-06 minimum: the directive is inert — project
