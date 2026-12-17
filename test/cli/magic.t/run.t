@@ -136,10 +136,12 @@ case; the admitted-units mix is pinned in check.t).
   [1]
 
 Edit it too and nothing is analyzed: three stale implementations, one
-cause. (The interface-only gamma.mli is no unit; its cmti is fresh.)
+cause. (The interface-only gamma.mli is no unit; its cmti is fresh. The
+edit replaces the built file: dune may share it with its cache through a
+hard link, and writing through one damages every build that reads it.)
 
-  $ chmod u+w _build/default/fix_cli.ml-gen
-  $ printf '(* edited after the build *)\n' >> _build/default/fix_cli.ml-gen
+  $ { cat _build/default/fix_cli.ml-gen; echo '(* edited after the build *)'; } > edited
+  $ mv -f edited _build/default/fix_cli.ml-gen
   $ env -u INSIDE_DUNE litany check --built > page; echo "exit=$?"
   exit=1
   $ sed 's/reads OCaml [0-9.]*/reads OCaml X.Y/' page

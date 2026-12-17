@@ -91,10 +91,12 @@ An interface whose bytes are damaged. Its stored CRC no longer reads, so
 every unit importing it is a stale import — the same verdict whichever
 unit reads the file first, at -j 1 and in every cache state; before, the
 first demander degraded and later ones were silently muted, and a muted
-row could be cached.
+row could be cached. (The damaged file replaces the built one: dune may
+share that one with its cache through a hard link, and writing through it
+would damage every build that reads it.)
 
-  $ chmod u+w _build/default/dep/.dep.objs/byte/dep.cmi
-  $ printf 'garbage' > _build/default/dep/.dep.objs/byte/dep.cmi
+  $ printf 'garbage' > damaged
+  $ mv -f damaged _build/default/dep/.dep.objs/byte/dep.cmi
   $ env -u INSIDE_DUNE litany check --built -j 1 > warm.page
   litany: rule "restricted-dependency" is configured but not selected
   [1]
