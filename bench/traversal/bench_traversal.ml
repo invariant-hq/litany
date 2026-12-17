@@ -17,10 +17,13 @@
 
    After a whole-suite check passes, the rule-7 drift gate below re-measures
    [load] and [check] under the quick protocol and fails the run when the
-   hermetic overhead ratio drifts over its ceiling — so a corpus-scale
-   30%→40% regression class fails runtest instead of waiting for the next
-   hand measurement. The corpus-scale ratio itself is measured by
-   bench_corpus.ml (corpus-directory argument, not runtest-wired). *)
+   hermetic overhead ratio drifts over its ceiling. Both measure time, which
+   load on the machine moves, so they run under the bench alias. The
+   corpus-scale ratio itself is measured by bench_corpus.ml
+   (corpus-directory argument, run by hand).
+
+   [bench_traversal alloc ARGS] is runtest's check: [ARGS] as for
+   [Thumper.run], measuring allocated words alone against the baseline. *)
 
 let source = "fixtures/fix_bench.ml"
 let cmt = "fixtures/.fix_bench.objs/byte/fix_bench.cmt"
@@ -125,10 +128,22 @@ let whole_suite_check argv =
   Array.to_list argv |> List.tl
   |> List.for_all (fun arg -> List.mem arg [ "check"; "--quick"; "--precise" ])
 
-let budgets =
-  [ Thumper.Budget.no_slower_than 0.15; Thumper.Budget.no_more_alloc_than 0.02 ]
+let alloc_budget = Thumper.Budget.no_more_alloc_than 0.02
 
 let () =
-  let code = Thumper.run "traversal" ~budgets cases in
-  if code <> 0 then exit code;
-  if whole_suite_check Sys.argv then rule7_gate ()
+  match Array.to_list Sys.argv with
+  | program :: "alloc" :: args ->
+      let config =
+        Thumper.Config.metrics
+          [ Thumper.Metric.alloc_words ]
+          Thumper.Config.default
+      in
+      exit
+        (Thumper.run "traversal" ~config ~budgets:[ alloc_budget ]
+           ~argv:(Array.of_list (program :: args))
+           cases)
+  | _ ->
+      let budgets = [ Thumper.Budget.no_slower_than 0.15; alloc_budget ] in
+      let code = Thumper.run "traversal" ~budgets cases in
+      if code <> 0 then exit code;
+      if whole_suite_check Sys.argv then rule7_gate ()

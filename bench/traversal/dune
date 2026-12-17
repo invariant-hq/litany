@@ -1,6 +1,8 @@
-; bench_traversal is the runtest-wired thumper suite (hermetic fixture,
-; committed baseline); bench_corpus takes a corpus directory argument like
-; bench/decode and is run by hand.
+; bench_traversal is the thumper suite over a hermetic fixture, with a
+; committed baseline; bench_corpus takes a corpus directory argument like
+; bench/decode and is run by hand. Time is measured only under the bench
+; alias: load moves it. runtest checks allocation alone, which load cannot
+; move.
 ;
 ; The committed traversal.thumper baseline records all three cases — load,
 ; analyze, and check: analyze pre-pays the demand-gated parse in its setup,
@@ -20,6 +22,16 @@
  (libraries compiler-libs.common litany litany_rules unix))
 
 (rule
+ (alias bench)
+ (deps
+  traversal.thumper
+  fixtures/fix_bench.ml
+  fixtures/.fix_bench.objs/byte/fix_bench.cmt
+  (glob_files fixtures/.fix_bench.objs/byte/*.cmi))
+ (action
+  (run %{exe:bench_traversal.exe} --quick)))
+
+(rule
  (alias runtest)
  (deps
   traversal.thumper
@@ -27,6 +39,4 @@
   fixtures/.fix_bench.objs/byte/fix_bench.cmt
   (glob_files fixtures/.fix_bench.objs/byte/*.cmi))
  (action
-  (progn
-   (run %{exe:bench_traversal.exe} --quick)
-   (diff? traversal.thumper traversal.thumper.corrected))))
+  (run %{exe:bench_traversal.exe} alloc --quick)))
