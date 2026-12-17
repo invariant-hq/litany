@@ -340,12 +340,13 @@ and shows the same change.)
 
 
 The sources are untouched — the corrections live in dune's promotion
-staging, and dune promote is the writer.
+staging, and dune promote is the writer. (Spelled in full here: the
+`dune promote` alias takes no --root.)
 
   $ cat bin/main.ml
   let drained xs = List.length xs = 0
   let () = assert (drained [] && Store.Depot.is_empty [])
-  $ env -u INSIDE_DUNE dune promote --root . 2>&1
+  $ env -u INSIDE_DUNE dune promotion apply --root . 2>&1
   Promoting _build/default/bin/main.ml.corrected to bin/main.ml.
   Promoting _build/default/lib/depot.ml.corrected to lib/depot.ml.
   $ cat bin/main.ml
