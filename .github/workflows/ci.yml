@@ -43,6 +43,11 @@ jobs:
       - name: Run functional and boundary tests
         run: opam exec -- dune runtest test
 
+      # The root runtest rule (./dune): litany checks its own sources and
+      # fails on any finding.
+      - name: Check litany's own sources
+        run: opam exec -- dune build @@runtest
+
       # The windtrap verdict aliases (./dune): the coverage gate re-runs
       # the suite instrumented and fails below @cover's --min; the
       # mutation survey writes per-suite verdicts (it must be the run
